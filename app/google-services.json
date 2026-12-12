@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "948193452780",
+    "project_id": "hamgap-bc35b",
+    "storage_bucket": "hamgap-bc35b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:948193452780:android:3a9a98864bb16e50cc3bc9",
+        "android_client_info": {
+          "package_name": "online.hamgap.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQpbiLgXLEefKXSA03hSzt6BL2P_OvPks"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

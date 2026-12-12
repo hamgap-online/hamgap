@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">هم‌گپ</string>
+    <string name="tagline">گفت‌وگوی ساده و سریع</string>
+
+    <string name="sign_in">ورود</string>
+    <string name="sign_up">ساخت حساب</string>
+    <string name="email">ایمیل</string>
+    <string name="password">رمز عبور</string>
+    <string name="display_name">نام نمایشی</string>
+    <string name="switch_to_signup">حساب نداری؟ ثبت‌نام کن</string>
+    <string name="switch_to_signin">حساب داری؟ وارد شو</string>
+
+    <string name="chats">گفت‌وگوها</string>
+    <string name="new_chat">گفت‌وگوی تازه</string>
+    <string name="search_hint">جست‌وجوی نام کاربر…</string>
+    <string name="message_hint">پیام بنویس…</string>
+    <string name="send">ارسال</string>
+    <string name="sign_out">خروج از حساب</string>
+    <string name="no_chats">هنوز گفت‌وگویی نداری. با دکمه‌ی پایین یه نفر رو پیدا کن.</string>
+    <string name="no_results">کاربری پیدا نشد</string>
+    <string name="search_people">پیدا کردن دوستان</string>
+    <string name="back">بازگشت</string>
+    <string name="you">تو</string>
+    <string name="chat">گفت‌وگو</string>
+    <string name="loading_placeholder">در حال بارگذاری…</string>
+    <string name="first_message">اولین پیام را بفرست 👋</string>
+    <string name="retry">تلاش دوباره</string>
+    <string name="error_generic">خطایی رخ داد، دوباره تلاش کن</string>
+    <string name="error_send">پیام ارسال نشد، دوباره تلاش کن</string>
+</resources>
