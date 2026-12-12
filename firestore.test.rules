@@ -1,0 +1,11 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // حالت تست: هر کاربر واردشده به همه‌ی مجموعه‌ها دسترسی کامل دارد.
+    // برای انتشار واقعی، محتوای firestore.rules را جای این بگذار.
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}

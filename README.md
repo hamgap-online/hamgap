@@ -21,7 +21,9 @@ chats/{chatId}/messages/{messageId}    { senderId, text, createdAt }
 ## اجرای اپ
 
 1. در کنسول Firebase پروژه‌ی `hamgap-bc35b` → Build → Authentication → Email/Password را Enable کن.
-2. Build → Firestore Database → Rules: کل محتوای فایل `firestore.rules` را جای متن فعلی بگذار و Publish کن.
+2. Build → Firestore Database → Rules: برای تست، محتوای `firestore.test.rules` را بگذار و Publish کن
+   (هر کاربر واردشده دسترسی کامل دارد، پس هیچ چیزی بلاک نمی‌شود). پیش از انتشار عمومی،
+   محتوای `firestore.rules` را جایش بگذار تا هر کس فقط گفت‌وگوهای خودش را ببیند.
 3. APK را نصب کن (فایل `app/google-services.json` داخل مخزن هست).
 
 ساخت APK: هر push روی `main` یا اجرای دستی ورک‌فلوی «Build APK» در تب Actions.
