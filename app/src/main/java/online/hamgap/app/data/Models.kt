@@ -23,8 +23,17 @@ data class Message(
     val id: String = "",
     val senderId: String = "",
     val text: String = "",
+    val type: String = TYPE_TEXT,
+    val imageData: String? = null,
     val createdAt: Date? = null
-)
+) {
+    val isImage: Boolean get() = type == TYPE_IMAGE && !imageData.isNullOrBlank()
+
+    companion object {
+        const val TYPE_TEXT = "text"
+        const val TYPE_IMAGE = "image"
+    }
+}
 
 /** State of a list screen: never throws, always carries a message for the UI. */
 data class ListState<T>(
@@ -52,5 +61,7 @@ fun DocumentSnapshot.toMessage(): Message = Message(
     id = id,
     senderId = getString("senderId").orEmpty(),
     text = getString("text").orEmpty(),
+    type = getString("type") ?: Message.TYPE_TEXT,
+    imageData = getString("imageData"),
     createdAt = getTimestamp("createdAt")?.toDate()
 )

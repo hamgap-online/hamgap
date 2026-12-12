@@ -1,5 +1,6 @@
 package online.hamgap.app.data
 
+import android.util.Base64
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
@@ -97,36 +98,69 @@ class ChatRepository(
 
     suspend fun sendText(chatId: String, peerUid: String, peerName: String, text: String): Result<Unit> =
         runCatching {
-            val uid = currentUid() ?: error("وارد حساب نشده‌ای")
             val body = text.trim()
             require(body.isNotEmpty()) { "پیام خالی است" }
-
-            val messageRef = firestore.collection(CHATS).document(chatId)
-                .collection(MESSAGES).document()
-            val now = Timestamp.now()
-            val myName = myDisplayName()
-
-            val batch = firestore.batch()
-            batch.set(
-                messageRef,
-                mapOf("senderId" to uid, "text" to body, "createdAt" to now)
+            sendMessage(
+                chatId = chatId,
+                peerUid = peerUid,
+                peerName = peerName,
+                message = mapOf("type" to Message.TYPE_TEXT, "text" to body),
+                preview = body
             )
-            batch.update(
-                firestore.collection(CHATS).document(chatId),
-                mapOf("lastText" to body, "lastSenderId" to uid, "updatedAt" to now)
-            )
-            batch.set(
-                summaryRef(uid, chatId),
-                summary(chatId, peerUid, peerName, body, uid, now),
-                SetOptions.merge()
-            )
-            batch.set(
-                summaryRef(peerUid, chatId),
-                summary(chatId, uid, myName, body, uid, now),
-                SetOptions.merge()
-            )
-            batch.commit().await()
         }
+
+    suspend fun sendImage(
+        chatId: String,
+        peerUid: String,
+        peerName: String,
+        jpeg: ByteArray
+    ): Result<Unit> = runCatching {
+        require(jpeg.isNotEmpty()) { "عکس خالی است" }
+        val encoded = Base64.encodeToString(jpeg, Base64.NO_WRAP)
+        sendMessage(
+            chatId = chatId,
+            peerUid = peerUid,
+            peerName = peerName,
+            message = mapOf(
+                "type" to Message.TYPE_IMAGE,
+                "text" to "",
+                "imageData" to encoded
+            ),
+            preview = "📷 عکس"
+        )
+    }
+
+    private suspend fun sendMessage(
+        chatId: String,
+        peerUid: String,
+        peerName: String,
+        message: Map<String, Any>,
+        preview: String
+    ) {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        val now = Timestamp.now()
+        val myName = myDisplayName()
+        val messageRef = firestore.collection(CHATS).document(chatId)
+            .collection(MESSAGES).document()
+
+        val batch = firestore.batch()
+        batch.set(messageRef, message + mapOf("senderId" to uid, "createdAt" to now))
+        batch.update(
+            firestore.collection(CHATS).document(chatId),
+            mapOf("lastText" to preview, "lastSenderId" to uid, "updatedAt" to now)
+        )
+        batch.set(
+            summaryRef(uid, chatId),
+            summary(chatId, peerUid, peerName, preview, uid, now),
+            SetOptions.merge()
+        )
+        batch.set(
+            summaryRef(peerUid, chatId),
+            summary(chatId, uid, myName, preview, uid, now),
+            SetOptions.merge()
+        )
+        batch.commit().await()
+    }
 
     private fun summary(
         chatId: String,

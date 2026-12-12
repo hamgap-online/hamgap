@@ -48,6 +48,21 @@ class ChatViewModel(
         }
     }
 
+    fun sendImage(jpeg: ByteArray) {
+        if (_sending.value) return
+        viewModelScope.launch {
+            _sending.value = true
+            val peerName = peer.value?.displayName.orEmpty()
+            val result = chatRepository.sendImage(chatId, peerUid, peerName, jpeg)
+            _sending.value = false
+            result.exceptionOrNull()?.let { _error.value = Errors.firestore(it) }
+        }
+    }
+
+    fun reportError(message: String) {
+        _error.value = message
+    }
+
     fun clearError() {
         _error.value = null
     }
