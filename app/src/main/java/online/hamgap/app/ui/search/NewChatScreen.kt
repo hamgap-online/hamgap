@@ -42,8 +42,9 @@ import online.hamgap.app.ui.components.Avatar
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewChatScreen(
-    onBack: () -> Unit,
+    onBack: () -> Unit = {},
     onOpenChat: (String, String) -> Unit,
+    embedded: Boolean = false,
     viewModel: NewChatViewModel = viewModel()
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -78,11 +79,13 @@ fun NewChatScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = stringResource(R.string.back)
-                        )
+                    if (!embedded) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(R.string.back)
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

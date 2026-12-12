@@ -28,4 +28,27 @@
     <string name="retry">تلاش دوباره</string>
     <string name="error_generic">خطایی رخ داد، دوباره تلاش کن</string>
     <string name="error_send">پیام ارسال نشد، دوباره تلاش کن</string>
+
+    <!-- نوار پایین و تب‌ها -->
+    <string name="contacts">مخاطبین</string>
+    <string name="settings">تنظیمات</string>
+    <string name="profile">پروفایل</string>
+
+    <!-- تب پروفایل -->
+    <string name="unknown_user">کاربر هم‌گپ</string>
+    <string name="no_email">ایمیلی ثبت نشده</string>
+    <string name="no_id">شناسه‌ای ثبت نشده</string>
+    <string name="your_id">شناسه</string>
+    <string name="edit_display_name">ویرایش نام نمایشی</string>
+    <string name="save">ذخیره</string>
+    <string name="cancel">انصراف</string>
+
+    <!-- تنظیمات -->
+    <string name="appearance">ظاهر</string>
+    <string name="theme_system">هماهنگ با سیستم</string>
+    <string name="theme_light">روشن</string>
+    <string name="theme_dark">تیره</string>
+    <string name="about">درباره هم‌گپ</string>
+    <string name="version">نسخه %1$s</string>
+    <string name="close">بستن</string>
 </resources>

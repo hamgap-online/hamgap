@@ -66,6 +66,20 @@ class AuthRepository(
         ref.set(patch, SetOptions.merge()).await()
     }
 
+    /** Renames the account. displayNameLower is written too so search keeps finding it. */
+    suspend fun updateDisplayName(raw: String): Result<Unit> = runCatching {
+        val user = auth.currentUser ?: error("حساب پیدا نشد")
+        val name = raw.trim()
+        require(name.isNotBlank()) { "نام نمایشی نمی‌تواند خالی باشد" }
+        firestore.collection(USERS).document(user.uid).set(
+            mapOf(
+                "displayName" to name,
+                "displayNameLower" to name.lowercase()
+            ),
+            SetOptions.merge()
+        ).await()
+    }
+
     fun signOut() = auth.signOut()
 
     companion object {
