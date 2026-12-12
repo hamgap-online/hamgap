@@ -1,16 +1,17 @@
 package online.hamgap.app.data
 
-import android.util.Base64
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 
 /**
  * Data model
@@ -116,7 +117,7 @@ class ChatRepository(
         jpeg: ByteArray
     ): Result<Unit> = runCatching {
         require(jpeg.isNotEmpty()) { "عکس خالی است" }
-        val encoded = Base64.encodeToString(jpeg, Base64.NO_WRAP)
+        val url = withContext(Dispatchers.IO) { DriveUploader.upload(jpeg).getOrThrow() }
         sendMessage(
             chatId = chatId,
             peerUid = peerUid,
@@ -124,7 +125,7 @@ class ChatRepository(
             message = mapOf(
                 "type" to Message.TYPE_IMAGE,
                 "text" to "",
-                "imageData" to encoded
+                "imageUrl" to url
             ),
             preview = "📷 عکس"
         )

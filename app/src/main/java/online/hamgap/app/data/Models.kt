@@ -24,10 +24,12 @@ data class Message(
     val senderId: String = "",
     val text: String = "",
     val type: String = TYPE_TEXT,
+    val imageUrl: String? = null,
     val imageData: String? = null,
     val createdAt: Date? = null
 ) {
-    val isImage: Boolean get() = type == TYPE_IMAGE && !imageData.isNullOrBlank()
+    val isImage: Boolean
+        get() = type == TYPE_IMAGE && (!imageUrl.isNullOrBlank() || !imageData.isNullOrBlank())
 
     companion object {
         const val TYPE_TEXT = "text"
@@ -62,6 +64,7 @@ fun DocumentSnapshot.toMessage(): Message = Message(
     senderId = getString("senderId").orEmpty(),
     text = getString("text").orEmpty(),
     type = getString("type") ?: Message.TYPE_TEXT,
+    imageUrl = getString("imageUrl"),
     imageData = getString("imageData"),
     createdAt = getTimestamp("createdAt")?.toDate()
 )

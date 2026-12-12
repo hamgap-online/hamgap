@@ -260,13 +260,17 @@ private fun MessageBubble(message: Message, isMine: Boolean) {
                 else MaterialTheme.colorScheme.surface
             ) {
                 if (message.isImage) {
-                    val bytes = remember(message.id) {
-                        message.imageData?.let { encoded ->
-                            runCatching { Base64.decode(encoded, Base64.DEFAULT) }.getOrNull()
+                    val model: Any? = if (!message.imageUrl.isNullOrBlank()) {
+                        message.imageUrl
+                    } else {
+                        remember(message.id) {
+                            message.imageData?.let { encoded ->
+                                runCatching { Base64.decode(encoded, Base64.DEFAULT) }.getOrNull()
+                            }
                         }
                     }
                     AsyncImage(
-                        model = bytes,
+                        model = model,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier

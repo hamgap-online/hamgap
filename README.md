@@ -28,6 +28,16 @@ chats/{chatId}/messages/{messageId}    { senderId, text, createdAt }
 
 ساخت APK: هر push روی `main` یا اجرای دستی ورک‌فلوی «Build APK» در تب Actions.
 
+## عکس‌ها و فضای ذخیره‌سازی
+
+عکس‌ها در Firestore ذخیره نمی‌شوند. اپ عکس را روی گوشی فشرده می‌کند (حداکثر ۱۲۸۰ پیکسل،
+حدود ۲۰۰ کیلوبایت)، به پل `apps-script/Code.gs` می‌فرستد و آن پل فایل را در پوشه‌ی
+«Hamgap Photos» درایو گوگل صاحب پروژه می‌گذارد. در Firestore فقط لینک عمومی می‌ماند.
+
+برای فعال‌کردن پل: اسکریپت را در https://script.google.com بساز، مقدار `SECRET` را عوض کن،
+به‌صورت Web app با «Execute as: Me» و «Who has access: Anyone» دیپلوی کن و آدرس `/exec`
+و همان رمز را در `DriveUploader.kt` بگذار.
+
 ## وضعیت امکانات
 
 - ورود و ثبت‌نام با ایمیل و رمز
