@@ -13,8 +13,11 @@ android {
         applicationId = "online.hamgap.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 13
-        versionName = "2.0"
+        versionCode = 14
+        versionName = "2.1"
+
+        // فقط زبان‌های خود اپ؛ ترجمه‌های کتابخانه‌ها حذف می‌شوند.
+        resourceConfigurations += listOf("fa", "en")
     }
 
     signingConfigs {
@@ -32,7 +35,9 @@ android {
             signingConfig = signingConfigs.getByName("ci")
         }
         release {
-            isMinifyEnabled = false
+            // R8 کد و منابع بی‌استفاده را حذف می‌کند: APK چند برابر سبک‌تر و اجرا سریع‌تر.
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = signingConfigs.getByName("ci")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -55,7 +60,15 @@ android {
     }
 
     packaging {
-        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        resources.excludes += setOf(
+            "/META-INF/{AL2.0,LGPL2.1}",
+            "/META-INF/*.version",
+            "/META-INF/DEPENDENCIES",
+            "/META-INF/LICENSE*",
+            "/META-INF/NOTICE*",
+            "DebugProbesKt.bin",
+            "kotlin-tooling-metadata.json"
+        )
     }
 }
 
