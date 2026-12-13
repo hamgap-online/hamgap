@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -45,7 +46,9 @@ import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.InsertDriveFile
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -173,53 +176,21 @@ fun ChatScreen(
 
     val title = peer?.displayName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.chat)
 
+    // هدر شناور بالای چت، مثل فیلد پیام: با فاصله از لبه‌ی بالای گوشی و محوشدگی ملایم بالای آن.
+    val density = LocalDensity.current
+    val statusBarTopPx = with(density) {
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx()
+    }
+    val headerMarginTopPx = with(density) { 8.dp.toPx() }
+    val headerFadeLeadPx = with(density) { 26.dp.toPx() }
+    var headerHeightPx by remember { mutableStateOf(0) }
+    val headerHeightDp = with(density) { headerHeightPx.toDp() }
+    val headerTopSpaceDp = with(density) { statusBarTopPx.toDp() } + 8.dp
+
     Scaffold(
         containerColor = chatColors.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(
-                            name = title,
-                            size = 38.dp,
-                            photoUrl = peer?.photoUrl,
-                            online = online
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (presence.isNotBlank()) {
-                                Text(
-                                    text = presence,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (online) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = stringResource(R.string.back)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when {
@@ -278,6 +249,104 @@ fun ChatScreen(
                                     )
                                 }
                             }
+                            // فضای خالی بالای لیست تا پیام‌ها از زیر هدر شناور بیرون بمانند.
+                            item(key = "header-space") {
+                                Spacer(Modifier.height(headerTopSpaceDp + headerHeightDp + 12.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // محوشدگی ملایم بالای صفحه، هم‌شکل با محوشدگی پایین.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        val fadeEnd = statusBarTopPx + headerMarginTopPx + headerHeightPx + headerFadeLeadPx
+                        if (fadeEnd <= 0f) return@drawBehind
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0f to chatColors.background.copy(alpha = 0.99f),
+                                    0.55f to chatColors.background.copy(alpha = 0.82f),
+                                    1f to Color.Transparent
+                                ),
+                                startY = 0f,
+                                endY = fadeEnd
+                            ),
+                            topLeft = Offset.Zero,
+                            size = Size(size.width, fadeEnd)
+                        )
+                    }
+            )
+
+            // هدر شناور بالای چت: برگشت چپ، نام و پروف وسط، تماس و سه‌نقطه راست.
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp,
+                shadowElevation = 8.dp,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(horizontal = 10.dp)
+                    .padding(top = 8.dp)
+                    .fillMaxWidth()
+                    .onSizeChanged { headerHeightPx = it.height }
+            ) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 2.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(R.string.back)
+                            )
+                        }
+                        Avatar(
+                            name = title,
+                            size = 38.dp,
+                            photoUrl = peer?.photoUrl,
+                            online = online
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (presence.isNotBlank()) {
+                                Text(
+                                    text = presence,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (online) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        // فعلاً فقط ظاهر است؛ تماس واقعی بعداً اضافه می‌شود.
+                        IconButton(onClick = {}) {
+                            Icon(
+                                Icons.Outlined.Phone,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = {}) {
+                            Icon(
+                                Icons.Outlined.MoreVert,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
