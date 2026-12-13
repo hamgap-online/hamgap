@@ -14,7 +14,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -82,8 +84,18 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
 
+            // The phone's "font size" accessibility setting multiplies every sp value, so the
+            // same build looks bigger on one device and smaller on another. The design is tuned
+            // for one fixed scale, so the app ignores the system font scale and always renders
+            // at 1x: every phone shows exactly the same sizes.
+            val systemDensity = LocalDensity.current
+            val fixedDensity = remember(systemDensity.density) {
+                Density(density = systemDensity.density, fontScale = 1f)
+            }
+
             HamgapTheme(darkTheme = darkTheme) {
                 CompositionLocalProvider(
+                    LocalDensity provides fixedDensity,
                     LocalLayoutDirection provides LayoutDirection.Rtl,
                     LocalThemeMode provides mode,
                     LocalThemeModeSetter provides setMode
