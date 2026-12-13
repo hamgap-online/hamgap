@@ -1,6 +1,6 @@
 package online.hamgap.app.ui.chat
 
-import online.hamgap.app.ui.components.VerifiedBadge
+import online.hamgap.app.ui.components.VerifiedName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -349,19 +349,11 @@ fun ChatScreen(
                             )
                             Spacer(Modifier.width(9.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = title,
-                                        style = MaterialTheme.typography.titleMedium.copy(lineHeight = 20.sp),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    if (peer?.verified == true) {
-                                        Spacer(Modifier.width(4.dp))
-                                        VerifiedBadge(size = 14.dp)
-                                    }
-                                }
+                                VerifiedName(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleMedium.copy(lineHeight = 20.sp),
+                                    verified = peer?.verified == true,
+                                )
                                 if (presence.isNotBlank()) {
                                     Text(
                                         text = presence,

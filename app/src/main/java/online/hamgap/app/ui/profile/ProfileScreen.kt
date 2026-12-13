@@ -1,6 +1,6 @@
 package online.hamgap.app.ui.profile
 
-import online.hamgap.app.ui.components.VerifiedBadge
+import online.hamgap.app.ui.components.VerifiedName
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -137,19 +137,11 @@ fun ProfileScreen(
             }
 
             Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = displayName,
-                    style = MaterialTheme.typography.headlineSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                if (profile?.verified == true) {
-                    Spacer(Modifier.width(6.dp))
-                    VerifiedBadge(size = 18.dp)
-                }
-            }
+            VerifiedName(
+                text = displayName.orEmpty(),
+                style = MaterialTheme.typography.headlineSmall,
+                verified = profile?.verified == true,
+            )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = statusText,

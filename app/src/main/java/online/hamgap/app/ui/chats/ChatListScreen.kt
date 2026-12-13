@@ -1,6 +1,6 @@
 package online.hamgap.app.ui.chats
 
-import online.hamgap.app.ui.components.VerifiedBadge
+import online.hamgap.app.ui.components.VerifiedName
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -211,23 +211,13 @@ private fun ChatRow(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = row.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = if (unread > 0) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (row.verified) {
-                            Spacer(Modifier.width(4.dp))
-                            VerifiedBadge(size = 14.dp)
-                        }
-                    }
+                    VerifiedName(
+                        text = row.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        verified = row.verified,
+                        fontWeight = if (unread > 0) FontWeight.Bold else FontWeight.Medium,
+                        modifier = Modifier.weight(1f)
+                    )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = chat.updatedAt.formatChatTime(),

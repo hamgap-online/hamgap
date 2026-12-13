@@ -1,6 +1,6 @@
 package online.hamgap.app.ui.settings
 
-import online.hamgap.app.ui.components.VerifiedBadge
+import online.hamgap.app.ui.components.VerifiedName
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -244,18 +244,11 @@ fun SettingsScreen(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (profile?.verified == true) {
-                        Spacer(Modifier.width(5.dp))
-                        VerifiedBadge(size = 15.dp)
-                    }
-                }
+                VerifiedName(
+                    text = displayName.orEmpty(),
+                    style = MaterialTheme.typography.titleMedium,
+                    verified = profile?.verified == true,
+                )
                 if (details.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
                     // «@username» لاتین است؛ بلوک را چپ‌به‌راست می‌چینیم تا «@name»
