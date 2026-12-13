@@ -31,6 +31,7 @@
 
     <!-- نوار پایین و تب‌ها -->
     <string name="contacts">مخاطبین</string>
+    <string name="discover">کشف</string>
     <string name="settings">تنظیمات</string>
     <string name="profile">پروفایل</string>
 
@@ -76,4 +77,13 @@
     <string name="change_password">تغییر رمز عبور</string>
     <string name="reset_sent">لینک تغییر رمز به ایمیلت فرستاده شد</string>
     <string name="sign_out_confirm">مطمئنی می‌خواهی از حساب خارج شوی؟</string>
+
+    <!-- تب کشف -->
+    <string name="discover_empty_title">این‌جا چیزهای تازه می‌آید</string>
+    <string name="discover_empty_hint">بخش کشف تازه راه افتاده است؛ به‌زودی امکانات بیشتری به آن اضافه می‌شود.</string>
+    <string name="discover_soon">هر امکان تازه‌ای که به هم‌گپ اضافه شود، اول از همین تب در دسترس است.</string>
+
+    <!-- خلاصه تنظیمات در پروفایل -->
+    <string name="more_settings">تنظیمات بیشتر</string>
+    <string name="more_settings_hint">تغییر رمز، درباره و خروج از حساب</string>
 </resources>

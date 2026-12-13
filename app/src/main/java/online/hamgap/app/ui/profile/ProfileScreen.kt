@@ -5,6 +5,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,13 +22,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -36,6 +43,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -46,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,12 +67,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import online.hamgap.app.R
+import online.hamgap.app.ServiceLocator
 import online.hamgap.app.ui.components.Avatar
+import online.hamgap.app.ui.theme.LocalThemeMode
+import online.hamgap.app.ui.theme.LocalThemeModeSetter
+import online.hamgap.app.ui.theme.ThemeMode
+import online.hamgap.app.ui.theme.label
+import online.hamgap.app.util.readHideLastSeen
+import online.hamgap.app.util.writeHideLastSeen
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun ProfileScreen(viewModel: ProfileViewModel = viewModel()) {
+fun ProfileScreen(
+    onOpenSettings: () -> Unit = {},
+    viewModel: ProfileViewModel = viewModel()
+) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
@@ -74,6 +94,12 @@ fun ProfileScreen(viewModel: ProfileViewModel = viewModel()) {
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+
+    // Settings summary: the theme choice and the last-seen switch live here now.
+    val themeMode = LocalThemeMode.current
+    val setThemeMode = LocalThemeModeSetter.current
+    var hideLastSeen by remember { mutableStateOf(readHideLastSeen(context)) }
 
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) viewModel.changePhoto(context.applicationContext, uri)
@@ -228,6 +254,90 @@ fun ProfileScreen(viewModel: ProfileViewModel = viewModel()) {
                     )
                 }
             }
+
+            Spacer(Modifier.height(14.dp))
+
+            Text(
+                text = stringResource(R.string.settings),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+            )
+
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DarkMode,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            ThemeMode.entries.forEach { option ->
+                                FilterChip(
+                                    selected = option == themeMode,
+                                    onClick = { setThemeMode(option) },
+                                    label = { Text(option.label()) }
+                                )
+                            }
+                        }
+                    }
+                    RowDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Visibility,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.show_last_seen),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = !hideLastSeen,
+                            onCheckedChange = { visible ->
+                                hideLastSeen = !visible
+                                writeHideLastSeen(context, hideLastSeen)
+                                scope.launch {
+                                    ServiceLocator.userRepository.setHideLastSeen(hideLastSeen)
+                                    if (visible) ServiceLocator.userRepository.touchLastSeen(false)
+                                }
+                            }
+                        )
+                    }
+                    RowDivider()
+                    ProfileRow(
+                        icon = { Icon(Icons.Outlined.Tune, contentDescription = null) },
+                        title = stringResource(R.string.more_settings),
+                        subtitle = stringResource(R.string.more_settings_hint),
+                        onClick = onOpenSettings,
+                        trailing = true
+                    )
+                }
+            }
         }
     }
 
@@ -258,7 +368,8 @@ private fun ProfileRow(
     icon: @Composable () -> Unit,
     title: String,
     subtitle: String,
-    onClick: (() -> Unit)?
+    onClick: (() -> Unit)?,
+    trailing: Boolean = false
 ) {
     val modifier = if (onClick != null) {
         Modifier.fillMaxWidth().clickable(onClick = onClick)
@@ -284,6 +395,14 @@ private fun ProfileRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (trailing) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
             )
         }
     }

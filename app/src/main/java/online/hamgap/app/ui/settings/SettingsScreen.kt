@@ -16,23 +16,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LockReset
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -53,25 +51,21 @@ import kotlinx.coroutines.launch
 import online.hamgap.app.R
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.Errors
-import online.hamgap.app.ui.theme.LocalThemeMode
-import online.hamgap.app.ui.theme.LocalThemeModeSetter
-import online.hamgap.app.ui.theme.ThemeMode
 import online.hamgap.app.util.fa
-import online.hamgap.app.util.readHideLastSeen
-import online.hamgap.app.util.writeHideLastSeen
 
+/**
+ * Account settings, opened from the summary card inside the profile screen.
+ * Appearance and privacy sit in that summary; this screen keeps the account actions.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val mode = LocalThemeMode.current
-    val setMode = LocalThemeModeSetter.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
     var aboutDialog by remember { mutableStateOf(false) }
     var signOutDialog by remember { mutableStateOf(false) }
-    var hideLastSeen by remember { mutableStateOf(readHideLastSeen(context)) }
 
     val versionName = remember(context) {
         runCatching {
@@ -89,10 +83,19 @@ fun SettingsScreen() {
             TopAppBar(
                 title = {
                     Text(
-                        text = stringResource(R.string.settings),
+                        text = stringResource(R.string.more_settings),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
@@ -109,64 +112,6 @@ fun SettingsScreen() {
                 .padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            SectionCard(title = stringResource(R.string.appearance)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        Icons.Outlined.DarkMode,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    ThemeMode.entries.forEach { option ->
-                        FilterChip(
-                            selected = option == mode,
-                            onClick = { setMode(option) },
-                            label = { Text(option.label()) }
-                        )
-                    }
-                }
-            }
-
-            SectionCard(title = stringResource(R.string.privacy)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Icon(
-                        Icons.Outlined.Visibility,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(26.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.show_last_seen),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Text(
-                            text = stringResource(R.string.show_last_seen_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = !hideLastSeen,
-                        onCheckedChange = { visible ->
-                            hideLastSeen = !visible
-                            writeHideLastSeen(context, hideLastSeen)
-                            scope.launch {
-                                ServiceLocator.userRepository.setHideLastSeen(hideLastSeen)
-                                if (visible) ServiceLocator.userRepository.touchLastSeen(false)
-                            }
-                        }
-                    )
-                }
-            }
-
             SectionCard(title = stringResource(R.string.account)) {
                 SettingsRow(
                     icon = { Icon(Icons.Outlined.LockReset, contentDescription = null) },
@@ -236,7 +181,10 @@ fun SettingsScreen() {
                     signOutDialog = false
                     ServiceLocator.signOut()
                 }) {
-                    Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error)
+                    Text(
+                        text = stringResource(R.string.sign_out),
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             },
             dismissButton = {
@@ -250,15 +198,6 @@ fun SettingsScreen() {
 
 private fun String.toPersianVersion(): String =
     if (isBlank()) "" else map { if (it in '0'..'9') it.digitToInt().fa() else it.toString() }.joinToString("")
-
-@Composable
-private fun ThemeMode.label(): String = stringResource(
-    when (this) {
-        ThemeMode.SYSTEM -> R.string.theme_system
-        ThemeMode.LIGHT -> R.string.theme_light
-        ThemeMode.DARK -> R.string.theme_dark
-    }
-)
 
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {

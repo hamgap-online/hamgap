@@ -32,6 +32,7 @@ import online.hamgap.app.ui.auth.LoginScreen
 import online.hamgap.app.ui.chat.ChatScreen
 import online.hamgap.app.ui.chats.ChatListScreen
 import online.hamgap.app.ui.components.HamgapBottomBar
+import online.hamgap.app.ui.discover.DiscoverScreen
 import online.hamgap.app.ui.nav.Routes
 import online.hamgap.app.ui.profile.ProfileScreen
 import online.hamgap.app.ui.search.NewChatScreen
@@ -126,8 +127,13 @@ private fun MainNav(uid: String) {
                     }
                 )
             }
-            composable(Routes.SETTINGS) { SettingsScreen() }
-            composable(Routes.PROFILE) { ProfileScreen() }
+            composable(Routes.DISCOVER) { DiscoverScreen() }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.PROFILE) {
+                ProfileScreen(onOpenSettings = { navController.navigate(Routes.SETTINGS) })
+            }
             composable(
                 route = Routes.CHAT,
                 enterTransition = {

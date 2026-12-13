@@ -25,7 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -55,11 +55,13 @@ data class BottomTab(
 
 /**
  * Tabs in reading order. The app is RTL, so the first entry sits on the right edge:
- * profile, settings, contacts, chats — the same arrangement as Telegram.
+ * profile, discover, contacts, chats.
+ *
+ * Settings is not a tab anymore: its summary lives inside the profile screen.
  */
 val bottomTabs = listOf(
     BottomTab(Routes.PROFILE, R.string.profile, null),
-    BottomTab(Routes.SETTINGS, R.string.settings, Icons.Outlined.Settings),
+    BottomTab(Routes.DISCOVER, R.string.discover, Icons.Outlined.Explore),
     BottomTab(Routes.CONTACTS, R.string.contacts, Icons.Outlined.People),
     BottomTab(Routes.CHATS, R.string.chats, Icons.Outlined.ChatBubbleOutline)
 )
