@@ -7,6 +7,8 @@ import java.util.Date
 data class UserProfile(
     val uid: String = "",
     val displayName: String = "",
+    /** Public handle shown as @username; created once from the address and then kept. */
+    val username: String = "",
     val photoUrl: String? = null,
     val lastSeen: Date? = null,
     val hideLastSeen: Boolean = false
@@ -71,6 +73,7 @@ data class ListState<T>(
 fun DocumentSnapshot.toUserProfile(): UserProfile = UserProfile(
     uid = id,
     displayName = getString("displayName").orEmpty(),
+    username = getString("username").orEmpty(),
     photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() },
     lastSeen = getTimestamp("lastSeen")?.toDate(),
     hideLastSeen = getBoolean("hideLastSeen") ?: false

@@ -36,6 +36,7 @@ class AuthRepository(
             mapOf(
                 "displayName" to name,
                 "displayNameLower" to name.lowercase(),
+                "username" to usernameFor(email, user.uid),
                 "createdAt" to FieldValue.serverTimestamp(),
                 "lastSeen" to FieldValue.serverTimestamp()
             )
@@ -69,6 +70,11 @@ class AuthRepository(
         if (snapshot.getString("displayNameLower").isNullOrBlank()) {
             patch["displayNameLower"] = name.lowercase()
         }
+        // The handle is public like the name. Older accounts never had one, so it is
+        // created here the first time they open the app.
+        if (snapshot.getString("username").isNullOrBlank()) {
+            patch["username"] = usernameFor(user.email, user.uid)
+        }
         if (!snapshot.exists()) {
             patch["createdAt"] = FieldValue.serverTimestamp()
         }
@@ -87,6 +93,17 @@ class AuthRepository(
             ),
             SetOptions.merge()
         ).await()
+    }
+
+    /**
+     * Public handle shown as @username. It comes from the address once and never changes with
+     * the display name, so people keep the same handle when they rename themselves.
+     */
+    private fun usernameFor(email: String?, uid: String): String {
+        val base = email.orEmpty().substringBefore("@").lowercase()
+            .filter { it.isLetterOrDigit() || it == '_' || it == '.' }
+            .trim('.', '_')
+        return if (base.length >= 3) base.take(24) else "user" + uid.take(6).lowercase()
     }
 
     fun signOut() = auth.signOut()

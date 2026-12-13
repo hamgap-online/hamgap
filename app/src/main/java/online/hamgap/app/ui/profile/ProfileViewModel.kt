@@ -31,6 +31,20 @@ class ProfileViewModel : ViewModel() {
 
     val email: String get() = authRepository.currentEmail
 
+    init {
+        // Accounts created before usernames existed get their @handle the first time the
+        // profile is opened, so the row is never missing.
+        var asked = false
+        viewModelScope.launch {
+            profile.collect { current ->
+                if (!asked && current != null && current.username.isBlank()) {
+                    asked = true
+                    authRepository.ensureProfile()
+                }
+            }
+        }
+    }
+
     private val _saving = MutableStateFlow(false)
     val saving: StateFlow<Boolean> = _saving.asStateFlow()
 

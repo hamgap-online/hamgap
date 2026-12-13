@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -169,6 +171,20 @@ fun ProfileScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
+
+            Spacer(Modifier.height(14.dp))
+
+            // کارت اطلاعات مثل تلگرام: ایمیل و نام کاربری، هر کدام مقدار پررنگ و برچسب کم‌رنگ.
+            val emailText = if (viewModel.email.isBlank()) {
+                stringResource(R.string.no_email)
+            } else {
+                viewModel.email
+            }
+            val usernameText = profile?.username.orEmpty()
+            ProfileInfoCard(
+                email = emailText,
+                username = if (usernameText.isBlank()) "" else "@" + usernameText
+            )
         }
     }
 
@@ -217,6 +233,52 @@ private fun ProfileAction(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+@Composable
+private fun ProfileInfoCard(email: String, username: String) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column {
+            ProfileInfoRow(value = email, label = stringResource(R.string.email))
+            if (username.isNotBlank()) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+                ProfileInfoRow(value = username, label = stringResource(R.string.username))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileInfoRow(value: String, label: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

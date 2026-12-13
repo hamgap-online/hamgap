@@ -20,10 +20,14 @@
 ui/nav/Routes.kt            مسیرها؛ چهار مسیر اول همان تب‌ها هستند (تنظیمات تب نیست)
 ui/components/HamgapBottomBar.kt   نوار پایین
 ui/discover/DiscoverScreen.kt     تب کشف؛ جای امکانات تازه
-ui/profile/ProfileScreen.kt کارت پروفایل + ویرایش نام نمایشی + خلاصه‌ی تنظیمات
+ui/profile/ProfileScreen.kt کارت پروفایل + ویرایش نام نمایشی + کارت ایمیل/نام کاربری + خلاصه‌ی تنظیمات
 ui/settings/SettingsScreen.kt     حساب: تغییر رمز، درباره، خروج از حساب
 ui/theme/ThemeMode.kt       ذخیره‌ی انتخاب تم روی گوشی + برچسب فارسی هر حالت
 ```
+
+زیر سه گزینه‌ی پروفایل یک کارت اطلاعات مثل تلگرام هست: ایمیل و نام کاربری. ایمیل فقط از
+Firebase Auth خوانده می‌شود (در سند عمومی ذخیره نمی‌شود) و `username` یک بار از بخش قبل از
+`@` ایمیل ساخته و بعد ثابت می‌ماند، پس با تغییر نام نمایشی عوض نمی‌شود.
 
 ویرایش نام نمایشی هم `displayName` و هم `displayNameLower` را می‌نویسد تا جست‌وجو
 بعد از تغییر نام هم کاربر را پیدا کند. نام قبلی که در `users/{uid}/chats` ذخیره شده
@@ -32,7 +36,7 @@ ui/theme/ThemeMode.kt       ذخیره‌ی انتخاب تم روی گوشی + 
 ## ساختار داده
 
 ```
-users/{uid}                            نام، ایمیل، displayNameLower (برای جست‌وجو)
+users/{uid}                            نام، displayNameLower (برای جست‌وجو)، username، عکس، lastSeen
 users/{uid}/chats/{chatId}             لیست گفت‌وگوهای همان کاربر + پیش‌نمایش آخرین پیام
 chats/{chatId}                         { memberIds: [a, b], type: "direct" }
 chats/{chatId}/messages/{messageId}    { senderId, text, createdAt }
