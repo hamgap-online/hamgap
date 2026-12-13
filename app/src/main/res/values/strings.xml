@@ -68,7 +68,6 @@
     <string name="record_voice">ضبط پیام صوتی</string>
     <string name="photo">عکس</string>
     <string name="video">ویدئو</string>
-    <string name="cancel">لغو</string>
     <string name="mic_permission_denied">بدون اجازه‌ی میکروفون ضبط صدا ممکن نیست</string>
     <string name="voice_too_short">ضبط خیلی کوتاه بود</string>
     <string name="voice_start_failed">ضبط صدا شروع نشد</string>
