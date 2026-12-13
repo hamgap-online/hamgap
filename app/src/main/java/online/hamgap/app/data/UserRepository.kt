@@ -76,6 +76,35 @@ class UserRepository(
             .filter { it.uid.isNotBlank() && it.uid != me && it.displayName.isNotBlank() }
     }
 
+    /**
+     * Finds people by their public @username. A blank term returns nothing: the directory is
+     * never listed. Matches the exact handle first, then handles that start with the term.
+     */
+    suspend fun searchByUsername(term: String): Result<List<UserProfile>> = runCatching {
+        val query = term.trim().removePrefix("@").lowercase()
+        if (query.length < 2) return@runCatching emptyList()
+        val snapshot = firestore.collection(AuthRepository.USERS)
+            .orderBy("username")
+            .startAt(query).endAt(query + "\uF8FF")
+            .limit(30).get().await()
+        val me = auth.currentUser?.uid
+        snapshot.documents
+            .map { it.toUserProfile() }
+            .filter { it.uid.isNotBlank() && it.uid != me && it.displayName.isNotBlank() }
+            .sortedByDescending { it.username == query }
+    }
+
+    /** Finds the one account registered with exactly this email, or null when there is none. */
+    suspend fun findByEmail(rawEmail: String): Result<UserProfile?> = runCatching {
+        val hash = AuthRepository.emailHash(rawEmail)
+        if (hash.isBlank()) return@runCatching null
+        val me = auth.currentUser?.uid
+        firestore.collection(AuthRepository.USERS)
+            .whereEqualTo("emailHash", hash).limit(3).get().await()
+            .documents.map { it.toUserProfile() }
+            .firstOrNull { it.uid.isNotBlank() && it.uid != me && it.displayName.isNotBlank() }
+    }
+
     /** Presence heartbeat. Skipped when the user chose to hide their last seen time. */
     fun touchLastSeen(hidden: Boolean) {
         val uid = auth.currentUser?.uid ?: return

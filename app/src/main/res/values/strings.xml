@@ -126,4 +126,23 @@
     <string name="username_checking">در حال بررسی…</string>
     <string name="status_online">آنلاین</string>
     <string name="status_hidden">آخرین بازدید مخفی است</string>
+
+    <!-- مخاطبین، دعوت و افزودن مخاطب -->
+    <string name="invite_friends">دعوت از دوستان</string>
+    <string name="add_contact">افزودن مخاطب</string>
+    <string name="my_contacts">مخاطبین من</string>
+    <string name="search_username_hint">جست‌وجوی نام کاربری…</string>
+    <string name="search_username_title">نام کاربری را بنویس</string>
+    <string name="search_username_help">مثلاً @ali_123 . دست‌کم دو نویسه بنویس.</string>
+    <string name="contacts_empty_title">هنوز مخاطبی نداری</string>
+    <string name="contacts_empty_hint">با جست‌وجوی نام کاربری یا دکمه‌ی افزودن مخاطب، دوستانت را پیدا کن.</string>
+    <string name="new_contact">مخاطب جدید</string>
+    <string name="contact_email_label">ایمیل کاربر</string>
+    <string name="contact_email_hint">ایمیلی را بنویس که دوستت با آن در هم‌گپ ثبت‌نام کرده است.</string>
+    <string name="find_contact">پیدا کردن مخاطب</string>
+    <string name="invite_share_row">اشتراک‌گذاری هم‌گپ</string>
+    <string name="invite_share_title">دعوت به هم‌گپ</string>
+    <string name="invite_share_text">سلام! من از هم‌گپ استفاده می‌کنم؛ یک پیام‌رسان ساده و سریع. تو هم بیا و به هم‌گپ بپیوند.</string>
+    <string name="invite_empty_title">هنوز مخاطبی وجود ندارد</string>
+    <string name="invite_empty_hint">هم‌گپ را برای دوستانت بفرست تا اینجا دیده شوند.</string>
 </resources>

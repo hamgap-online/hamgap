@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.search
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,14 +16,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,36 +40,51 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import online.hamgap.app.R
+import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
 import online.hamgap.app.ui.components.Avatar
 import online.hamgap.app.ui.components.EmptyState
 import online.hamgap.app.util.lastSeenLabel
 
+/**
+ * Contacts tab: two shortcut cards (invite friends, recent calls), then only the people the
+ * user already talks to. Typing in the box searches everybody by @username. The round button
+ * at the bottom start opens the "new contact" sheet to find someone by email.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewChatScreen(
     onOpenChat: (String, String) -> Unit,
+    onInvite: () -> Unit,
     viewModel: NewChatViewModel = viewModel()
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
-    val state by viewModel.results.collectAsStateWithLifecycle()
+    val found by viewModel.results.collectAsStateWithLifecycle()
+    val mine by viewModel.myPeople.collectAsStateWithLifecycle()
     val opened by viewModel.openedChat.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    var showAdd by remember { mutableStateOf(false) }
+    val searching = query.isNotBlank()
 
     LaunchedEffect(opened) {
         opened?.let { (chatId, peerUid) ->
@@ -96,13 +116,25 @@ fun NewChatScreen(
                     containerColor = MaterialTheme.colorScheme.background
                 )
             )
+        },
+        floatingActionButton = {
+            // Sits above the floating tab bar, on the start side like in the reference design.
+            FloatingActionButton(
+                onClick = { showAdd = true },
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.padding(bottom = 76.dp)
+            ) {
+                Icon(Icons.Outlined.PersonAdd, contentDescription = stringResource(R.string.add_contact))
+            }
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             TextField(
                 value = query,
                 onValueChange = viewModel::onQueryChange,
-                placeholder = { Text(stringResource(R.string.search_hint)) },
+                placeholder = { Text(stringResource(R.string.search_username_hint)) },
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                 trailingIcon = {
@@ -126,55 +158,162 @@ fun NewChatScreen(
             )
 
             Box(modifier = Modifier.fillMaxSize()) {
-                when {
-                    state.error != null -> EmptyState(
-                        icon = Icons.Outlined.ErrorOutline,
-                        title = stringResource(R.string.error_generic),
-                        subtitle = state.error,
-                        actionLabel = stringResource(R.string.retry),
-                        onAction = viewModel::refresh,
-                        isError = true
+                if (searching) {
+                    SearchBody(
+                        state = found,
+                        query = query,
+                        onRetry = viewModel::refresh,
+                        onPick = viewModel::open
                     )
-                    state.loading && state.items.isEmpty() ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(32.dp),
-                                strokeWidth = 3.dp
-                            )
-                        }
-                    state.items.isEmpty() -> EmptyState(
-                        icon = Icons.Outlined.PersonSearch,
-                        title = stringResource(
-                            if (query.isBlank()) R.string.no_people_yet else R.string.no_results
-                        ),
-                        subtitle = if (query.isBlank()) stringResource(R.string.no_people_hint) else null
-                    )
-                    else -> LazyColumn(
+                } else {
+                    LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 8.dp)
+                        contentPadding = PaddingValues(bottom = 120.dp)
                     ) {
-                        item(key = "header") {
-                            Text(
-                                text = stringResource(
-                                    if (query.isBlank()) R.string.all_people else R.string.search_results
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                        item(key = "invite") {
+                            ShortcutRow(
+                                icon = Icons.Outlined.PersonAdd,
+                                tint = Color(0xFF2196F3),
+                                title = stringResource(R.string.invite_friends),
+                                onClick = onInvite
                             )
                         }
-                        items(state.items, key = { it.uid }) { user ->
-                            UserRow(user = user, onClick = { viewModel.open(user) })
+                        when {
+                            mine.error != null -> item(key = "error") {
+                                Text(
+                                    text = mine.error.orEmpty(),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(20.dp)
+                                )
+                            }
+                            mine.loading && mine.items.isEmpty() -> item(key = "loading") {
+                                Box(
+                                    Modifier.fillMaxWidth().padding(40.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 3.dp)
+                                }
+                            }
+                            mine.items.isEmpty() -> item(key = "empty") {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 48.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.contacts_empty_title),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.contacts_empty_hint),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            else -> {
+                                item(key = "header") {
+                                    Text(
+                                        text = stringResource(R.string.my_contacts),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                                    )
+                                }
+                                items(mine.items, key = { it.uid }) { user ->
+                                    UserRow(user = user, onClick = { viewModel.open(user) })
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+
+    if (showAdd) {
+        AddContactSheet(
+            onDismiss = { showAdd = false },
+            onOpenChat = { chatId, peerUid ->
+                showAdd = false
+                onOpenChat(chatId, peerUid)
+            }
+        )
+    }
 }
 
 @Composable
-private fun UserRow(user: UserProfile, onClick: () -> Unit) {
+private fun SearchBody(
+    state: ListState<UserProfile>,
+    query: String,
+    onRetry: () -> Unit,
+    onPick: (UserProfile) -> Unit
+) {
+    when {
+        state.error != null -> EmptyState(
+            icon = Icons.Outlined.ErrorOutline,
+            title = stringResource(R.string.error_generic),
+            subtitle = state.error,
+            actionLabel = stringResource(R.string.retry),
+            onAction = onRetry,
+            isError = true
+        )
+        query.trim().removePrefix("@").length < 2 -> EmptyState(
+            icon = Icons.Outlined.PersonSearch,
+            title = stringResource(R.string.search_username_title),
+            subtitle = stringResource(R.string.search_username_help)
+        )
+        state.loading && state.items.isEmpty() ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
+            }
+        state.items.isEmpty() -> EmptyState(
+            icon = Icons.Outlined.PersonSearch,
+            title = stringResource(R.string.no_results),
+            subtitle = stringResource(R.string.search_username_help)
+        )
+        else -> LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 120.dp)
+        ) {
+            item(key = "header") {
+                Text(
+                    text = stringResource(R.string.search_results),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
+            }
+            items(state.items, key = { it.uid }) { user ->
+                UserRow(user = user, showUsername = true, onClick = { onPick(user) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShortcutRow(icon: ImageVector, tint: Color, title: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.size(40.dp).background(tint, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(text = title, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+@Composable
+private fun UserRow(user: UserProfile, showUsername: Boolean = false, onClick: () -> Unit) {
     val status = lastSeenLabel(user.lastSeen, user.hideLastSeen, user.isOnline)
     Row(
         modifier = Modifier
@@ -197,16 +336,24 @@ private fun UserRow(user: UserProfile, onClick: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (status.isNotBlank()) {
+            val sub = if (showUsername && user.username.isNotBlank()) "@${user.username}" else status
+            if (sub.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
-                Text(
-                    text = status,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (user.isOnline) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                // "@username" is Latin text: keep it left to right so the @ stays on the left.
+                val isHandle = showUsername && user.username.isNotBlank()
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides
+                        if (isHandle) LayoutDirection.Ltr else LocalLayoutDirection.current
+                ) {
+                    Text(
+                        text = sub,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (user.isOnline && !showUsername) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

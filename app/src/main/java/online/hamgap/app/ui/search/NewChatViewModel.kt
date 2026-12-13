@@ -8,14 +8,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.Errors
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
 
-/** Contacts tab: the people directory, narrowed down by the search box. */
+/**
+ * Contacts tab. The directory is never listed: without a search it shows only people the user
+ * already talks to, and typing searches everybody by their public @username.
+ */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class NewChatViewModel : ViewModel() {
     private val userRepository = ServiceLocator.userRepository
@@ -24,8 +30,22 @@ class NewChatViewModel : ViewModel() {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
-    private val _results = MutableStateFlow(ListState<UserProfile>(loading = true))
+    /** Username search results; only used while the box has text. */
+    private val _results = MutableStateFlow(ListState<UserProfile>(items = emptyList(), loading = false))
     val results: StateFlow<ListState<UserProfile>> = _results.asStateFlow()
+
+    /** People from the user's own chats, freshest profile data first. */
+    val myPeople: StateFlow<ListState<UserProfile>> = combine(
+        chatRepository.observeChats(), userRepository.profiles
+    ) { chats, profiles ->
+        val people = chats.items.mapNotNull { chat ->
+            if (chat.peerUid.isBlank()) return@mapNotNull null
+            profiles[chat.peerUid]
+                ?: UserProfile(uid = chat.peerUid, displayName = chat.peerName.ifBlank { "کاربر" })
+        }.distinctBy { it.uid }
+            .sortedBy { it.displayName.lowercase() }
+        ListState(people, loading = chats.loading, error = chats.error)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ListState())
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -38,16 +58,26 @@ class NewChatViewModel : ViewModel() {
 
     init {
         viewModelScope.launch {
-            // A blank box loads at once, typing waits 300 ms for the user to pause.
-            _query.debounce { if (it.isBlank()) 0L else 300L }.collectLatest { term ->
-                load(term)
-            }
+            myPeopleWatcher()
+        }
+        viewModelScope.launch {
+            _query.debounce { if (it.isBlank()) 0L else 300L }.collectLatest { term -> load(term) }
+        }
+    }
+
+    private suspend fun myPeopleWatcher() {
+        chatRepository.observeChats().collect { state ->
+            state.items.forEach { userRepository.watch(it.peerUid) }
         }
     }
 
     private suspend fun load(term: String) {
+        if (term.trim().removePrefix("@").length < 2) {
+            _results.value = ListState(emptyList(), loading = false)
+            return
+        }
         _results.value = _results.value.copy(loading = true, error = null)
-        userRepository.search(term).fold(
+        userRepository.searchByUsername(term).fold(
             onSuccess = { found -> _results.value = ListState(found, loading = false) },
             onFailure = { failure ->
                 _results.value = ListState(emptyList(), loading = false, error = Errors.firestore(failure))

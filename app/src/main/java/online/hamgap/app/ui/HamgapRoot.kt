@@ -33,6 +33,7 @@ import online.hamgap.app.ui.chat.ChatScreen
 import online.hamgap.app.ui.chats.ChatListScreen
 import online.hamgap.app.ui.components.HamgapBottomBar
 import online.hamgap.app.ui.discover.DiscoverScreen
+import online.hamgap.app.ui.invite.InviteScreen
 import online.hamgap.app.ui.nav.Routes
 import online.hamgap.app.ui.profile.EditInfoScreen
 import online.hamgap.app.ui.profile.ProfileScreen
@@ -126,8 +127,12 @@ private fun MainNav(uid: String) {
                 NewChatScreen(
                     onOpenChat = { chatId, peerUid ->
                         navController.navigate(Routes.chat(chatId, peerUid))
-                    }
+                    },
+                    onInvite = { navController.navigate(Routes.INVITE) }
                 )
+            }
+            composable(Routes.INVITE) {
+                InviteScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.DISCOVER) { DiscoverScreen() }
             composable(Routes.SETTINGS) {

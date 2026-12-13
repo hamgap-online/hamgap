@@ -37,6 +37,7 @@ class AuthRepository(
                 "displayName" to name,
                 "displayNameLower" to name.lowercase(),
                 "username" to usernameFor(email, user.uid),
+                "emailHash" to emailHash(email),
                 "createdAt" to FieldValue.serverTimestamp(),
                 "lastSeen" to FieldValue.serverTimestamp()
             )
@@ -74,6 +75,12 @@ class AuthRepository(
         // created here the first time they open the app.
         if (snapshot.getString("username").isNullOrBlank()) {
             patch["username"] = usernameFor(user.email, user.uid)
+        }
+        // Only a hash of the address is public, so people can be found by the exact email
+        // without the address itself ever being readable.
+        val hash = emailHash(user.email)
+        if (hash.isNotBlank() && snapshot.getString("emailHash") != hash) {
+            patch["emailHash"] = hash
         }
         if (!snapshot.exists()) {
             patch["createdAt"] = FieldValue.serverTimestamp()
@@ -160,6 +167,15 @@ class AuthRepository(
     val currentEmail: String get() = auth.currentUser?.email.orEmpty()
 
     companion object {
+        /** SHA-256 of the trimmed, lowercased address, as lowercase hex. Blank for a blank address. */
+        fun emailHash(email: String?): String {
+            val clean = email.orEmpty().trim().lowercase()
+            if (clean.isBlank()) return ""
+            return java.security.MessageDigest.getInstance("SHA-256")
+                .digest(clean.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+        }
+
         const val USERS = "users"
         const val NAME_MAX = 40
         val USERNAME_REGEX = Regex("^[a-z0-9_]{5,24}$")

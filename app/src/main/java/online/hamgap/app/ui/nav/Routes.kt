@@ -21,6 +21,9 @@ object Routes {
     /** Pushed from the edit info page: change the @username. */
     const val USERNAME = "username"
 
+    /** Pushed from the contacts tab: share the app with friends. */
+    const val INVITE = "invite"
+
     const val CHAT = "chat/{chatId}/{peerUid}"
 
     fun chat(chatId: String, peerUid: String) = "chat/$chatId/$peerUid"
