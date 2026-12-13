@@ -361,11 +361,13 @@ private fun InfoRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth()
                 )
+                // The value is Latin and sits on the left like Telegram, but the Persian
+                // label stays on the right, under the icon, the way it was before.
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Left,
+                    textAlign = TextAlign.Right,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
