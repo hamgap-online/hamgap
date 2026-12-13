@@ -125,7 +125,7 @@ fun NewChatScreen(
                 shape = CircleShape,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.offset(y = 10.dp)
+                modifier = Modifier.offset(y = 2.dp)
             ) {
                 Icon(Icons.Outlined.PersonAdd, contentDescription = stringResource(R.string.add_contact))
             }
