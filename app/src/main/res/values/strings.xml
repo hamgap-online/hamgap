@@ -98,4 +98,8 @@
     <!-- خلاصه تنظیمات در پروفایل -->
     <string name="more_settings">تنظیمات بیشتر</string>
     <string name="more_settings_hint">تغییر رمز، درباره و خروج از حساب</string>
+    <string name="edit_info">ویرایش اطلاعات</string>
+    <string name="set_photo">تنظیم عکس</string>
+    <string name="status_online">آنلاین</string>
+    <string name="status_hidden">آخرین بازدید مخفی است</string>
 </resources>

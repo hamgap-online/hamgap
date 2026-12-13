@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,10 +20,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LockReset
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -51,18 +57,28 @@ import kotlinx.coroutines.launch
 import online.hamgap.app.R
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.Errors
+import online.hamgap.app.ui.theme.LocalThemeMode
+import online.hamgap.app.ui.theme.LocalThemeModeSetter
+import online.hamgap.app.ui.theme.ThemeMode
+import online.hamgap.app.ui.theme.label
+import online.hamgap.app.util.readHideLastSeen
+import online.hamgap.app.util.writeHideLastSeen
 import online.hamgap.app.util.fa
 
 /**
  * Account settings, opened from the summary card inside the profile screen.
  * Appearance and privacy sit in that summary; this screen keeps the account actions.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+
+    val themeMode = LocalThemeMode.current
+    val setThemeMode = LocalThemeModeSetter.current
+    var hideLastSeen by remember { mutableStateOf(readHideLastSeen(context)) }
 
     var aboutDialog by remember { mutableStateOf(false) }
     var signOutDialog by remember { mutableStateOf(false) }
@@ -112,6 +128,67 @@ fun SettingsScreen(onBack: () -> Unit) {
                 .padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            SectionCard(title = stringResource(R.string.appearance)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DarkMode,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(26.dp)
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        ThemeMode.entries.forEach { option ->
+                            FilterChip(
+                                selected = option == themeMode,
+                                onClick = { setThemeMode(option) },
+                                label = { Text(option.label()) }
+                            )
+                        }
+                    }
+                }
+                Divider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Visibility,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(26.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.show_last_seen),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = !hideLastSeen,
+                        onCheckedChange = { visible ->
+                            hideLastSeen = !visible
+                            writeHideLastSeen(context, hideLastSeen)
+                            scope.launch {
+                                ServiceLocator.userRepository.setHideLastSeen(hideLastSeen)
+                                if (visible) ServiceLocator.userRepository.touchLastSeen(false)
+                            }
+                        }
+                    )
+                }
+            }
+
             SectionCard(title = stringResource(R.string.account)) {
                 SettingsRow(
                     icon = { Icon(Icons.Outlined.LockReset, contentDescription = null) },
