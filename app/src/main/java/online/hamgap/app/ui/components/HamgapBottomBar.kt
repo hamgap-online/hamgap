@@ -85,7 +85,8 @@ fun HamgapBottomBar(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp)
+            // A slightly narrower pill than the screen: the four slots shrink with it.
+            .padding(horizontal = 28.dp)
             .padding(bottom = 8.dp),
         contentAlignment = Alignment.Center
     ) {
