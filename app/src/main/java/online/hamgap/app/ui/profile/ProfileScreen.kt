@@ -100,20 +100,21 @@ fun ProfileScreen(
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp)
-                .padding(top = 28.dp, bottom = 24.dp),
+                .padding(top = 20.dp, bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // عکس بزرگ دایره‌ای؛ لمس آن عکس را عوض می‌کند.
+            // عکس دایره‌ای پروفایل؛ لمس آن عکس را عوض می‌کند.
+            val avatarSize = 108.dp
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
                     .clickable(enabled = !uploadingPhoto) { pickPhoto.launch("image/*") }
             ) {
-                Avatar(name = displayName, size = 150.dp, photoUrl = profile?.photoUrl)
+                Avatar(name = displayName, size = avatarSize, photoUrl = profile?.photoUrl)
                 if (uploadingPhoto) {
                     Box(
                         modifier = Modifier
-                            .size(150.dp)
+                            .size(avatarSize)
                             .background(
                                 androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f),
                                 CircleShape
@@ -129,7 +130,7 @@ fun ProfileScreen(
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = displayName,
                 style = MaterialTheme.typography.headlineSmall,
@@ -143,7 +144,7 @@ fun ProfileScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(16.dp))
 
             // سه گزینه‌ی کارتی مثل نمونه: تنظیمات، ویرایش اطلاعات، تنظیم عکس.
             Row(
@@ -202,16 +203,16 @@ private fun ProfileAction(
         modifier = modifier.clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(24.dp)
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
