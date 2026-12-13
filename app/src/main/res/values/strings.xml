@@ -103,6 +103,8 @@
     <string name="username">نام کاربری</string>
     <string name="account_page_title">حساب کاربری</string>
     <string name="your_name">نام شما</string>
+    <string name="first_name">نام</string>
+    <string name="last_name">نام خانوادگی</string>
     <string name="bio">بیوگرافی</string>
     <string name="bio_hint">چند کلمه درباره شما.</string>
     <string name="your_info">اطلاعات شما</string>

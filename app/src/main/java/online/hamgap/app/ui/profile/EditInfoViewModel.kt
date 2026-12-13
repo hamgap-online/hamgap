@@ -51,16 +51,19 @@ class EditInfoViewModel : ViewModel() {
         _error.value = null
     }
 
-    fun save(name: String, bio: String, onSaved: () -> Unit) {
+    fun save(firstName: String, lastName: String, onSaved: () -> Unit) {
         if (_saving.value) return
         viewModelScope.launch {
             _saving.value = true
             _error.value = null
-            val result = authRepository.updateAccountInfo(name, bio)
+            val result = authRepository.updateAccountInfo(firstName, lastName)
             _saving.value = false
             if (result.isSuccess) {
                 authRepository.currentUid?.let {
-                    ServiceLocator.chatRepository.updateCachedName(it, name.trim())
+                    ServiceLocator.chatRepository.updateCachedName(
+                        it,
+                        listOf(firstName.trim(), lastName.trim()).filter { n -> n.isNotBlank() }.joinToString(" ")
+                    )
                 }
                 onSaved()
             } else {

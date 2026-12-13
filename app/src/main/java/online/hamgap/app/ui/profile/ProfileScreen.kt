@@ -181,8 +181,7 @@ fun ProfileScreen(
             val usernameText = profile?.username.orEmpty()
             ProfileInfoCard(
                 email = emailText,
-                username = if (usernameText.isBlank()) "" else "@" + usernameText,
-                bio = profile?.bio.orEmpty()
+                username = if (usernameText.isBlank()) "" else "@" + usernameText
             )
         }
     }
@@ -224,7 +223,7 @@ private fun ProfileAction(
 }
 
 @Composable
-private fun ProfileInfoCard(email: String, username: String, bio: String) {
+private fun ProfileInfoCard(email: String, username: String) {
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -232,14 +231,6 @@ private fun ProfileInfoCard(email: String, username: String, bio: String) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
-            if (bio.isNotBlank()) {
-                ProfileInfoRow(value = bio, label = stringResource(R.string.bio))
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                    thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-            }
             ProfileInfoRow(value = email, label = stringResource(R.string.email))
             if (username.isNotBlank()) {
                 HorizontalDivider(

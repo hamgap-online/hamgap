@@ -67,9 +67,9 @@ import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.AuthRepository
 
 /**
- * "Edit info" page, laid out like Telegram's account page: your name, a short bio with a
- * character counter, a "your info" card (email and @username) and sign out. Birthday,
- * personal channel and chat automation are intentionally not part of this app.
+ * "Edit info" page, laid out like Telegram's account page: first and last name, a "your info"
+ * card (email and @username) and sign out. Bio, birthday, personal channel and chat automation
+ * are intentionally not part of this app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,8 +83,8 @@ fun EditInfoScreen(
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
 
-    var name by remember { mutableStateOf("") }
-    var bio by remember { mutableStateOf("") }
+    var firstName by remember { mutableStateOf("") }
+    var lastName by remember { mutableStateOf("") }
     var loaded by remember { mutableStateOf(false) }
     var signOutDialog by remember { mutableStateOf(false) }
 
@@ -92,14 +92,23 @@ fun EditInfoScreen(
     LaunchedEffect(initial) {
         val profile = initial
         if (profile != null && !loaded) {
-            name = profile.displayName
-            bio = profile.bio
+            // Older accounts have no lastName: the whole display name goes into the first field.
+            val last = profile.lastName
+            val full = profile.displayName
+            if (last.isNotBlank() && full.endsWith(last)) {
+                firstName = full.removeSuffix(last).trim()
+                lastName = last
+            } else {
+                firstName = full
+                lastName = ""
+            }
             loaded = true
         }
     }
 
-    val changed = loaded && initial?.let {
-        name.trim() != it.displayName || bio.trim() != it.bio
+    val changed = loaded && firstName.isNotBlank() && initial?.let {
+        val full = listOf(firstName.trim(), lastName.trim()).filter { n -> n.isNotBlank() }.joinToString(" ")
+        full != it.displayName || lastName.trim() != it.lastName
     } == true
 
     Scaffold(
@@ -131,7 +140,7 @@ fun EditInfoScreen(
                         )
                     } else if (changed) {
                         IconButton(onClick = {
-                            viewModel.save(name, bio) { onBack() }
+                            viewModel.save(firstName, lastName) { onBack() }
                         }) {
                             Icon(
                                 Icons.Outlined.Check,
@@ -158,39 +167,26 @@ fun EditInfoScreen(
                 .padding(horizontal = 16.dp)
                 .padding(top = 4.dp, bottom = 28.dp)
         ) {
-            // نام شما
+            // نام شما: نام و نام خانوادگی مثل تلگرام، در یک کارت با خط جداکننده
             SectionTitle(stringResource(R.string.your_name))
             InfoCard {
                 FieldRow(
-                    value = name,
-                    onValueChange = { name = it.take(40); viewModel.clearError() },
-                    placeholder = stringResource(R.string.display_name),
+                    value = firstName,
+                    onValueChange = { firstName = it.take(AuthRepository.NAME_MAX); viewModel.clearError() },
+                    placeholder = stringResource(R.string.first_name),
+                    enabled = loaded
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+                FieldRow(
+                    value = lastName,
+                    onValueChange = { lastName = it.take(AuthRepository.NAME_MAX); viewModel.clearError() },
+                    placeholder = stringResource(R.string.last_name),
                     enabled = loaded
                 )
             }
-
-            Spacer(Modifier.height(14.dp))
-
-            // بیوگرافی با شمارنده‌ی باقی‌مانده
-            InfoCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        FieldRow(
-                            value = bio,
-                            onValueChange = { bio = it.take(AuthRepository.BIO_MAX).replace("\n", " ") },
-                            placeholder = stringResource(R.string.bio),
-                            enabled = loaded
-                        )
-                    }
-                    Text(
-                        text = (AuthRepository.BIO_MAX - bio.length).toString().toPersianDigits(),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(end = 18.dp)
-                    )
-                }
-            }
-            Hint(stringResource(R.string.bio_hint))
 
             Spacer(Modifier.height(14.dp))
 
@@ -297,16 +293,6 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun Hint(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-    )
-}
-
-@Composable
 private fun InfoCard(content: @Composable () -> Unit) {
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -363,14 +349,14 @@ private fun InfoRow(
             Icon(icon, contentDescription = null, tint = iconColor)
         }
         // Email and @username are Latin text, so the block is laid out left to right to keep
-        // "@name" in the right order, but it sits on the right edge of the card like Telegram.
+        // "@name" in the right order and is aligned to the left edge like Telegram.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Right,
+                    textAlign = TextAlign.Left,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth()
@@ -379,7 +365,7 @@ private fun InfoRow(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Right,
+                    textAlign = TextAlign.Left,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -396,6 +382,3 @@ private fun invisibleFieldColors() = TextFieldDefaults.colors(
     unfocusedIndicatorColor = Color.Transparent,
     disabledIndicatorColor = Color.Transparent
 )
-
-private fun String.toPersianDigits(): String =
-    map { if (it in '0'..'9') ('۰' + (it - '0')) else it }.joinToString("")

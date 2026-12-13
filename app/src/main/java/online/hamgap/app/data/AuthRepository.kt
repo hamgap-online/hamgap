@@ -110,16 +110,22 @@ class AuthRepository(
         }
     }
 
-    /** Saves the "edit info" page: display name and bio. */
-    suspend fun updateAccountInfo(rawName: String, rawBio: String): Result<Unit> = runCatching {
+    /**
+     * Saves the "edit info" page: first name and last name. displayName is stored as
+     * "first last" so chats and search keep working, lastName is kept separately so the
+     * page can show the two fields again.
+     */
+    suspend fun updateAccountInfo(rawFirstName: String, rawLastName: String): Result<Unit> = runCatching {
         val user = auth.currentUser ?: error("حساب پیدا نشد")
-        val name = rawName.trim()
-        require(name.isNotBlank()) { "نام نمایشی نمی‌تواند خالی باشد" }
+        val first = rawFirstName.trim()
+        val last = rawLastName.trim()
+        require(first.isNotBlank()) { "نام نمی‌تواند خالی باشد" }
+        val full = if (last.isBlank()) first else "$first $last"
         firestore.collection(USERS).document(user.uid).set(
             mapOf(
-                "displayName" to name,
-                "displayNameLower" to name.lowercase(),
-                "bio" to rawBio.trim().take(BIO_MAX)
+                "displayName" to full,
+                "displayNameLower" to full.lowercase(),
+                "lastName" to last
             ),
             SetOptions.merge()
         ).await()
@@ -155,7 +161,7 @@ class AuthRepository(
 
     companion object {
         const val USERS = "users"
-        const val BIO_MAX = 70
+        const val NAME_MAX = 40
         val USERNAME_REGEX = Regex("^[a-z0-9_]{5,24}$")
     }
 }

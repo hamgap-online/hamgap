@@ -7,6 +7,8 @@ import java.util.Date
 data class UserProfile(
     val uid: String = "",
     val displayName: String = "",
+    /** Optional family name. displayName already contains "first last", this only lets the edit page split it again. */
+    val lastName: String = "",
     /** Public handle shown as @username; created once from the address and then kept. */
     val username: String = "",
     val bio: String = "",
@@ -74,6 +76,7 @@ data class ListState<T>(
 fun DocumentSnapshot.toUserProfile(): UserProfile = UserProfile(
     uid = id,
     displayName = getString("displayName").orEmpty(),
+    lastName = getString("lastName").orEmpty(),
     username = getString("username").orEmpty(),
     bio = getString("bio").orEmpty(),
     photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() },
