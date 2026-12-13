@@ -118,13 +118,12 @@ fun NewChatScreen(
             )
         },
         floatingActionButton = {
-            // Sits above the floating tab bar, on the start side like in the reference design.
+            // Sits just above the floating tab bar with a small gap, on the start side.
             FloatingActionButton(
                 onClick = { showAdd = true },
                 shape = CircleShape,
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.padding(bottom = 76.dp)
+                contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
                 Icon(Icons.Outlined.PersonAdd, contentDescription = stringResource(R.string.add_contact))
             }
@@ -168,7 +167,7 @@ fun NewChatScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 120.dp)
+                        contentPadding = PaddingValues(bottom = 92.dp)
                     ) {
                         item(key = "invite") {
                             ShortcutRow(
@@ -275,7 +274,7 @@ private fun SearchBody(
         )
         else -> LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 120.dp)
+            contentPadding = PaddingValues(bottom = 92.dp)
         ) {
             item(key = "header") {
                 Text(
