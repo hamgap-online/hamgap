@@ -1,20 +1,25 @@
 package online.hamgap.app.ui.components
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,8 +65,9 @@ val bottomTabs = listOf(
 )
 
 /**
- * Floating tab bar shaped like Telegram's: a small, soft, rounded card hovering above
- * the system navigation bar. The right-most tab is the profile photo.
+ * Floating tab bar in the spirit of the Mini Bot app: a small soft pill that hovers
+ * above the system navigation bar, with a tinted pill that slides under the active tab.
+ * The right-most tab is the profile photo.
  */
 @Composable
 fun HamgapBottomBar(
@@ -70,6 +77,8 @@ fun HamgapBottomBar(
     chatsBadge: Int,
     onSelect: (String) -> Unit
 ) {
+    val selectedIndex = bottomTabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -78,55 +87,82 @@ fun HamgapBottomBar(
             .padding(bottom = 8.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(29.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp,
-            shadowElevation = 8.dp,
+            tonalElevation = 0.dp,
+            shadowElevation = 10.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .height(58.dp)
+                    .padding(5.dp)
             ) {
-                bottomTabs.forEach { tab ->
-                    val selected = currentRoute == tab.route
-                    val tint = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(18.dp))
-                            .clickable { if (!selected) onSelect(tab.route) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxHeight(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                val slot = maxWidth / bottomTabs.size
+                val slide by animateDpAsState(
+                    targetValue = slot * selectedIndex,
+                    animationSpec = tween(durationMillis = 260),
+                    label = "tab-slide"
+                )
+
+                Box(
+                    modifier = Modifier
+                        .padding(start = slide)
+                        .width(slot)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f))
+                )
+
+                Row(modifier = Modifier.fillMaxSize()) {
+                    bottomTabs.forEach { tab ->
+                        val selected = currentRoute == tab.route
+                        val tint = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(24.dp))
+                                .clickable { if (!selected) onSelect(tab.route) },
+                            contentAlignment = Alignment.Center
                         ) {
-                            if (tab.icon == null) {
-                                ProfileTabAvatar(name = myName, photo = myPhoto, selected = selected)
-                            } else if (tab.route == Routes.CHATS && chatsBadge > 0) {
-                                BadgedBox(
-                                    badge = {
-                                        Badge(
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary
-                                        ) {
-                                            Text(
-                                                text = if (chatsBadge > 99) "+۹۹" else chatsBadge.fa(),
-                                                fontSize = 9.sp
-                                            )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                if (tab.icon == null) {
+                                    ProfileTabAvatar(
+                                        name = myName,
+                                        photo = myPhoto,
+                                        selected = selected
+                                    )
+                                } else if (tab.route == Routes.CHATS && chatsBadge > 0) {
+                                    BadgedBox(
+                                        badge = {
+                                            Badge(
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                            ) {
+                                                Text(
+                                                    text = if (chatsBadge > 99) "+۹۹" else chatsBadge.fa(),
+                                                    fontSize = 9.sp
+                                                )
+                                            }
                                         }
+                                    ) {
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = null,
+                                            tint = tint,
+                                            modifier = Modifier.size(21.dp)
+                                        )
                                     }
-                                ) {
+                                } else {
                                     Icon(
                                         imageVector = tab.icon,
                                         contentDescription = null,
@@ -134,25 +170,18 @@ fun HamgapBottomBar(
                                         modifier = Modifier.size(21.dp)
                                     )
                                 }
-                            } else {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = null,
-                                    tint = tint,
-                                    modifier = Modifier.size(21.dp)
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(tab.label),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp
+                                    ),
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = tint,
+                                    maxLines = 1
                                 )
                             }
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = stringResource(tab.label),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
-                                    lineHeight = 12.sp
-                                ),
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = tint,
-                                maxLines = 1
-                            )
                         }
                     }
                 }
@@ -170,11 +199,11 @@ private fun ProfileTabAvatar(name: String, photo: String?, selected: Boolean) {
     }
     Box(
         modifier = Modifier
-            .size(23.dp)
+            .size(22.dp)
             .then(ring)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        Avatar(name = name, size = 23.dp, photoUrl = photo)
+        Avatar(name = name, size = 22.dp, photoUrl = photo)
     }
 }
