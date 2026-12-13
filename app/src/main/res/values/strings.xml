@@ -14,7 +14,7 @@
     <string name="chats">گفت‌وگوها</string>
     <string name="new_chat">گفت‌وگوی تازه</string>
     <string name="search_hint">جست‌وجوی نام کاربر…</string>
-    <string name="message_hint">پیام بنویس…</string>
+    <string name="message_hint">پیام</string>
     <string name="send">ارسال</string>
     <string name="sign_out">خروج از حساب</string>
     <string name="no_chats">از تب مخاطبین یک نفر را پیدا کن و اولین پیام را بفرست.</string>

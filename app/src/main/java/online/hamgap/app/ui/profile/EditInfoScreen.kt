@@ -115,47 +115,51 @@ fun EditInfoScreen(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.account_page_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = stringResource(R.string.back)
+            // Laid out left to right like the chat header: the back button sits on the left
+            // with the same left-pointing arrow, and save stays on the right.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.account_page_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center
                         )
-                    }
-                },
-                actions = {
-                    if (saving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.padding(horizontal = 14.dp).size(22.dp),
-                            strokeWidth = 2.5.dp
-                        )
-                    } else if (changed) {
-                        IconButton(onClick = {
-                            viewModel.save(firstName, lastName) { onBack() }
-                        }) {
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
                             Icon(
-                                Icons.Outlined.Check,
-                                contentDescription = stringResource(R.string.save),
-                                tint = MaterialTheme.colorScheme.primary
+                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(R.string.back)
                             )
                         }
-                    } else {
-                        Spacer(Modifier.size(48.dp))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    },
+                    actions = {
+                        if (saving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.padding(horizontal = 14.dp).size(22.dp),
+                                strokeWidth = 2.5.dp
+                            )
+                        } else if (changed) {
+                            IconButton(onClick = {
+                                viewModel.save(firstName, lastName) { onBack() }
+                            }) {
+                                Icon(
+                                    Icons.Outlined.Check,
+                                    contentDescription = stringResource(R.string.save),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        } else {
+                            Spacer(Modifier.size(48.dp))
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
                 )
-            )
+            }
         }
     ) { padding ->
         Column(
