@@ -252,9 +252,10 @@ fun ChatScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .drawWithContent {
-                                    // یک نسخه از لیست نگه می‌داریم تا پشت کامپوزر تار نشان داده شود.
+                                    // نسخه‌ی محو فقط پشت کامپوزر کشیده می‌شود؛
+                                    // خودِ لیست پیام‌ها شارپ و دست‌نخورده می‌ماند.
                                     backdropLayer.record { this@drawWithContent.drawContent() }
-                                    drawLayer(backdropLayer)
+                                    drawContent()
                                 },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                         ) {
