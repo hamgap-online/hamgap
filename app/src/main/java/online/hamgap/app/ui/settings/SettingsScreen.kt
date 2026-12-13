@@ -250,13 +250,17 @@ fun SettingsScreen(
                 )
                 if (details.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = details,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    // «@username» لاتین است؛ بلوک را چپ‌به‌راست می‌چینیم تا «@name»
+                    // به‌جای «name@» نمایش داده شود.
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Text(
+                            text = details,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
