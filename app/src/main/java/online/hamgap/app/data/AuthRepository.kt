@@ -106,11 +106,42 @@ class AuthRepository(
         return if (base.length >= 3) base.take(24) else "user" + uid.take(6).lowercase()
     }
 
+    /**
+     * Saves the "edit info" page: name, bio and @username in one write. The username must be
+     * 3 to 24 letters, digits, dots or underscores, and unique among all users.
+     */
+    suspend fun updateAccountInfo(rawName: String, rawBio: String, rawUsername: String): Result<Unit> =
+        runCatching {
+            val user = auth.currentUser ?: error("حساب پیدا نشد")
+            val name = rawName.trim()
+            require(name.isNotBlank()) { "نام نمایشی نمی‌تواند خالی باشد" }
+            val bio = rawBio.trim().take(BIO_MAX)
+            val username = rawUsername.trim().removePrefix("@").lowercase()
+            require(USERNAME_REGEX.matches(username)) {
+                "نام کاربری باید ۳ تا ۲۴ حرف انگلیسی، عدد، نقطه یا _ باشد"
+            }
+            val users = firestore.collection(USERS)
+            val taken = users.whereEqualTo("username", username).limit(2).get().await()
+                .documents.any { it.id != user.uid }
+            require(!taken) { "این نام کاربری قبلاً گرفته شده" }
+            users.document(user.uid).set(
+                mapOf(
+                    "displayName" to name,
+                    "displayNameLower" to name.lowercase(),
+                    "username" to username,
+                    "bio" to bio
+                ),
+                SetOptions.merge()
+            ).await()
+        }
+
     fun signOut() = auth.signOut()
 
     val currentEmail: String get() = auth.currentUser?.email.orEmpty()
 
     companion object {
         const val USERS = "users"
+        const val BIO_MAX = 70
+        val USERNAME_REGEX = Regex("^[a-z0-9_.]{3,24}$")
     }
 }

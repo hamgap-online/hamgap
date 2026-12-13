@@ -9,6 +9,7 @@ data class UserProfile(
     val displayName: String = "",
     /** Public handle shown as @username; created once from the address and then kept. */
     val username: String = "",
+    val bio: String = "",
     val photoUrl: String? = null,
     val lastSeen: Date? = null,
     val hideLastSeen: Boolean = false
@@ -74,6 +75,7 @@ fun DocumentSnapshot.toUserProfile(): UserProfile = UserProfile(
     uid = id,
     displayName = getString("displayName").orEmpty(),
     username = getString("username").orEmpty(),
+    bio = getString("bio").orEmpty(),
     photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() },
     lastSeen = getTimestamp("lastSeen")?.toDate(),
     hideLastSeen = getBoolean("hideLastSeen") ?: false

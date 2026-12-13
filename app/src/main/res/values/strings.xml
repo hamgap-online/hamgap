@@ -101,6 +101,14 @@
     <string name="edit_info">ویرایش اطلاعات</string>
     <string name="set_photo">تنظیم عکس</string>
     <string name="username">نام کاربری</string>
+    <string name="account_page_title">حساب کاربری</string>
+    <string name="your_name">نام شما</string>
+    <string name="bio">بیوگرافی</string>
+    <string name="bio_hint">چند کلمه درباره شما.</string>
+    <string name="your_info">اطلاعات شما</string>
+    <string name="email_readonly_hint">ایمیل حساب (قابل تغییر نیست)</string>
+    <string name="username_hint">فقط حرف انگلیسی، عدد، نقطه و _ (۳ تا ۲۴ نویسه)</string>
+    <string name="saved">ذخیره شد</string>
     <string name="status_online">آنلاین</string>
     <string name="status_hidden">آخرین بازدید مخفی است</string>
 </resources>

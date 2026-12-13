@@ -60,15 +60,13 @@ import online.hamgap.app.ui.components.Avatar
 @Composable
 fun ProfileScreen(
     onOpenSettings: () -> Unit = {},
+    onEditInfo: () -> Unit = {},
     viewModel: ProfileViewModel = viewModel()
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
-    val saving by viewModel.saving.collectAsStateWithLifecycle()
-    val error by viewModel.error.collectAsStateWithLifecycle()
     val uploadingPhoto by viewModel.uploadingPhoto.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
 
-    var editing by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
 
@@ -161,7 +159,7 @@ fun ProfileScreen(
                 ProfileAction(
                     icon = Icons.Outlined.Edit,
                     label = stringResource(R.string.edit_info),
-                    onClick = { editing = true },
+                    onClick = onEditInfo,
                     modifier = Modifier.weight(1f)
                 )
                 ProfileAction(
@@ -183,23 +181,12 @@ fun ProfileScreen(
             val usernameText = profile?.username.orEmpty()
             ProfileInfoCard(
                 email = emailText,
-                username = if (usernameText.isBlank()) "" else "@" + usernameText
+                username = if (usernameText.isBlank()) "" else "@" + usernameText,
+                bio = profile?.bio.orEmpty()
             )
         }
     }
 
-    if (editing) {
-        NameDialog(
-            initial = profile?.displayName.orEmpty(),
-            saving = saving,
-            error = error,
-            onDismiss = {
-                viewModel.clearError()
-                editing = false
-            },
-            onSave = { newName -> viewModel.saveName(newName) { editing = false } }
-        )
-    }
 }
 
 @Composable
@@ -237,7 +224,7 @@ private fun ProfileAction(
 }
 
 @Composable
-private fun ProfileInfoCard(email: String, username: String) {
+private fun ProfileInfoCard(email: String, username: String, bio: String) {
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -245,6 +232,14 @@ private fun ProfileInfoCard(email: String, username: String) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
+            if (bio.isNotBlank()) {
+                ProfileInfoRow(value = bio, label = stringResource(R.string.bio))
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+            }
             ProfileInfoRow(value = email, label = stringResource(R.string.email))
             if (username.isNotBlank()) {
                 HorizontalDivider(
@@ -282,45 +277,3 @@ private fun ProfileInfoRow(value: String, label: String) {
     }
 }
 
-@Composable
-private fun NameDialog(
-    initial: String,
-    saving: Boolean,
-    error: String?,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit
-) {
-    var text by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.edit_display_name)) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it.take(40) },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.display_name)) },
-                    isError = error != null,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error != null) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(text) }, enabled = !saving) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}

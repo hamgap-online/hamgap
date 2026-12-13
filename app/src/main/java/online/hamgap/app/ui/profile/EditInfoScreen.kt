@@ -1,0 +1,395 @@
+package online.hamgap.app.ui.profile
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.outlined.AlternateEmail
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import online.hamgap.app.R
+import online.hamgap.app.ServiceLocator
+import online.hamgap.app.data.AuthRepository
+
+/**
+ * "Edit info" page, laid out like Telegram's account page: your name, a short bio with a
+ * character counter, a "your info" card (email and @username) and sign out. Birthday,
+ * personal channel and chat automation are intentionally not part of this app.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditInfoScreen(
+    onBack: () -> Unit,
+    viewModel: EditInfoViewModel = viewModel()
+) {
+    val initial by viewModel.initial.collectAsStateWithLifecycle()
+    val saving by viewModel.saving.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+
+    var name by remember { mutableStateOf("") }
+    var bio by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var loaded by remember { mutableStateOf(false) }
+    var signOutDialog by remember { mutableStateOf(false) }
+
+    // The form starts from the stored profile exactly once; later snapshots never overwrite typing.
+    LaunchedEffect(initial) {
+        val profile = initial
+        if (profile != null && !loaded) {
+            name = profile.displayName
+            bio = profile.bio
+            username = profile.username
+            loaded = true
+        }
+    }
+
+    val changed = loaded && initial?.let {
+        name.trim() != it.displayName || bio.trim() != it.bio || username.trim().removePrefix("@") != it.username
+    } == true
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.account_page_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.back)
+                        )
+                    }
+                },
+                actions = {
+                    if (saving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.padding(horizontal = 14.dp).size(22.dp),
+                            strokeWidth = 2.5.dp
+                        )
+                    } else if (changed) {
+                        IconButton(onClick = {
+                            viewModel.save(name, bio, username) { onBack() }
+                        }) {
+                            Icon(
+                                Icons.Outlined.Check,
+                                contentDescription = stringResource(R.string.save),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    } else {
+                        Spacer(Modifier.size(48.dp))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(top = 4.dp, bottom = 28.dp)
+        ) {
+            // نام شما
+            SectionTitle(stringResource(R.string.your_name))
+            InfoCard {
+                FieldRow(
+                    value = name,
+                    onValueChange = { name = it.take(40); viewModel.clearError() },
+                    placeholder = stringResource(R.string.display_name),
+                    enabled = loaded
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // بیوگرافی با شمارنده‌ی باقی‌مانده
+            InfoCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        FieldRow(
+                            value = bio,
+                            onValueChange = { bio = it.take(AuthRepository.BIO_MAX).replace("\n", " ") },
+                            placeholder = stringResource(R.string.bio),
+                            enabled = loaded
+                        )
+                    }
+                    Text(
+                        text = (AuthRepository.BIO_MAX - bio.length).toString().toPersianDigits(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 18.dp)
+                    )
+                }
+            }
+            Hint(stringResource(R.string.bio_hint))
+
+            Spacer(Modifier.height(14.dp))
+
+            // اطلاعات شما: ایمیل (فقط خواندنی) و نام کاربری
+            SectionTitle(stringResource(R.string.your_info))
+            InfoCard {
+                InfoRow(
+                    icon = Icons.Outlined.MailOutline,
+                    iconColor = Color(0xFF34C759),
+                    label = stringResource(R.string.email_readonly_hint)
+                ) {
+                    Text(
+                        text = viewModel.email.ifBlank { stringResource(R.string.no_email) },
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 18.dp, end = 70.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+                InfoRow(
+                    icon = Icons.Outlined.AlternateEmail,
+                    iconColor = Color(0xFFF59E0B),
+                    label = stringResource(R.string.username)
+                ) {
+                    TextField(
+                        value = username,
+                        onValueChange = {
+                            username = it.removePrefix("@").filter { c -> c.code < 128 }.take(24)
+                            viewModel.clearError()
+                        },
+                        singleLine = true,
+                        enabled = loaded,
+                        prefix = { Text("@", fontWeight = FontWeight.SemiBold) },
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                        colors = invisibleFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+            Hint(stringResource(R.string.username_hint))
+
+            if (error != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = error.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            // خروج از حساب
+            InfoCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { signOutDialog = true }
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ExitToApp,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        text = stringResource(R.string.sign_out),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+    }
+
+    if (signOutDialog) {
+        AlertDialog(
+            onDismissRequest = { signOutDialog = false },
+            title = { Text(stringResource(R.string.sign_out)) },
+            text = { Text(stringResource(R.string.sign_out_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    signOutDialog = false
+                    ServiceLocator.signOut()
+                }) {
+                    Text(
+                        text = stringResource(R.string.sign_out),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { signOutDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+    )
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+    )
+}
+
+@Composable
+private fun InfoCard(content: @Composable () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column { content() }
+    }
+}
+
+@Composable
+private fun FieldRow(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    enabled: Boolean
+) {
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        enabled = enabled,
+        placeholder = { Text(placeholder) },
+        textStyle = MaterialTheme.typography.titleMedium,
+        colors = invisibleFieldColors(),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun InfoRow(
+    icon: ImageVector,
+    iconColor: Color,
+    label: String,
+    content: @Composable () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(iconColor.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = iconColor)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            content()
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun invisibleFieldColors() = TextFieldDefaults.colors(
+    focusedContainerColor = Color.Transparent,
+    unfocusedContainerColor = Color.Transparent,
+    disabledContainerColor = Color.Transparent,
+    focusedIndicatorColor = Color.Transparent,
+    unfocusedIndicatorColor = Color.Transparent,
+    disabledIndicatorColor = Color.Transparent
+)
+
+private fun String.toPersianDigits(): String =
+    map { if (it in '0'..'9') ('۰' + (it - '0')) else it }.joinToString("")
