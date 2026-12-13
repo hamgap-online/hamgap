@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -188,7 +189,7 @@ fun ChatScreen(
     // کارت بالای چت دقیقاً هم‌قد باشند (و با بزرگ‌کردن فونت هم چیزی بریده نشود).
     var headerCardHeightPx by remember { mutableStateOf(0) }
     val headerCardHeight =
-        if (headerCardHeightPx > 0) with(density) { headerCardHeightPx.toDp() } else 52.dp
+        if (headerCardHeightPx > 0) with(density) { headerCardHeightPx.toDp() } else 48.dp
     var headerHeightPx by remember { mutableStateOf(0) }
     val headerHeightDp = with(density) { headerHeightPx.toDp() }
     val headerTopSpaceDp = with(density) { statusBarTopPx.toDp() } + 8.dp
@@ -329,12 +330,13 @@ fun ChatScreen(
                         shadowElevation = 8.dp,
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 48.dp)
                             .onSizeChanged { headerCardHeightPx = it.height }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Avatar(
