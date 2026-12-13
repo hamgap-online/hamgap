@@ -320,7 +320,8 @@ fun MessageComposer(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 2.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.Bottom
+                            // آیکن ایموجی و پیوست دقیقاً وسط ارتفاع فیلد می‌نشینند.
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             ComposerIcon(
                                 icon = Icons.Outlined.Mood,

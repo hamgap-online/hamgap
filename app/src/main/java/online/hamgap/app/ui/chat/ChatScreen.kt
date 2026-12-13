@@ -68,11 +68,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.layout.onSizeChanged
@@ -132,6 +142,15 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val chatColors = LocalChatColors.current
+
+    // شیشه‌ی محو پایین صفحه مثل تلگرام: پیام‌هایی که از زیر کامپوزر رد می‌شوند تار شده و
+    // نرم در رنگ پس‌زمینه‌ی چت محو می‌شوند، بدون خط مرزی مشخص.
+    val backdropLayer = rememberGraphicsLayer()
+    val backdropBlurPx = with(LocalDensity.current) { 26.dp.toPx() }
+    val backdropFadePx = with(LocalDensity.current) { 56.dp.toPx() }
+    SideEffect {
+        backdropLayer.renderEffect = BlurEffect(backdropBlurPx, backdropBlurPx, TileMode.Clamp)
+    }
 
     // Read marks are only written while the screen is really in front of the user.
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -230,7 +249,13 @@ fun ChatScreen(
                         LazyColumn(
                             state = listState,
                             reverseLayout = true,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .drawWithContent {
+                                    // یک نسخه از لیست نگه می‌داریم تا پشت کامپوزر تار نشان داده شود.
+                                    backdropLayer.record { this@drawWithContent.drawContent() }
+                                    drawLayer(backdropLayer)
+                                },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                         ) {
                             // reverseLayout puts this first item at the bottom: messages scroll
@@ -270,11 +295,43 @@ fun ChatScreen(
                 }
             }
 
-            MessageComposer(
+            // نوار شیشه‌ای تار از بالای کامپوزر تا پایین صفحه (شامل نوار ناوبری سیستم)
+            // که لبه‌ی بالایی‌اش به‌صورت تدریجی محو می‌شود.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        if (composerHeightPx <= 0) return@drawBehind
+                        val stripHeight = composerHeightPx + backdropFadePx
+                        val top = (size.height - stripHeight).coerceAtLeast(0f)
+                        clipRect(0f, top, size.width, size.height) {
+                            drawLayer(backdropLayer)
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0f to Color.Transparent,
+                                        0.5f to chatColors.background.copy(alpha = 0.86f),
+                                        1f to chatColors.background.copy(alpha = 0.97f)
+                                    ),
+                                    startY = top,
+                                    endY = size.height
+                                ),
+                                topLeft = Offset(0f, top),
+                                size = Size(size.width, stripHeight)
+                            )
+                        }
+                    }
+            )
+
+            // imePadding روی پوشش بیرونی است تا ارتفاع اندازه‌گیری‌شده فقط خودِ کامپوزر باشد
+            // و باز شدن کیبورد، نوار محو را بی‌دلیل بزرگ نکند.
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .imePadding()
-                    .onSizeChanged { composerHeightPx = it.height },
+            ) {
+                MessageComposer(
+                    modifier = Modifier.onSizeChanged { composerHeightPx = it.height },
                 uploading = uploading > 0,
                 onSendText = { viewModel.send(it) },
                 onSendImage = { viewModel.sendImage(context.applicationContext, it) },
@@ -283,7 +340,8 @@ fun ChatScreen(
                 onError = { message ->
                     scope.launch { snackbarHostState.showSnackbar(message) }
                 }
-            )
+                )
+            }
 
             AnimatedVisibility(
                 visible = showJumpDown,
