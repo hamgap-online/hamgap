@@ -183,7 +183,6 @@ fun ChatScreen(
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx()
     }
     val headerMarginTopPx = with(density) { 8.dp.toPx() }
-    val headerFadeLeadPx = with(density) { 26.dp.toPx() }
     var headerHeightPx by remember { mutableStateOf(0) }
     val headerHeightDp = with(density) { headerHeightPx.toDp() }
     val headerTopSpaceDp = with(density) { statusBarTopPx.toDp() } + 8.dp
@@ -259,18 +258,20 @@ fun ChatScreen(
                 }
             }
 
-            // محوشدگی ملایم بالای صفحه، هم‌شکل با محوشدگی پایین.
+            // محوشدگی بسیار کم و کوتاه: فقط از لبه‌ی بالای گوشی تا لبه‌ی بالای
+            // کارت اطلاعات کاربر — همان اندازه و همان نرمیِ نوار پایین صفحه.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .drawBehind {
-                        val fadeEnd = statusBarTopPx + headerMarginTopPx + headerHeightPx + headerFadeLeadPx
+                        val fadeEnd = statusBarTopPx + headerMarginTopPx
                         if (fadeEnd <= 0f) return@drawBehind
                         drawRect(
                             brush = Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0f to chatColors.background.copy(alpha = 0.99f),
-                                    0.55f to chatColors.background.copy(alpha = 0.82f),
+                                    0f to chatColors.background.copy(alpha = 0.97f),
+                                    0.25f to chatColors.background.copy(alpha = 0.82f),
+                                    0.55f to chatColors.background.copy(alpha = 0.42f),
                                     1f to Color.Transparent
                                 ),
                                 startY = 0f,
