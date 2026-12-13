@@ -68,21 +68,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.layout.onSizeChanged
@@ -143,14 +136,9 @@ fun ChatScreen(
     val clipboard = LocalClipboardManager.current
     val chatColors = LocalChatColors.current
 
-    // شیشه‌ی محو پایین صفحه مثل تلگرام: پیام‌هایی که از زیر کامپوزر رد می‌شوند تار شده و
-    // نرم در رنگ پس‌زمینه‌ی چت محو می‌شوند، بدون خط مرزی مشخص.
-    val backdropLayer = rememberGraphicsLayer()
-    val backdropBlurPx = with(LocalDensity.current) { 26.dp.toPx() }
-    val backdropFadePx = with(LocalDensity.current) { 56.dp.toPx() }
-    SideEffect {
-        backdropLayer.renderEffect = BlurEffect(backdropBlurPx, backdropBlurPx, TileMode.Clamp)
-    }
+    // محوشدگی تدریجی پایین صفحه: پیام‌های زیر کامپوزر نرم در رنگ پس‌زمینه‌ی چت محو می‌شوند،
+    // بدون خط مرزی و بدون تار شدن خود پیام‌ها.
+    val backdropFadePx = with(LocalDensity.current) { 64.dp.toPx() }
 
     // Read marks are only written while the screen is really in front of the user.
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -249,14 +237,7 @@ fun ChatScreen(
                         LazyColumn(
                             state = listState,
                             reverseLayout = true,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .drawWithContent {
-                                    // نسخه‌ی محو فقط پشت کامپوزر کشیده می‌شود؛
-                                    // خودِ لیست پیام‌ها شارپ و دست‌نخورده می‌ماند.
-                                    backdropLayer.record { this@drawWithContent.drawContent() }
-                                    drawContent()
-                                },
+                            modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                         ) {
                             // reverseLayout puts this first item at the bottom: messages scroll
@@ -305,22 +286,20 @@ fun ChatScreen(
                         if (composerHeightPx <= 0) return@drawBehind
                         val stripHeight = composerHeightPx + backdropFadePx
                         val top = (size.height - stripHeight).coerceAtLeast(0f)
-                        clipRect(0f, top, size.width, size.height) {
-                            drawLayer(backdropLayer)
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    colorStops = arrayOf(
-                                        0f to Color.Transparent,
-                                        0.5f to chatColors.background.copy(alpha = 0.86f),
-                                        1f to chatColors.background.copy(alpha = 0.97f)
-                                    ),
-                                    startY = top,
-                                    endY = size.height
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0f to Color.Transparent,
+                                    0.35f to chatColors.background.copy(alpha = 0.72f),
+                                    0.7f to chatColors.background.copy(alpha = 0.94f),
+                                    1f to chatColors.background.copy(alpha = 0.99f)
                                 ),
-                                topLeft = Offset(0f, top),
-                                size = Size(size.width, stripHeight)
-                            )
-                        }
+                                startY = top,
+                                endY = size.height
+                            ),
+                            topLeft = Offset(0f, top),
+                            size = Size(size.width, stripHeight)
+                        )
                     }
             )
 
