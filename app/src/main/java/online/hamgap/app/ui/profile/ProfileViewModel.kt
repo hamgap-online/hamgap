@@ -75,11 +75,14 @@ class ProfileViewModel : ViewModel() {
                     _message.value = "عکس خوانده نشد، یکی دیگر انتخاب کن"
                     return@launch
                 }
-                val url = withContext(Dispatchers.IO) { DriveUploader.upload(image.bytes) }
-                    .getOrElse {
-                        _message.value = it.message ?: ERROR_GENERIC
-                        return@launch
-                    }
+                val name = "avatar-" + System.currentTimeMillis() + ".jpg"
+                val uploaded = withContext(Dispatchers.IO) {
+                    DriveUploader.upload(image.bytes, name, "image/jpeg")
+                }.getOrElse {
+                    _message.value = it.message ?: ERROR_GENERIC
+                    return@launch
+                }
+                val url = uploaded.imageUrl ?: uploaded.url
                 userRepository.setPhotoUrl(url)
                     .onFailure { _message.value = it.message ?: ERROR_GENERIC }
             } finally {
