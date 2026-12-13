@@ -83,22 +83,22 @@ fun HamgapBottomBar(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 16.dp)
             .padding(bottom = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(27.dp),
+            shape = RoundedCornerShape(30.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             shadowElevation = 10.dp,
-            modifier = Modifier.fillMaxWidth(0.82f)
+            modifier = Modifier.fillMaxWidth()
         ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
-                    .padding(4.dp)
+                    .height(60.dp)
+                    .padding(5.dp)
             ) {
                 val slot = maxWidth / bottomTabs.size
                 val slide by animateDpAsState(
@@ -112,7 +112,7 @@ fun HamgapBottomBar(
                         .padding(start = slide)
                         .width(slot)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(23.dp))
+                        .clip(RoundedCornerShape(25.dp))
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f))
                 )
 
@@ -128,7 +128,7 @@ fun HamgapBottomBar(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .clip(RoundedCornerShape(23.dp))
+                                .clip(RoundedCornerShape(25.dp))
                                 .clickable { if (!selected) onSelect(tab.route) },
                             contentAlignment = Alignment.Center
                         ) {
@@ -160,7 +160,7 @@ fun HamgapBottomBar(
                                             imageVector = tab.icon,
                                             contentDescription = null,
                                             tint = tint,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(22.dp)
                                         )
                                     }
                                 } else {
@@ -168,15 +168,15 @@ fun HamgapBottomBar(
                                         imageVector = tab.icon,
                                         contentDescription = null,
                                         tint = tint,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = stringResource(tab.label),
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.sp,
-                                        lineHeight = 12.sp
+                                        fontSize = 11.sp,
+                                        lineHeight = 13.sp
                                     ),
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                     color = tint,
@@ -200,11 +200,11 @@ private fun ProfileTabAvatar(name: String, photo: String?, selected: Boolean) {
     }
     Box(
         modifier = Modifier
-            .size(22.dp)
+            .size(24.dp)
             .then(ring)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        Avatar(name = name, size = 22.dp, photoUrl = photo)
+        Avatar(name = name, size = 24.dp, photoUrl = photo)
     }
 }
