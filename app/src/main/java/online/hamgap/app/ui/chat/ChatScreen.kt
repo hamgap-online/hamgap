@@ -97,6 +97,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -189,7 +190,7 @@ fun ChatScreen(
     // کارت بالای چت دقیقاً هم‌قد باشند (و با بزرگ‌کردن فونت هم چیزی بریده نشود).
     var headerCardHeightPx by remember { mutableStateOf(0) }
     val headerCardHeight =
-        if (headerCardHeightPx > 0) with(density) { headerCardHeightPx.toDp() } else 48.dp
+        if (headerCardHeightPx > 0) with(density) { headerCardHeightPx.toDp() } else 44.dp
     var headerHeightPx by remember { mutableStateOf(0) }
     val headerHeightDp = with(density) { headerHeightPx.toDp() }
     val headerTopSpaceDp = with(density) { statusBarTopPx.toDp() } + 8.dp
@@ -305,15 +306,15 @@ fun ChatScreen(
                 ) {
                     // ۱) کارت برگشت
                     Surface(
-                        shape = RoundedCornerShape(24.dp),
+                        shape = CircleShape,
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 8.dp,
-                        modifier = Modifier.height(headerCardHeight)
+                        modifier = Modifier.size(headerCardHeight)
                     ) {
                         IconButton(
                             onClick = onBack,
-                            modifier = Modifier.fillMaxHeight()
+                            modifier = Modifier.fillMaxSize()
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Outlined.ArrowBack,
@@ -330,7 +331,7 @@ fun ChatScreen(
                         shadowElevation = 8.dp,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 44.dp)
                             .onSizeChanged { headerCardHeightPx = it.height }
                     ) {
                         Row(
@@ -341,7 +342,7 @@ fun ChatScreen(
                         ) {
                             Avatar(
                                 name = title,
-                                size = 38.dp,
+                                size = 36.dp,
                                 photoUrl = peer?.photoUrl,
                                 online = online
                             )
@@ -349,14 +350,14 @@ fun ChatScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = title,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleMedium.copy(lineHeight = 20.sp),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (presence.isNotBlank()) {
                                     Text(
                                         text = presence,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(lineHeight = 14.sp),
                                         color = if (online) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
