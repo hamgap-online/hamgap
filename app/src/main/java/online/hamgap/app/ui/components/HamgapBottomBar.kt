@@ -84,14 +84,15 @@ fun HamgapBottomBar(
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 24.dp)
-            .padding(bottom = 8.dp)
+            .padding(bottom = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
         Surface(
             shape = RoundedCornerShape(27.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             shadowElevation = 10.dp,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(0.82f)
         ) {
             BoxWithConstraints(
                 modifier = Modifier
