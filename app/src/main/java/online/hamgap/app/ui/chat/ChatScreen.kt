@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -183,6 +184,11 @@ fun ChatScreen(
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx()
     }
     val headerMarginTopPx = with(density) { 8.dp.toPx() }
+    // ارتفاع کارت میانی اندازه‌گیری می‌شود و همان به دو کارت کنارش داده می‌شود تا هر سه
+    // کارت بالای چت دقیقاً هم‌قد باشند (و با بزرگ‌کردن فونت هم چیزی بریده نشود).
+    var headerCardHeightPx by remember { mutableStateOf(0) }
+    val headerCardHeight =
+        if (headerCardHeightPx > 0) with(density) { headerCardHeightPx.toDp() } else 52.dp
     var headerHeightPx by remember { mutableStateOf(0) }
     val headerHeightDp = with(density) { headerHeightPx.toDp() }
     val headerTopSpaceDp = with(density) { statusBarTopPx.toDp() } + 8.dp
@@ -301,9 +307,13 @@ fun ChatScreen(
                         shape = RoundedCornerShape(24.dp),
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
-                        shadowElevation = 8.dp
+                        shadowElevation = 8.dp,
+                        modifier = Modifier.height(headerCardHeight)
                     ) {
-                        IconButton(onClick = onBack) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.fillMaxHeight()
+                        ) {
                             Icon(
                                 Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = stringResource(R.string.back)
@@ -317,7 +327,9 @@ fun ChatScreen(
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 8.dp,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .onSizeChanged { headerCardHeightPx = it.height }
                     ) {
                         Row(
                             modifier = Modifier
@@ -358,9 +370,13 @@ fun ChatScreen(
                         shape = RoundedCornerShape(24.dp),
                         color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
-                        shadowElevation = 8.dp
+                        shadowElevation = 8.dp,
+                        modifier = Modifier.height(headerCardHeight)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxHeight(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             IconButton(onClick = {}) {
                                 Icon(
                                     Icons.Outlined.Phone,
