@@ -139,7 +139,7 @@ class ChatViewModel(
 
     /**
      * One attach button for everything: a picked photo keeps its nice bubble, any other file
-     * becomes a file card. The picker is opened with "*/*", so nothing is filtered out.
+     * becomes a file card. The picker takes every mime type, so nothing is filtered out.
      */
     fun sendAttachment(context: Context, uri: Uri) {
         val mime = context.contentResolver.getType(uri).orEmpty()
