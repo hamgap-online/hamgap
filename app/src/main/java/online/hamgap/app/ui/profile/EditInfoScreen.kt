@@ -200,7 +200,7 @@ fun EditInfoScreen(
                 InfoRow(
                     icon = Icons.Outlined.MailOutline,
                     iconColor = Color(0xFF34C759),
-                    label = stringResource(R.string.email_readonly_hint),
+                    label = stringResource(R.string.email_account),
                     value = viewModel.email.ifBlank { stringResource(R.string.no_email) },
                     onClick = null
                 )
@@ -240,16 +240,22 @@ fun EditInfoScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ExitToApp,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error
-                    )
+                    // In RTL the first child sits on the right: text first, icon on the left,
+                    // mirrored so its arrow points back at the label.
                     Text(
                         text = stringResource(R.string.sign_out),
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f)
                     )
+                    // Drawn left to right so the arrow points the other way, toward the label.
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ExitToApp,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
         }
@@ -356,15 +362,15 @@ private fun InfoRow(
         ) {
             Icon(icon, contentDescription = null, tint = iconColor)
         }
-        // Email and @username are Latin text: they are laid out left to right and sit on the
-        // left edge of the card, exactly like Telegram's account page.
+        // Email and @username are Latin text, so the block is laid out left to right to keep
+        // "@name" in the right order, but it sits on the right edge of the card like Telegram.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Start,
+                    textAlign = TextAlign.Right,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth()
@@ -373,7 +379,7 @@ private fun InfoRow(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Start,
+                    textAlign = TextAlign.Right,
                     modifier = Modifier.fillMaxWidth()
                 )
             }

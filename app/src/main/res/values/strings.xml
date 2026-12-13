@@ -106,7 +106,7 @@
     <string name="bio">بیوگرافی</string>
     <string name="bio_hint">چند کلمه درباره شما.</string>
     <string name="your_info">اطلاعات شما</string>
-    <string name="email_readonly_hint">ایمیل حساب (قابل تغییر نیست)</string>
+    <string name="email_account">ایمیل حساب</string>
     <string name="saved">ذخیره شد</string>
     <string name="username_page_title">نام کاربری</string>
     <string name="username_section">تنظیم نام کاربری</string>
