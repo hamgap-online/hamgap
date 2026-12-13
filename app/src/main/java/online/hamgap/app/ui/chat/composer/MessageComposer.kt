@@ -302,7 +302,7 @@ fun MessageComposer(
                 .padding(top = 4.dp, bottom = 8.dp)
         ) {
             // Laid out left to right like Telegram, whatever the app language is: emoji on the
-            // left, the round button on the right, separate from the text pill.
+            // left, the round button on the right and separate from the text pill.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -354,60 +354,6 @@ fun MessageComposer(
                             )
                         }
                     }
-
-                    AnimatedContent(
-                        targetState = canSend,
-                        transitionSpec = {
-                            (fadeIn(tween(120)) + scaleIn(initialScale = 0.8f)) togetherWith
-                                (fadeOut(tween(90)) + scaleOut(targetScale = 0.8f))
-                        },
-                        label = "composer-button"
-                    ) { showSend ->
-                        if (showSend) {
-                            RoundButton(
-                                icon = Icons.AutoMirrored.Outlined.Send,
-                                description = stringResource(R.string.send),
-                                onClick = { submit() }
-                            )
-                        } else {
-                            RoundButton(
-                                icon = Icons.Outlined.Mic,
-                                description = stringResource(R.string.record_voice),
-                                onClick = null,
-                                modifier = micModifier
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        if (emojiOpen) {
-                                emojiOpen = false
-                                fieldFocus.requestFocus()
-                            } else {
-                                emojiOpen = true
-                                focusManager.clearFocus()
-                                keyboard?.hide()
-                            }
-                        }
-                    )
-
-                    Box(modifier = Modifier.weight(1f)) {
-                        ComposerField(
-                            value = draft,
-                            onValueChange = { draft = it },
-                            onFocus = { emojiOpen = false },
-                            onSubmit = { submit() },
-                            focusRequester = fieldFocus
-                        )
-                    }
-
-                    ComposerIcon(
-                        icon = Icons.Outlined.AttachFile,
-                        description = stringResource(R.string.attach_file),
-                        onClick = { attachOpen = true }
-                    )
 
                     AnimatedContent(
                         targetState = canSend,
