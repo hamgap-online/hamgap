@@ -9,6 +9,9 @@ import java.util.Locale
 /** A file the user picked: real name, real type and its bytes. */
 class PickedFile(val name: String, val mime: String, val bytes: ByteArray)
 
+/** What the picker knows before the bytes are read, enough to show a preview card. */
+class FileMeta(val name: String, val mime: String, val size: Long)
+
 /**
  * Reads any file the system picker hands over. The bridge sends the bytes through Apps Script,
  * so there is a hard cap: a bigger file would time out and fail halfway.
@@ -20,7 +23,8 @@ object FilePicker {
     const val TOO_LARGE = "فایل بزرگ‌تر از ۲۰ مگابایت است"
     const val READ_FAILED = "فایل خوانده نشد، یکی دیگر انتخاب کن"
 
-    fun read(context: Context, uri: Uri): Result<PickedFile> = runCatching {
+    /** Name, type and size without touching the bytes, for the preview before sending. */
+    fun describe(context: Context, uri: Uri): FileMeta {
         val resolver = context.contentResolver
         var name = ""
         var size = -1L
@@ -32,6 +36,20 @@ object FilePicker {
                 if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex)
             }
         }
+        val mime = resolver.getType(uri)?.takeIf { it.isNotBlank() }
+            ?: "application/octet-stream"
+        return FileMeta(
+            name = name.ifBlank { "file-" + System.currentTimeMillis() },
+            mime = mime,
+            size = size.coerceAtLeast(0L)
+        )
+    }
+
+    fun read(context: Context, uri: Uri): Result<PickedFile> = runCatching {
+        val resolver = context.contentResolver
+        val meta = describe(context, uri)
+        val name = meta.name
+        val size = meta.size
         if (size > MAX_BYTES) error(TOO_LARGE)
 
         val bytes = resolver.openInputStream(uri)?.use { input ->

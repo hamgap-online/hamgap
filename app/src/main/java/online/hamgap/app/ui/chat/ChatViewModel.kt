@@ -26,6 +26,7 @@ import online.hamgap.app.data.UserProfile
 import online.hamgap.app.util.FilePicker
 import online.hamgap.app.util.ImageCompressor
 import online.hamgap.app.util.lastSeenLabel
+import java.io.File
 
 /** What the screen draws: rows newest first, plus loading/error. */
 data class ChatUi(
@@ -164,6 +165,35 @@ class ChatViewModel(
                     }
             } finally {
                 _uploading.value -= 1
+            }
+        }
+    }
+
+    /** A recorded voice note goes through the same upload path as any other file. */
+    fun sendVoice(file: File) {
+        viewModelScope.launch {
+            _uploading.value += 1
+            try {
+                val bytes = withContext(Dispatchers.IO) { runCatching { file.readBytes() }.getOrNull() }
+                if (bytes == null || bytes.isEmpty()) {
+                    _error.value = FilePicker.READ_FAILED
+                    return@launch
+                }
+                if (bytes.size > FilePicker.MAX_BYTES) {
+                    _error.value = FilePicker.TOO_LARGE
+                    return@launch
+                }
+                val name = "voice-" + System.currentTimeMillis() + ".m4a"
+                val peerName = peer.value?.displayName.orEmpty()
+                chatRepository.sendFile(
+                    chatId, peerUid, peerName, bytes, name, "audio/mp4"
+                ) { failure -> _error.value = Errors.firestore(failure) }
+                    .exceptionOrNull()?.let {
+                        _error.value = it.message ?: Errors.firestore(it)
+                    }
+            } finally {
+                _uploading.value -= 1
+                withContext(Dispatchers.IO) { runCatching { file.delete() } }
             }
         }
     }

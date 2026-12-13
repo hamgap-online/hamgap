@@ -101,6 +101,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.launch
 import online.hamgap.app.R
+import online.hamgap.app.ui.chat.composer.MessageComposer
 import online.hamgap.app.ui.components.Avatar
 import online.hamgap.app.ui.components.EmptyState
 import online.hamgap.app.ui.theme.LocalChatColors
@@ -125,7 +126,6 @@ fun ChatScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val uploading by viewModel.uploading.collectAsStateWithLifecycle()
 
-    var draft by rememberSaveable { mutableStateOf("") }
     var viewerUrl by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -138,13 +138,6 @@ fun ChatScreen(
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     LaunchedEffect(lifecycleState) {
         viewModel.setVisible(lifecycleState.isAtLeast(Lifecycle.State.RESUMED))
-    }
-
-    // One picker for everything: no type filter, so any file can be attached.
-    val pickFile = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) viewModel.sendAttachment(context.applicationContext, uri)
     }
 
     LaunchedEffect(error) {
@@ -216,83 +209,17 @@ fun ChatScreen(
             )
         },
         bottomBar = {
-            // Floating pill, the same idea as the bottom tab bar: it hovers above the system
-            // navigation bar instead of a full-width strip.
-            Column(modifier = Modifier.imePadding()) {
-                if (uploading > 0) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            MessageComposer(
+                modifier = Modifier.imePadding(),
+                uploading = uploading > 0,
+                onSendText = { viewModel.send(it) },
+                onSendImage = { viewModel.sendImage(context.applicationContext, it) },
+                onSendFile = { viewModel.sendAttachment(context.applicationContext, it) },
+                onSendVoice = { viewModel.sendVoice(it) },
+                onError = { message ->
+                    scope.launch { snackbarHostState.showSnackbar(message) }
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 12.dp)
-                        .padding(top = 4.dp, bottom = 8.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 0.dp,
-                        shadowElevation = 10.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(6.dp),
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            TextField(
-                                value = draft,
-                                onValueChange = { draft = it },
-                                modifier = Modifier.weight(1f),
-                                placeholder = { Text(stringResource(R.string.message_hint)) },
-                                maxLines = 5,
-                                shape = RoundedCornerShape(22.dp),
-                                colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent
-                                )
-                            )
-                            IconButton(
-                                onClick = { pickFile.launch(arrayOf("*/*")) },
-                                modifier = Modifier.padding(bottom = 1.dp)
-                            ) {
-                                Icon(
-                                    Icons.Outlined.AttachFile,
-                                    contentDescription = stringResource(R.string.attach_file),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            val canSend = draft.isNotBlank()
-                            Box(
-                                modifier = Modifier
-                                    .padding(bottom = 2.dp)
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (canSend) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.surfaceVariant
-                                    )
-                                    .clickable(enabled = canSend) {
-                                        viewModel.send(draft)
-                                        draft = ""
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.Send,
-                                    contentDescription = stringResource(R.string.send),
-                                    tint = if (canSend) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            )
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {

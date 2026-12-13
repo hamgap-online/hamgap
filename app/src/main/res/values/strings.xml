@@ -64,6 +64,16 @@
     <string name="attach_file">پیوست فایل</string>
     <string name="file">فایل</string>
     <string name="file_open_error">برنامه‌ای برای باز کردن این فایل پیدا نشد</string>
+    <string name="emoji">ایموجی</string>
+    <string name="record_voice">ضبط پیام صوتی</string>
+    <string name="photo">عکس</string>
+    <string name="video">ویدئو</string>
+    <string name="cancel">لغو</string>
+    <string name="mic_permission_denied">بدون اجازه‌ی میکروفون ضبط صدا ممکن نیست</string>
+    <string name="voice_too_short">ضبط خیلی کوتاه بود</string>
+    <string name="voice_start_failed">ضبط صدا شروع نشد</string>
+    <string name="slide_to_cancel">برای لغو انگشت را دور کن</string>
+    <string name="release_to_cancel">رها کن تا لغو شود</string>
     <string name="copy">کپی</string>
     <string name="copied">کپی شد</string>
     <string name="all_people">همه‌ی کاربران</string>
