@@ -1,5 +1,8 @@
 package online.hamgap.app.ui.chat
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -41,7 +44,8 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.CircularProgressIndicator
@@ -100,6 +104,7 @@ import online.hamgap.app.R
 import online.hamgap.app.ui.components.Avatar
 import online.hamgap.app.ui.components.EmptyState
 import online.hamgap.app.ui.theme.LocalChatColors
+import online.hamgap.app.util.fileSizeLabel
 import online.hamgap.app.util.formatMessageTime
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -135,10 +140,11 @@ fun ChatScreen(
         viewModel.setVisible(lifecycleState.isAtLeast(Lifecycle.State.RESUMED))
     }
 
-    val pickImage = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+    // One picker for everything: no type filter, so any file can be attached.
+    val pickFile = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) viewModel.sendImage(context.applicationContext, uri)
+        if (uri != null) viewModel.sendAttachment(context.applicationContext, uri)
     }
 
     LaunchedEffect(error) {
@@ -210,60 +216,79 @@ fun ChatScreen(
             )
         },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-                Column(modifier = Modifier.imePadding().navigationBarsPadding()) {
-                    if (uploading > 0) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.Bottom
+            // Floating pill, the same idea as the bottom tab bar: it hovers above the system
+            // navigation bar instead of a full-width strip.
+            Column(modifier = Modifier.imePadding()) {
+                if (uploading > 0) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 4.dp, bottom = 8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 10.dp,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        IconButton(onClick = { pickImage.launch("image/*") }) {
-                            Icon(
-                                Icons.Outlined.Image,
-                                contentDescription = stringResource(R.string.send_photo),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        TextField(
-                            value = draft,
-                            onValueChange = { draft = it },
-                            modifier = Modifier.weight(1f),
-                            placeholder = { Text(stringResource(R.string.message_hint)) },
-                            maxLines = 5,
-                            shape = RoundedCornerShape(24.dp),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
-                            )
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        val canSend = draft.isNotBlank()
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (canSend) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant
-                                )
-                                .clickable(enabled = canSend) {
-                                    viewModel.send(draft)
-                                    draft = ""
-                                },
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .padding(6.dp),
+                            verticalAlignment = Alignment.Bottom
                         ) {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.Send,
-                                contentDescription = stringResource(R.string.send),
-                                tint = if (canSend) MaterialTheme.colorScheme.onPrimary
-                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            TextField(
+                                value = draft,
+                                onValueChange = { draft = it },
+                                modifier = Modifier.weight(1f),
+                                placeholder = { Text(stringResource(R.string.message_hint)) },
+                                maxLines = 5,
+                                shape = RoundedCornerShape(22.dp),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent
+                                )
                             )
+                            IconButton(
+                                onClick = { pickFile.launch(arrayOf("*/*")) },
+                                modifier = Modifier.padding(bottom = 1.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.AttachFile,
+                                    contentDescription = stringResource(R.string.attach_file),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            val canSend = draft.isNotBlank()
+                            Box(
+                                modifier = Modifier
+                                    .padding(bottom = 2.dp)
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (canSend) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                    .clickable(enabled = canSend) {
+                                        viewModel.send(draft)
+                                        draft = ""
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.Send,
+                                    contentDescription = stringResource(R.string.send),
+                                    tint = if (canSend) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -301,6 +326,15 @@ fun ChatScreen(
                                     is MsgRow -> MessageBubble(
                                         row = row,
                                         onOpenImage = { viewerUrl = it },
+                                        onOpenFile = { url ->
+                                            openLink(context, url) {
+                                                scope.launch {
+                                                    snackbarHostState.showSnackbar(
+                                                        context.getString(R.string.file_open_error)
+                                                    )
+                                                }
+                                            }
+                                        },
                                         onCopy = { text ->
                                             clipboard.setText(AnnotatedString(text))
                                             scope.launch {
@@ -362,6 +396,7 @@ private fun DaySeparator(label: String) {
 private fun MessageBubble(
     row: MsgRow,
     onOpenImage: (String) -> Unit,
+    onOpenFile: (String) -> Unit,
     onCopy: (String) -> Unit
 ) {
     val message = row.message
@@ -398,6 +433,8 @@ private fun MessageBubble(
     ) {
         if (message.isImage) {
             ImageBubble(row, shape, onOpenImage)
+        } else if (message.isFile) {
+            FileBubble(row, shape, onOpenFile)
         } else {
             var menu by remember { mutableStateOf(false) }
             Box {
@@ -491,6 +528,87 @@ private fun ImageBubble(row: MsgRow, shape: RoundedCornerShape, onOpenImage: (St
             }
         }
     }
+}
+
+/** A card for any attachment: icon, real file name, size and the usual time + ticks. */
+@Composable
+private fun FileBubble(row: MsgRow, shape: RoundedCornerShape, onOpen: (String) -> Unit) {
+    val message = row.message
+    val colors = LocalChatColors.current
+    val mine = row.mine
+    val textColor = if (mine) colors.onBubbleMine else colors.onBubbleOther
+    val metaColor = textColor.copy(alpha = 0.7f)
+    val url = message.fileUrl.orEmpty()
+
+    val background = if (mine) {
+        Modifier.background(Brush.linearGradient(listOf(colors.bubbleMineStart, colors.bubbleMineEnd)))
+    } else {
+        Modifier.background(colors.bubbleOther)
+    }
+
+    Row(
+        modifier = Modifier
+            .widthIn(max = 300.dp)
+            .clip(shape)
+            .then(background)
+            .clickable { onOpen(url) }
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(textColor.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.InsertDriveFile,
+                contentDescription = null,
+                tint = textColor,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f, fill = false)) {
+            Text(
+                text = message.fileName.ifBlank { stringResource(R.string.file) },
+                style = MaterialTheme.typography.titleSmall,
+                color = textColor,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = message.fileSize.fileSizeLabel(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = metaColor
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = message.createdAt.formatMessageTime(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = metaColor
+                )
+                if (mine) {
+                    Spacer(Modifier.width(4.dp))
+                    StatusIcon(row.status, metaColor, colors.tickSeen)
+                }
+            }
+        }
+    }
+}
+
+/** Opens the Drive link in the browser (or whichever app claims it). */
+private fun openLink(context: Context, url: String, onError: () -> Unit) {
+    if (url.isBlank()) {
+        onError()
+        return
+    }
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }.onFailure { onError() }
 }
 
 @Composable

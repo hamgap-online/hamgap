@@ -23,6 +23,7 @@ import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.Errors
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
+import online.hamgap.app.util.FilePicker
 import online.hamgap.app.util.ImageCompressor
 import online.hamgap.app.util.lastSeenLabel
 
@@ -130,6 +131,37 @@ class ChatViewModel(
                     chatId, peerUid, peerName, image.bytes, image.width, image.height
                 ) { failure -> _error.value = Errors.firestore(failure) }
                     .exceptionOrNull()?.let { _error.value = it.message ?: Errors.firestore(it) }
+            } finally {
+                _uploading.value -= 1
+            }
+        }
+    }
+
+    /**
+     * One attach button for everything: a picked photo keeps its nice bubble, any other file
+     * becomes a file card. The picker is opened with "*/*", so nothing is filtered out.
+     */
+    fun sendAttachment(context: Context, uri: Uri) {
+        val mime = context.contentResolver.getType(uri).orEmpty()
+        if (mime.startsWith("image/")) {
+            sendImage(context, uri)
+            return
+        }
+        viewModelScope.launch {
+            _uploading.value += 1
+            try {
+                val file = withContext(Dispatchers.IO) { FilePicker.read(context, uri) }
+                    .getOrElse {
+                        _error.value = it.message ?: FilePicker.READ_FAILED
+                        return@launch
+                    }
+                val peerName = peer.value?.displayName.orEmpty()
+                chatRepository.sendFile(
+                    chatId, peerUid, peerName, file.bytes, file.name, file.mime
+                ) { failure -> _error.value = Errors.firestore(failure) }
+                    .exceptionOrNull()?.let {
+                        _error.value = it.message ?: Errors.firestore(it)
+                    }
             } finally {
                 _uploading.value -= 1
             }

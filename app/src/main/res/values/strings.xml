@@ -61,6 +61,9 @@
     <string name="delete">حذف</string>
     <string name="delete_chat_message">این گفت‌وگو فقط از لیست خودت حذف می‌شود. طرف مقابل آن را نگه می‌دارد.</string>
     <string name="send_photo">ارسال عکس</string>
+    <string name="attach_file">پیوست فایل</string>
+    <string name="file">فایل</string>
+    <string name="file_open_error">برنامه‌ای برای باز کردن این فایل پیدا نشد</string>
     <string name="copy">کپی</string>
     <string name="copied">کپی شد</string>
     <string name="all_people">همه‌ی کاربران</string>

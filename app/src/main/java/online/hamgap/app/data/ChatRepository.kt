@@ -152,17 +152,50 @@ class ChatRepository(
         onFailure: (Throwable) -> Unit
     ): Result<Unit> = runCatching {
         require(jpeg.isNotEmpty()) { "عکس خالی است" }
-        val url = withContext(Dispatchers.IO) { DriveUploader.upload(jpeg).getOrThrow() }
+        val name = "hamgap-" + System.currentTimeMillis() + ".jpg"
+        val uploaded = withContext(Dispatchers.IO) {
+            DriveUploader.upload(jpeg, name, "image/jpeg").getOrThrow()
+        }
         sendMessage(
             chatId, peerUid, peerName,
             message = mapOf(
                 "type" to Message.TYPE_IMAGE,
                 "text" to "",
-                "imageUrl" to url,
+                "imageUrl" to (uploaded.imageUrl ?: uploaded.url),
                 "imageWidth" to width,
                 "imageHeight" to height
             ),
             preview = "📷 عکس",
+            onFailure = onFailure
+        )
+    }
+
+    /** Sends any other attachment: a PDF, a zip, a voice note — the bridge keeps the name. */
+    suspend fun sendFile(
+        chatId: String,
+        peerUid: String,
+        peerName: String,
+        bytes: ByteArray,
+        fileName: String,
+        mime: String,
+        onFailure: (Throwable) -> Unit
+    ): Result<Unit> = runCatching {
+        require(bytes.isNotEmpty()) { "فایل خالی است" }
+        val name = fileName.ifBlank { "file-" + System.currentTimeMillis() }
+        val uploaded = withContext(Dispatchers.IO) {
+            DriveUploader.upload(bytes, name, mime).getOrThrow()
+        }
+        sendMessage(
+            chatId, peerUid, peerName,
+            message = mapOf(
+                "type" to Message.TYPE_FILE,
+                "text" to "",
+                "fileUrl" to uploaded.url,
+                "fileName" to name,
+                "fileSize" to bytes.size.toLong(),
+                "mime" to mime
+            ),
+            preview = "📎 " + name,
             onFailure = onFailure
         )
     }

@@ -1,6 +1,9 @@
-// پل آپلود عکس: اپ عکس را به این اسکریپت می‌فرستد، اسکریپت آن را در پوشه‌ی
-// «Hamgap Photos» درایو خودت ذخیره می‌کند و لینک عمومی‌اش را برمی‌گرداند.
-// فقط لینک در Firestore می‌ماند، نه خود عکس.
+// پل آپلود فایل: اپ هر فایلی (عکس، PDF، زیپ، صدا و…) را به این اسکریپت می‌فرستد،
+// اسکریپت آن را با نام و نوع واقعی در پوشه‌ی «Hamgap Photos» درایو خودت ذخیره می‌کند
+// و لینک عمومی‌اش را برمی‌گرداند. فقط لینک در Firestore می‌ماند، نه خود فایل.
+//
+// بعد از هر تغییر: Deploy → Manage deployments → ویرایش → New version → Deploy.
+// آدرس /exec همان می‌ماند، پس لازم نیست چیزی در اپ عوض شود.
 
 var SECRET = 'CHANGE_ME_TO_A_LONG_RANDOM_WORD';
 var FOLDER_NAME = 'Hamgap Photos';
@@ -16,13 +19,22 @@ function doPost(e) {
     }
     var folder = getFolder();
     var bytes = Utilities.base64Decode(body.data);
-    var name = (body.name || ('photo-' + Date.now())) + '.jpg';
-    var file = folder.createFile(Utilities.newBlob(bytes, 'image/jpeg', name));
+    var name = body.name || ('file-' + Date.now());
+    var mime = body.mime || 'application/octet-stream';
+    var file = folder.createFile(Utilities.newBlob(bytes, mime, name));
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    var id = file.getId();
     return json({
       ok: true,
-      id: file.getId(),
-      url: 'https://lh3.googleusercontent.com/d/' + file.getId() + '=w1200'
+      id: id,
+      name: name,
+      mime: mime,
+      // لینک دانلود برای هر نوع فایل
+      url: 'https://drive.google.com/uc?export=download&id=' + id,
+      // برای عکس‌ها لینک CDN تصویر هم برمی‌گردد تا حباب عکس سریع باز شود
+      imageUrl: mime.indexOf('image/') === 0
+        ? ('https://lh3.googleusercontent.com/d/' + id + '=w1200')
+        : ''
     });
   } catch (err) {
     return json({ ok: false, error: String(err) });
@@ -30,7 +42,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'hamgap-photos' });
+  return json({ ok: true, service: 'hamgap-files' });
 }
 
 function getFolder() {

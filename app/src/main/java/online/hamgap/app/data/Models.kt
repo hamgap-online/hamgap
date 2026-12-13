@@ -40,15 +40,24 @@ data class Message(
     val imageUrl: String? = null,
     val imageWidth: Int = 0,
     val imageHeight: Int = 0,
+    /** Any other attachment: the link plus enough info to draw a file card. */
+    val fileUrl: String? = null,
+    val fileName: String = "",
+    val fileSize: Long = 0L,
+    val mime: String = "",
     val createdAt: Date? = null,
     val pending: Boolean = false
 ) {
     val isImage: Boolean
         get() = type == TYPE_IMAGE && !imageUrl.isNullOrBlank()
 
+    val isFile: Boolean
+        get() = type == TYPE_FILE && !fileUrl.isNullOrBlank()
+
     companion object {
         const val TYPE_TEXT = "text"
         const val TYPE_IMAGE = "image"
+        const val TYPE_FILE = "file"
     }
 }
 
@@ -85,6 +94,10 @@ fun DocumentSnapshot.toMessage(): Message = Message(
     imageUrl = getString("imageUrl"),
     imageWidth = (getLong("imageWidth") ?: 0L).toInt(),
     imageHeight = (getLong("imageHeight") ?: 0L).toInt(),
+    fileUrl = getString("fileUrl"),
+    fileName = getString("fileName").orEmpty(),
+    fileSize = getLong("fileSize") ?: 0L,
+    mime = getString("mime").orEmpty(),
     createdAt = getTimestamp("createdAt")?.toDate(),
     pending = metadata.hasPendingWrites()
 )
