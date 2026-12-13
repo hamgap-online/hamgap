@@ -41,6 +41,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +52,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -72,15 +75,16 @@ import online.hamgap.app.data.AuthRepository
 @Composable
 fun EditInfoScreen(
     onBack: () -> Unit,
+    onEditUsername: () -> Unit = {},
     viewModel: EditInfoViewModel = viewModel()
 ) {
     val initial by viewModel.initial.collectAsStateWithLifecycle()
+    val live by viewModel.live.collectAsStateWithLifecycle()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
 
     var name by remember { mutableStateOf("") }
     var bio by remember { mutableStateOf("") }
-    var username by remember { mutableStateOf("") }
     var loaded by remember { mutableStateOf(false) }
     var signOutDialog by remember { mutableStateOf(false) }
 
@@ -90,13 +94,12 @@ fun EditInfoScreen(
         if (profile != null && !loaded) {
             name = profile.displayName
             bio = profile.bio
-            username = profile.username
             loaded = true
         }
     }
 
     val changed = loaded && initial?.let {
-        name.trim() != it.displayName || bio.trim() != it.bio || username.trim().removePrefix("@") != it.username
+        name.trim() != it.displayName || bio.trim() != it.bio
     } == true
 
     Scaffold(
@@ -128,7 +131,7 @@ fun EditInfoScreen(
                         )
                     } else if (changed) {
                         IconButton(onClick = {
-                            viewModel.save(name, bio, username) { onBack() }
+                            viewModel.save(name, bio) { onBack() }
                         }) {
                             Icon(
                                 Icons.Outlined.Check,
@@ -197,42 +200,23 @@ fun EditInfoScreen(
                 InfoRow(
                     icon = Icons.Outlined.MailOutline,
                     iconColor = Color(0xFF34C759),
-                    label = stringResource(R.string.email_readonly_hint)
-                ) {
-                    Text(
-                        text = viewModel.email.ifBlank { stringResource(R.string.no_email) },
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                    label = stringResource(R.string.email_readonly_hint),
+                    value = viewModel.email.ifBlank { stringResource(R.string.no_email) },
+                    onClick = null
+                )
                 HorizontalDivider(
                     modifier = Modifier.padding(start = 18.dp, end = 70.dp),
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
+                val shownUsername = live?.username.orEmpty()
                 InfoRow(
                     icon = Icons.Outlined.AlternateEmail,
                     iconColor = Color(0xFFF59E0B),
-                    label = stringResource(R.string.username)
-                ) {
-                    TextField(
-                        value = username,
-                        onValueChange = {
-                            username = it.removePrefix("@").filter { c -> c.code < 128 }.take(24)
-                            viewModel.clearError()
-                        },
-                        singleLine = true,
-                        enabled = loaded,
-                        prefix = { Text("@", fontWeight = FontWeight.SemiBold) },
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                        colors = invisibleFieldColors(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                    label = stringResource(R.string.username),
+                    value = if (shownUsername.isBlank()) "" else "@" + shownUsername,
+                    onClick = if (loaded) onEditUsername else null
+                )
             }
-            Hint(stringResource(R.string.username_hint))
 
             if (error != null) {
                 Spacer(Modifier.height(10.dp))
@@ -352,11 +336,13 @@ private fun InfoRow(
     icon: ImageVector,
     iconColor: Color,
     label: String,
-    content: @Composable () -> Unit
+    value: String,
+    onClick: (() -> Unit)?
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -370,13 +356,27 @@ private fun InfoRow(
         ) {
             Icon(icon, contentDescription = null, tint = iconColor)
         }
-        Column(modifier = Modifier.weight(1f)) {
-            content()
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        // Email and @username are Latin text: they are laid out left to right and sit on the
+        // left edge of the card, exactly like Telegram's account page.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Start,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 }

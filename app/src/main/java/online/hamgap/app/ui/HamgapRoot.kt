@@ -36,6 +36,7 @@ import online.hamgap.app.ui.discover.DiscoverScreen
 import online.hamgap.app.ui.nav.Routes
 import online.hamgap.app.ui.profile.EditInfoScreen
 import online.hamgap.app.ui.profile.ProfileScreen
+import online.hamgap.app.ui.profile.UsernameScreen
 import online.hamgap.app.ui.search.NewChatScreen
 import online.hamgap.app.ui.settings.SettingsScreen
 
@@ -139,7 +140,13 @@ private fun MainNav(uid: String) {
                 )
             }
             composable(Routes.EDIT_INFO) {
-                EditInfoScreen(onBack = { navController.popBackStack() })
+                EditInfoScreen(
+                    onBack = { navController.popBackStack() },
+                    onEditUsername = { navController.navigate(Routes.USERNAME) }
+                )
+            }
+            composable(Routes.USERNAME) {
+                UsernameScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 route = Routes.CHAT,

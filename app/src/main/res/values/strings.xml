@@ -107,8 +107,13 @@
     <string name="bio_hint">چند کلمه درباره شما.</string>
     <string name="your_info">اطلاعات شما</string>
     <string name="email_readonly_hint">ایمیل حساب (قابل تغییر نیست)</string>
-    <string name="username_hint">فقط حرف انگلیسی، عدد، نقطه و _ (۳ تا ۲۴ نویسه)</string>
     <string name="saved">ذخیره شد</string>
+    <string name="username_page_title">نام کاربری</string>
+    <string name="username_section">تنظیم نام کاربری</string>
+    <string name="username_help_1">می‌توانید در هم‌گپ برای خود یک نام کاربری انتخاب کنید. با این کار، افراد می‌توانند شما را پیدا کنند و با شما ارتباط برقرار کنند.</string>
+    <string name="username_help_2">می‌توانید از کاراکترهای a–z، 0–9 و زیرخط استفاده کنید. حداقل طول مجاز ۵ کاراکتر است.</string>
+    <string name="username_free">این نام کاربری آزاد است</string>
+    <string name="username_checking">در حال بررسی…</string>
     <string name="status_online">آنلاین</string>
     <string name="status_hidden">آخرین بازدید مخفی است</string>
 </resources>

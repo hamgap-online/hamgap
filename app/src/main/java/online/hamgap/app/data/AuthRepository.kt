@@ -101,39 +101,53 @@ class AuthRepository(
      */
     private fun usernameFor(email: String?, uid: String): String {
         val base = email.orEmpty().substringBefore("@").lowercase()
-            .filter { it.isLetterOrDigit() || it == '_' || it == '.' }
-            .trim('.', '_')
-        return if (base.length >= 3) base.take(24) else "user" + uid.take(6).lowercase()
+            .filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }
+            .trim('_')
+        val suffix = uid.take(6).lowercase().filter { it in 'a'..'z' || it in '0'..'9' }
+        return when {
+            base.length >= 5 -> base.take(24)
+            else -> (base + "user" + suffix).take(24)
+        }
     }
 
-    /**
-     * Saves the "edit info" page: name, bio and @username in one write. The username must be
-     * 3 to 24 letters, digits, dots or underscores, and unique among all users.
-     */
-    suspend fun updateAccountInfo(rawName: String, rawBio: String, rawUsername: String): Result<Unit> =
-        runCatching {
-            val user = auth.currentUser ?: error("حساب پیدا نشد")
-            val name = rawName.trim()
-            require(name.isNotBlank()) { "نام نمایشی نمی‌تواند خالی باشد" }
-            val bio = rawBio.trim().take(BIO_MAX)
-            val username = rawUsername.trim().removePrefix("@").lowercase()
-            require(USERNAME_REGEX.matches(username)) {
-                "نام کاربری باید ۳ تا ۲۴ حرف انگلیسی، عدد، نقطه یا _ باشد"
-            }
-            val users = firestore.collection(USERS)
-            val taken = users.whereEqualTo("username", username).limit(2).get().await()
-                .documents.any { it.id != user.uid }
-            require(!taken) { "این نام کاربری قبلاً گرفته شده" }
-            users.document(user.uid).set(
-                mapOf(
-                    "displayName" to name,
-                    "displayNameLower" to name.lowercase(),
-                    "username" to username,
-                    "bio" to bio
-                ),
-                SetOptions.merge()
-            ).await()
+    /** Saves the "edit info" page: display name and bio. */
+    suspend fun updateAccountInfo(rawName: String, rawBio: String): Result<Unit> = runCatching {
+        val user = auth.currentUser ?: error("حساب پیدا نشد")
+        val name = rawName.trim()
+        require(name.isNotBlank()) { "نام نمایشی نمی‌تواند خالی باشد" }
+        firestore.collection(USERS).document(user.uid).set(
+            mapOf(
+                "displayName" to name,
+                "displayNameLower" to name.lowercase(),
+                "bio" to rawBio.trim().take(BIO_MAX)
+            ),
+            SetOptions.merge()
+        ).await()
+    }
+
+    /** True when [username] is well formed (5 to 24 letters, digits or underscore). */
+    fun isValidUsername(username: String): Boolean = USERNAME_REGEX.matches(username)
+
+    /** True when nobody else already uses [username]. */
+    suspend fun isUsernameFree(username: String): Result<Boolean> = runCatching {
+        val uid = auth.currentUser?.uid ?: error("حساب پیدا نشد")
+        firestore.collection(USERS).whereEqualTo("username", username).limit(2).get().await()
+            .documents.none { it.id != uid }
+    }
+
+    /** Saves the @username. It must be well formed and unique among all users. */
+    suspend fun updateUsername(raw: String): Result<Unit> = runCatching {
+        val user = auth.currentUser ?: error("حساب پیدا نشد")
+        val username = raw.trim().removePrefix("@").lowercase()
+        require(USERNAME_REGEX.matches(username)) {
+            "نام کاربری باید ۵ تا ۲۴ نویسه و فقط a-z، ۰-۹ و _ باشد"
         }
+        val users = firestore.collection(USERS)
+        val taken = users.whereEqualTo("username", username).limit(2).get().await()
+            .documents.any { it.id != user.uid }
+        require(!taken) { "این نام کاربری قبلاً گرفته شده" }
+        users.document(user.uid).set(mapOf("username" to username), SetOptions.merge()).await()
+    }
 
     fun signOut() = auth.signOut()
 
@@ -142,6 +156,6 @@ class AuthRepository(
     companion object {
         const val USERS = "users"
         const val BIO_MAX = 70
-        val USERNAME_REGEX = Regex("^[a-z0-9_.]{3,24}$")
+        val USERNAME_REGEX = Regex("^[a-z0-9_]{5,24}$")
     }
 }

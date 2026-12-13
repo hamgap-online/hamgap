@@ -22,6 +22,7 @@ ui/components/HamgapBottomBar.kt   نوار پایین
 ui/discover/DiscoverScreen.kt     تب کشف؛ جای امکانات تازه
 ui/profile/ProfileScreen.kt کارت پروفایل + کارت بیو/ایمیل/نام کاربری + خلاصه‌ی تنظیمات
 ui/profile/EditInfoScreen.kt صفحه‌ی «ویرایش اطلاعات» مثل تلگرام: نام، بیو (۷۰ نویسه)، ایمیل، نام کاربری، خروج
+ui/profile/UsernameScreen.kt صفحه‌ی جدا برای نام کاربری: فقط a-z، ۰-۹ و _، حداقل ۵ نویسه، بررسی آزاد بودن
 ui/settings/SettingsScreen.kt     حساب: تغییر رمز، درباره، خروج از حساب
 ui/theme/ThemeMode.kt       ذخیره‌ی انتخاب تم روی گوشی + برچسب فارسی هر حالت
 ```

@@ -18,6 +18,9 @@ object Routes {
     /** Pushed from the profile screen: name, bio, email and username. */
     const val EDIT_INFO = "edit_info"
 
+    /** Pushed from the edit info page: change the @username. */
+    const val USERNAME = "username"
+
     const val CHAT = "chat/{chatId}/{peerUid}"
 
     fun chat(chatId: String, peerUid: String) = "chat/$chatId/$peerUid"
