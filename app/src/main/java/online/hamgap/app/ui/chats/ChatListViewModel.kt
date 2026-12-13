@@ -20,7 +20,8 @@ data class ChatRowUi(
     val chat: ChatSummary,
     val name: String,
     val photoUrl: String?,
-    val online: Boolean
+    val online: Boolean,
+    val verified: Boolean = false
 )
 
 class ChatListViewModel : ViewModel() {
@@ -55,7 +56,8 @@ class ChatListViewModel : ViewModel() {
                     name = profile?.displayName?.takeIf { it.isNotBlank() }
                         ?: chat.peerName.ifBlank { "گفت‌وگو" },
                     photoUrl = profile?.photoUrl,
-                    online = profile?.isOnline == true
+                    online = profile?.isOnline == true,
+                    verified = profile?.verified == true
                 )
             }
             .filter { needle.isEmpty() || it.name.contains(needle, ignoreCase = true) }

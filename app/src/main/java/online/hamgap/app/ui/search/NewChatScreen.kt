@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.search
 
+import online.hamgap.app.ui.components.VerifiedBadge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -331,12 +332,18 @@ private fun UserRow(user: UserProfile, showUsername: Boolean = false, onClick: (
         )
         Spacer(Modifier.width(12.dp))
         Column {
-            Text(
-                text = user.displayName,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = user.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (user.verified) {
+                    Spacer(Modifier.width(4.dp))
+                    VerifiedBadge(size = 14.dp)
+                }
+            }
             val sub = if (showUsername && user.username.isNotBlank()) "@${user.username}" else status
             if (sub.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))

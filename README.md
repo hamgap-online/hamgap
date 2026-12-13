@@ -51,7 +51,7 @@ Firebase Auth خوانده می‌شود (در سند عمومی ذخیره نم
 ## ساختار داده
 
 ```
-users/{uid}                            نام، displayNameLower، username (یکتا)، emailHash (SHA-256 ایمیل)، bio، عکس، lastSeen
+users/{uid}                            نام، displayNameLower، username (یکتا)، emailHash (SHA-256 ایمیل)، bio، عکس، lastSeen، verified
 users/{uid}/chats/{chatId}             لیست گفت‌وگوهای همان کاربر + پیش‌نمایش آخرین پیام
 chats/{chatId}                         { memberIds: [a, b], type: "direct" }
 chats/{chatId}/messages/{messageId}    { senderId, text, createdAt }
@@ -114,6 +114,15 @@ chats/{chatId}/messages/{messageId}    { senderId, text, createdAt }
 - فونت وزیرمتن، تم روشن/تیره/سیستم، حالت لبه‌به‌لبه
 
 اعلان پوش هنوز نیست: به Cloud Functions روی پلن Blaze نیاز دارد.
+
+## تیک آبی
+
+فیلد `verified` روی `users/{uid}` وضعیت حساب تأییدشده را نگه می‌دارد و فقط اپ مدیریت
+(`hamgap-admin`) می‌تواند آن را بدهد یا بگیرد. خود کاربر هیچ راهی برای تأییدکردن حسابش
+ندارد، چون قاعده‌ی Firestore تغییر `verified` را از سمت خود کاربر می‌بندد.
+
+تیک در این جاها دیده می‌شود: فهرست گفت‌وگوها، هدر گفت‌وگو، صفحه‌ی پروفایل، فهرست مخاطبین
+و جست‌وجو، و سرصفحه‌ی تنظیمات. رنگش `#1D9BF0` است و کامپوننتش `ui/components/VerifiedBadge.kt`.
 
 ## قوانین Firestore
 

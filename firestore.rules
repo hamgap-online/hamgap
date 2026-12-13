@@ -32,9 +32,16 @@ service cloud.firestore {
     }
 
     // Profiles. Readable by any signed in user so people can be found by name.
+    // The owner edits everything about their profile except "verified": the blue tick is
+    // only given or taken by an admin, and only that one field can be touched.
     match /users/{userId} {
       allow read: if signedIn();
-      allow write: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn() && request.auth.uid == userId
+        && !request.resource.data.keys().hasAny(['verified']);
+      allow update: if (signedIn() && request.auth.uid == userId
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified']))
+        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified']));
+      allow delete: if false;
 
       // Each user's own chat list. Written by both members so the list stays in sync,
       // read only by the owner.

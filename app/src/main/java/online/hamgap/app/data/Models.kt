@@ -14,7 +14,9 @@ data class UserProfile(
     val bio: String = "",
     val photoUrl: String? = null,
     val lastSeen: Date? = null,
-    val hideLastSeen: Boolean = false
+    val hideLastSeen: Boolean = false,
+    /** تیک آبی؛ فقط از اپ مدیریت تنظیم می‌شود. */
+    val verified: Boolean = false
 ) {
     /** Online means the heartbeat was seen in the last three minutes. */
     val isOnline: Boolean
@@ -81,7 +83,8 @@ fun DocumentSnapshot.toUserProfile(): UserProfile = UserProfile(
     bio = getString("bio").orEmpty(),
     photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() },
     lastSeen = getTimestamp("lastSeen")?.toDate(),
-    hideLastSeen = getBoolean("hideLastSeen") ?: false
+    hideLastSeen = getBoolean("hideLastSeen") ?: false,
+    verified = getBoolean("verified") ?: false
 )
 
 fun DocumentSnapshot.toChatSummary(): ChatSummary = ChatSummary(

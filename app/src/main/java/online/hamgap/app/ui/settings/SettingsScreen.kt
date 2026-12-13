@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.settings
 
+import online.hamgap.app.ui.components.VerifiedBadge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -56,6 +57,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -242,12 +244,18 @@ fun SettingsScreen(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    text = displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = displayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (profile?.verified == true) {
+                        Spacer(Modifier.width(5.dp))
+                        VerifiedBadge(size = 15.dp)
+                    }
+                }
                 if (details.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
                     // «@username» لاتین است؛ بلوک را چپ‌به‌راست می‌چینیم تا «@name»

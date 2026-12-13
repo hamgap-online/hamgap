@@ -145,4 +145,5 @@
     <string name="invite_share_text">سلام! من از هم‌گپ استفاده می‌کنم؛ یک پیام‌رسان ساده و سریع. تو هم بیا و به هم‌گپ بپیوند.</string>
     <string name="invite_empty_title">هنوز مخاطبی وجود ندارد</string>
     <string name="invite_empty_hint">هم‌گپ را برای دوستانت بفرست تا اینجا دیده شوند.</string>
+    <string name="verified_account">حساب تأییدشده</string>
 </resources>
