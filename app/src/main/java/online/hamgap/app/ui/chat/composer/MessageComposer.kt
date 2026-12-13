@@ -52,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,6 +80,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -86,6 +88,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
@@ -298,24 +301,88 @@ fun MessageComposer(
                 .padding(horizontal = 12.dp)
                 .padding(top = 4.dp, bottom = 8.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp,
-                shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            // Laid out left to right like Telegram, whatever the app language is: emoji on the
+            // left, the round button on the right, separate from the text pill.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 2.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.Bottom
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    ComposerIcon(
-                        icon = Icons.Outlined.Mood,
-                        description = stringResource(R.string.emoji),
-                        onClick = {
-                            if (emojiOpen) {
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 8.dp,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 2.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            ComposerIcon(
+                                icon = Icons.Outlined.Mood,
+                                description = stringResource(R.string.emoji),
+                                onClick = {
+                                    if (emojiOpen) {
+                                        emojiOpen = false
+                                        fieldFocus.requestFocus()
+                                    } else {
+                                        emojiOpen = true
+                                        focusManager.clearFocus()
+                                        keyboard?.hide()
+                                    }
+                                }
+                            )
+
+                            Box(modifier = Modifier.weight(1f)) {
+                                ComposerField(
+                                    value = draft,
+                                    onValueChange = { draft = it },
+                                    onFocus = { emojiOpen = false },
+                                    onSubmit = { submit() },
+                                    focusRequester = fieldFocus
+                                )
+                            }
+
+                            ComposerIcon(
+                                icon = Icons.Outlined.AttachFile,
+                                description = stringResource(R.string.attach_file),
+                                onClick = { attachOpen = true }
+                            )
+                        }
+                    }
+
+                    AnimatedContent(
+                        targetState = canSend,
+                        transitionSpec = {
+                            (fadeIn(tween(120)) + scaleIn(initialScale = 0.8f)) togetherWith
+                                (fadeOut(tween(90)) + scaleOut(targetScale = 0.8f))
+                        },
+                        label = "composer-button"
+                    ) { showSend ->
+                        if (showSend) {
+                            RoundButton(
+                                icon = Icons.AutoMirrored.Outlined.Send,
+                                description = stringResource(R.string.send),
+                                onClick = { submit() }
+                            )
+                        } else {
+                            RoundButton(
+                                icon = Icons.Outlined.Mic,
+                                description = stringResource(R.string.record_voice),
+                                onClick = null,
+                                modifier = micModifier
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (emojiOpen) {
                                 emojiOpen = false
                                 fieldFocus.requestFocus()
                             } else {

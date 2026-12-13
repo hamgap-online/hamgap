@@ -75,7 +75,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -120,6 +122,10 @@ fun ChatScreen(
     val uploading by viewModel.uploading.collectAsStateWithLifecycle()
 
     var viewerUrl by remember { mutableStateOf<String?>(null) }
+    // The composer floats above the messages, so the list needs that much extra room at the
+    // bottom to be able to scroll the newest bubble out from under it.
+    var composerHeightPx by remember { mutableStateOf(0) }
+    val composerHeight = with(LocalDensity.current) { composerHeightPx.toDp() }
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -201,19 +207,6 @@ fun ChatScreen(
                 )
             )
         },
-        bottomBar = {
-            MessageComposer(
-                modifier = Modifier.imePadding(),
-                uploading = uploading > 0,
-                onSendText = { viewModel.send(it) },
-                onSendImage = { viewModel.sendImage(context.applicationContext, it) },
-                onSendFile = { viewModel.sendAttachment(context.applicationContext, it) },
-                onSendVoice = { viewModel.sendVoice(it) },
-                onError = { message ->
-                    scope.launch { snackbarHostState.showSnackbar(message) }
-                }
-            )
-        }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when {
@@ -240,6 +233,12 @@ fun ChatScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                         ) {
+                            // reverseLayout puts this first item at the bottom: messages scroll
+                            // behind the floating composer and the newest one can still come out
+                            // from under it.
+                            item(key = "composer-space") {
+                                Spacer(Modifier.height(composerHeight + 12.dp))
+                            }
                             items(ui.rows, key = { it.key }) { row ->
                                 when (row) {
                                     is DayRow -> DaySeparator(row.label)
@@ -271,11 +270,28 @@ fun ChatScreen(
                 }
             }
 
+            MessageComposer(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .imePadding()
+                    .onSizeChanged { composerHeightPx = it.height },
+                uploading = uploading > 0,
+                onSendText = { viewModel.send(it) },
+                onSendImage = { viewModel.sendImage(context.applicationContext, it) },
+                onSendFile = { viewModel.sendAttachment(context.applicationContext, it) },
+                onSendVoice = { viewModel.sendVoice(it) },
+                onError = { message ->
+                    scope.launch { snackbarHostState.showSnackbar(message) }
+                }
+            )
+
             AnimatedVisibility(
                 visible = showJumpDown,
                 enter = fadeIn() + scaleIn(),
                 exit = fadeOut() + scaleOut(),
-                modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp)
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 14.dp, bottom = composerHeight + 14.dp)
             ) {
                 SmallFloatingActionButton(
                     onClick = { scope.launch { listState.animateScrollToItem(0) } },
