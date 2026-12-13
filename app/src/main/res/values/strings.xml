@@ -97,6 +97,14 @@
 
     <!-- خلاصه تنظیمات در پروفایل -->
     <string name="more_settings">تنظیمات بیشتر</string>
+    <string name="settings_account_hint">نام، نام کاربری، ایمیل</string>
+    <string name="settings_chats">تنظیمات گفت‌وگو</string>
+    <string name="settings_chats_hint">پس‌زمینه، حالت شب</string>
+    <string name="settings_privacy">حریم خصوصی و امنیت</string>
+    <string name="settings_privacy_hint">آخرین بازدید</string>
+    <string name="settings_language">زبان</string>
+    <string name="settings_password_hint">ارسال لینک بازیابی به ایمیل</string>
+    <string name="persian">فارسی</string>
     <string name="more_settings_hint">تغییر رمز، درباره و خروج از حساب</string>
     <string name="edit_info">ویرایش اطلاعات</string>
     <string name="set_photo">تنظیم عکس</string>

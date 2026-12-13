@@ -131,7 +131,10 @@ private fun MainNav(uid: String) {
             }
             composable(Routes.DISCOVER) { DiscoverScreen() }
             composable(Routes.SETTINGS) {
-                SettingsScreen(onBack = { navController.popBackStack() })
+                SettingsScreen(
+                    onBack = { navController.popBackStack() },
+                    onEditInfo = { navController.navigate(Routes.EDIT_INFO) }
+                )
             }
             composable(Routes.PROFILE) {
                 ProfileScreen(
