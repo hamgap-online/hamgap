@@ -282,26 +282,25 @@ fun ChatScreen(
                     }
             )
 
-            // هدر شناور بالای چت: برگشت چپ، نام و پروف وسط، تماس و سه‌نقطه راست.
-            Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp,
-                shadowElevation = 8.dp,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(horizontal = 10.dp)
-                    .padding(top = 8.dp)
-                    .fillMaxWidth()
-                    .onSizeChanged { headerHeightPx = it.height }
-            ) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 2.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            // سه کارت شناور و جدا در بالای چت: برگشت، اطلاعات کاربر، تماس و سه‌نقطه.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(horizontal = 10.dp)
+                        .padding(top = 8.dp)
+                        .fillMaxWidth()
+                        .onSizeChanged { headerHeightPx = it.height },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // ۱) کارت برگشت
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 8.dp
                     ) {
                         IconButton(onClick = onBack) {
                             Icon(
@@ -309,45 +308,72 @@ fun ChatScreen(
                                 contentDescription = stringResource(R.string.back)
                             )
                         }
-                        Avatar(
-                            name = title,
-                            size = 38.dp,
-                            photoUrl = peer?.photoUrl,
-                            online = online
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                    }
+
+                    // ۲) کارت اطلاعات کاربر (درازتر، وسط)
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 8.dp,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Avatar(
+                                name = title,
+                                size = 38.dp,
+                                photoUrl = peer?.photoUrl,
+                                online = online
                             )
-                            if (presence.isNotBlank()) {
+                            Spacer(Modifier.width(9.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = presence,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (online) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    text = title,
+                                    style = MaterialTheme.typography.titleMedium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                if (presence.isNotBlank()) {
+                                    Text(
+                                        text = presence,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (online) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
-                        // فعلاً فقط ظاهر است؛ تماس واقعی بعداً اضافه می‌شود.
-                        IconButton(onClick = {}) {
-                            Icon(
-                                Icons.Outlined.Phone,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(onClick = {}) {
-                            Icon(
-                                Icons.Outlined.MoreVert,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                    }
+
+                    // ۳) کارت تماس و سه‌نقطه — فعلاً فقط ظاهر
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 8.dp
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = {}) {
+                                Icon(
+                                    Icons.Outlined.Phone,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = {}) {
+                                Icon(
+                                    Icons.Outlined.MoreVert,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
