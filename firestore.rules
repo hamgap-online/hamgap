@@ -6,9 +6,29 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // مدیر کسی است که شناسه‌اش در مجموعه‌ی admins باشد. این سند فقط از کنسول
+    // ساخته می‌شود و هیچ اپی نمی‌تواند خودش را مدیر کند.
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
     function isMember(chatId) {
       return signedIn()
         && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberIds;
+    }
+
+    // فهرست مدیران. هر مدیر فقط می‌تواند ببیند خودش در فهرست هست یا نه.
+    match /admins/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow write: if false;
+    }
+
+    // گزارش‌های تخلف. اپ پیام‌رسان هنوز چیزی در این مجموعه نمی‌نویسد؛ فقط
+    // اپ مدیریت آن را می‌خواند.
+    match /reports/{reportId} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     // Profiles. Readable by any signed in user so people can be found by name.
@@ -25,7 +45,8 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+      // اعضای گفت‌وگو و مدیران می‌خوانند.
+      allow read: if (signedIn() && request.auth.uid in resource.data.memberIds) || isAdmin();
       allow create: if signedIn()
         && request.auth.uid in request.resource.data.memberIds
         && request.resource.data.memberIds.size() == 2
@@ -37,7 +58,7 @@ service cloud.firestore {
       allow delete: if false;
 
       match /messages/{messageId} {
-        allow read: if isMember(chatId);
+        allow read: if isMember(chatId) || isAdmin();
         allow create: if isMember(chatId)
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.createdAt is timestamp
@@ -49,6 +70,7 @@ service cloud.firestore {
               && request.resource.data.imageUrl is string
               && request.resource.data.imageUrl.size() <= 500)
           );
+        // مدیر هم نمی‌تواند پیام را عوض یا پاک کند؛ فقط می‌خواند.
         allow update, delete: if false;
       }
     }
