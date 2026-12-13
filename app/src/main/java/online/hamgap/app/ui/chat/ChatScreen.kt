@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -136,9 +138,13 @@ fun ChatScreen(
     val clipboard = LocalClipboardManager.current
     val chatColors = LocalChatColors.current
 
-    // محوشدگی تدریجی پایین صفحه: پیام‌های زیر کامپوزر نرم در رنگ پس‌زمینه‌ی چت محو می‌شوند،
-    // بدون خط مرزی و بدون تار شدن خود پیام‌ها.
-    val backdropFadePx = with(LocalDensity.current) { 64.dp.toPx() }
+    // محوشدگی فقط در نوار پایینِ فیلد ورودی: از لبه‌ی پایین صفحه (شامل نوار ناوبری)
+    // تا کمی بالاتر از لبه‌ی پایین فیلد، با شروع بسیار ملایم و بدون خط مرزی.
+    val navBarBottomPx = with(LocalDensity.current) {
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().toPx()
+    }
+    val composerBottomPadPx = with(LocalDensity.current) { 8.dp.toPx() }
+    val fadeSoftLeadPx = with(LocalDensity.current) { 16.dp.toPx() }
 
     // Read marks are only written while the screen is really in front of the user.
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -283,16 +289,16 @@ fun ChatScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .drawBehind {
-                        if (composerHeightPx <= 0) return@drawBehind
-                        val stripHeight = composerHeightPx + backdropFadePx
+                        // فقط نوار پایین فیلد: نوار ناوبری + پدینگ پایین کامپوزر + کمی هدایت ملایم
+                        val stripHeight = navBarBottomPx + composerBottomPadPx + fadeSoftLeadPx
                         val top = (size.height - stripHeight).coerceAtLeast(0f)
                         drawRect(
                             brush = Brush.verticalGradient(
                                 colorStops = arrayOf(
                                     0f to Color.Transparent,
-                                    0.35f to chatColors.background.copy(alpha = 0.72f),
-                                    0.7f to chatColors.background.copy(alpha = 0.94f),
-                                    1f to chatColors.background.copy(alpha = 0.99f)
+                                    0.45f to chatColors.background.copy(alpha = 0.42f),
+                                    0.75f to chatColors.background.copy(alpha = 0.82f),
+                                    1f to chatColors.background.copy(alpha = 0.97f)
                                 ),
                                 startY = top,
                                 endY = size.height
