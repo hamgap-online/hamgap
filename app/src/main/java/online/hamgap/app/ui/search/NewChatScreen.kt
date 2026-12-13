@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -118,12 +119,13 @@ fun NewChatScreen(
             )
         },
         floatingActionButton = {
-            // Sits just above the floating tab bar with a small gap, on the start side.
+            // Hangs just above the floating tab bar with a few dp of air, on the start side.
             FloatingActionButton(
                 onClick = { showAdd = true },
                 shape = CircleShape,
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.offset(y = 10.dp)
             ) {
                 Icon(Icons.Outlined.PersonAdd, contentDescription = stringResource(R.string.add_contact))
             }
