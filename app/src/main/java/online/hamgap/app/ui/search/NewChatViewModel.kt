@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -14,48 +15,48 @@ import online.hamgap.app.data.Errors
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
 
+/** Contacts tab: the people directory, narrowed down by the search box. */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class NewChatViewModel : ViewModel() {
     private val userRepository = ServiceLocator.userRepository
     private val chatRepository = ServiceLocator.chatRepository
 
     private val _query = MutableStateFlow("")
-    val query = _query.asStateFlow()
+    val query: StateFlow<String> = _query.asStateFlow()
 
-    private val _results = MutableStateFlow(ListState<UserProfile>(loading = false))
-    val results = _results.asStateFlow()
+    private val _results = MutableStateFlow(ListState<UserProfile>(loading = true))
+    val results: StateFlow<ListState<UserProfile>> = _results.asStateFlow()
 
     private val _error = MutableStateFlow<String?>(null)
-    val error = _error.asStateFlow()
+    val error: StateFlow<String?> = _error.asStateFlow()
 
     private val _opening = MutableStateFlow(false)
-    val opening = _opening.asStateFlow()
+    val opening: StateFlow<Boolean> = _opening.asStateFlow()
 
     private val _openedChat = MutableStateFlow<Pair<String, String>?>(null)
-    val openedChat = _openedChat.asStateFlow()
+    val openedChat: StateFlow<Pair<String, String>?> = _openedChat.asStateFlow()
 
     init {
         viewModelScope.launch {
-            _query.debounce(300).collectLatest { term ->
-                if (term.isBlank()) {
-                    _results.value = ListState(emptyList(), loading = false)
-                    return@collectLatest
-                }
-                _results.value = ListState(emptyList(), loading = true)
-                userRepository.search(term).fold(
-                    onSuccess = { found ->
-                        _results.value = ListState(found, loading = false)
-                    },
-                    onFailure = { failure ->
-                        _results.value = ListState(
-                            emptyList(),
-                            loading = false,
-                            error = Errors.firestore(failure)
-                        )
-                    }
-                )
+            // A blank box loads at once, typing waits 300 ms for the user to pause.
+            _query.debounce { if (it.isBlank()) 0L else 300L }.collectLatest { term ->
+                load(term)
             }
         }
+    }
+
+    private suspend fun load(term: String) {
+        _results.value = _results.value.copy(loading = true, error = null)
+        userRepository.search(term).fold(
+            onSuccess = { found -> _results.value = ListState(found, loading = false) },
+            onFailure = { failure ->
+                _results.value = ListState(emptyList(), loading = false, error = Errors.firestore(failure))
+            }
+        )
+    }
+
+    fun refresh() {
+        viewModelScope.launch { load(_query.value) }
     }
 
     fun onQueryChange(value: String) {
@@ -68,7 +69,7 @@ class NewChatViewModel : ViewModel() {
             _opening.value = true
             chatRepository.openDirectChat(peer).fold(
                 onSuccess = { chatId -> _openedChat.value = chatId to peer.uid },
-                onFailure = { _error.value = Errors.firestore(it) }
+                onFailure = { _error.value = it.message?.takeIf { m -> m.isNotBlank() } ?: Errors.firestore(it) }
             )
             _opening.value = false
         }

@@ -36,10 +36,17 @@ class AuthRepository(
             mapOf(
                 "displayName" to name,
                 "displayNameLower" to name.lowercase(),
-                "email" to email.trim().lowercase(),
-                "createdAt" to FieldValue.serverTimestamp()
+                "createdAt" to FieldValue.serverTimestamp(),
+                "lastSeen" to FieldValue.serverTimestamp()
             )
         ).await()
+    }
+
+    /** Sends the password reset mail. The address never has to exist in Firestore. */
+    suspend fun sendPasswordReset(email: String): Result<Unit> = runCatching {
+        val address = email.trim()
+        require(address.isNotBlank()) { "ایمیل را بنویس" }
+        auth.sendPasswordResetEmail(address).await()
     }
 
     /**
@@ -53,9 +60,11 @@ class AuthRepository(
         val name = snapshot.getString("displayName")?.takeIf { it.isNotBlank() }
             ?: user.email?.substringBefore("@")
             ?: "کاربر"
+        // The profile document is readable by every signed in user, so the email lives in
+        // Firebase Auth only. Older accounts get the field scrubbed here.
         val patch = mutableMapOf<String, Any>(
             "displayName" to name,
-            "email" to (user.email ?: snapshot.getString("email").orEmpty())
+            "email" to FieldValue.delete()
         )
         if (snapshot.getString("displayNameLower").isNullOrBlank()) {
             patch["displayNameLower"] = name.lowercase()
@@ -81,6 +90,8 @@ class AuthRepository(
     }
 
     fun signOut() = auth.signOut()
+
+    val currentEmail: String get() = auth.currentUser?.email.orEmpty()
 
     companion object {
         const val USERS = "users"

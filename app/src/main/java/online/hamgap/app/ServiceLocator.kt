@@ -9,4 +9,11 @@ object ServiceLocator {
     val authRepository: AuthRepository by lazy { AuthRepository() }
     val userRepository: UserRepository by lazy { UserRepository() }
     val chatRepository: ChatRepository by lazy { ChatRepository() }
+
+    /** Signs out and drops every in-memory trace of the account. */
+    fun signOut() {
+        userRepository.clearCache()
+        chatRepository.reset()
+        authRepository.signOut()
+    }
 }

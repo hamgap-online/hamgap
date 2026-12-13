@@ -1,12 +1,21 @@
 package online.hamgap.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,6 +26,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.flowOf
 import online.hamgap.app.ServiceLocator
+import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
 import online.hamgap.app.ui.auth.LoginScreen
 import online.hamgap.app.ui.chat.ChatScreen
@@ -33,27 +43,37 @@ fun HamgapRoot() {
     val uid by authRepository.authState
         .collectAsStateWithLifecycle(initialValue = authRepository.currentUid)
 
-    if (uid == null) {
+    val current = uid
+    if (current == null) {
         LoginScreen()
     } else {
-        MainNav()
+        // A new account gets a fresh navigation stack and fresh ViewModels.
+        key(current) { MainNav(current) }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MainNav() {
+private fun MainNav(uid: String) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
     val isTab = route != null && Routes.tabs.any { it == route }
-    val showBar = route == null || isTab
+    val imeVisible = WindowInsets.isImeVisible
+    val showBar = (route == null || isTab) && !imeVisible
 
-    val uid = ServiceLocator.authRepository.currentUid
-    val profileFlow = remember(uid) {
-        uid?.let { ServiceLocator.userRepository.observeProfile(it) } ?: flowOf<UserProfile?>(null)
-    }
-    val myProfile by profileFlow.collectAsStateWithLifecycle(initialValue = null)
+    val profileFlow = remember(uid) { ServiceLocator.userRepository.observeProfile(uid) }
+    val myProfile by profileFlow.collectAsStateWithLifecycle(initialValue = null as UserProfile?)
     val myName = myProfile?.displayName.orEmpty()
+
+    LaunchedEffect(myName) {
+        if (myName.isNotBlank()) ServiceLocator.chatRepository.updateCachedName(uid, myName)
+    }
+
+    // Total unread messages for the badge on the chats tab.
+    val chatsFlow = remember(uid) { ServiceLocator.chatRepository.observeChats() }
+    val chats by chatsFlow.collectAsStateWithLifecycle(initialValue = ListState())
+    val unreadTotal = chats.items.sumOf { it.unread }
 
     fun openTab(target: String) {
         navController.navigate(target) {
@@ -75,6 +95,8 @@ private fun MainNav() {
                 HamgapBottomBar(
                     currentRoute = route,
                     myName = myName,
+                    myPhoto = myProfile?.photoUrl,
+                    chatsBadge = unreadTotal,
                     onSelect = { openTab(it) }
                 )
             }
@@ -83,7 +105,11 @@ private fun MainNav() {
         NavHost(
             navController = navController,
             startDestination = Routes.CHATS,
-            modifier = Modifier.padding(padding)
+            modifier = Modifier.padding(padding),
+            enterTransition = { fadeIn(tween(150)) },
+            exitTransition = { fadeOut(tween(120)) },
+            popEnterTransition = { fadeIn(tween(150)) },
+            popExitTransition = { fadeOut(tween(120)) }
         ) {
             composable(Routes.CHATS) {
                 ChatListScreen(
@@ -95,19 +121,24 @@ private fun MainNav() {
             }
             composable(Routes.CONTACTS) {
                 NewChatScreen(
-                    embedded = true,
                     onOpenChat = { chatId, peerUid ->
                         navController.navigate(Routes.chat(chatId, peerUid))
                     }
                 )
             }
-            composable(Routes.SETTINGS) {
-                SettingsScreen()
-            }
-            composable(Routes.PROFILE) {
-                ProfileScreen()
-            }
-            composable(Routes.CHAT) { entry ->
+            composable(Routes.SETTINGS) { SettingsScreen() }
+            composable(Routes.PROFILE) { ProfileScreen() }
+            composable(
+                route = Routes.CHAT,
+                enterTransition = {
+                    slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(240))
+                },
+                exitTransition = { fadeOut(tween(120)) },
+                popEnterTransition = { fadeIn(tween(150)) },
+                popExitTransition = {
+                    slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(200))
+                }
+            ) { entry ->
                 ChatScreen(
                     chatId = entry.arguments?.getString("chatId").orEmpty(),
                     peerUid = entry.arguments?.getString("peerUid").orEmpty(),

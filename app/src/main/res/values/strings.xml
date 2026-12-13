@@ -17,7 +17,7 @@
     <string name="message_hint">پیام بنویس…</string>
     <string name="send">ارسال</string>
     <string name="sign_out">خروج از حساب</string>
-    <string name="no_chats">هنوز گفت‌وگویی نداری. با دکمه‌ی پایین یه نفر رو پیدا کن.</string>
+    <string name="no_chats">از تب مخاطبین یک نفر را پیدا کن و اولین پیام را بفرست.</string>
     <string name="no_results">کاربری پیدا نشد</string>
     <string name="search_people">پیدا کردن دوستان</string>
     <string name="back">بازگشت</string>
@@ -51,4 +51,29 @@
     <string name="about">درباره هم‌گپ</string>
     <string name="version">نسخه %1$s</string>
     <string name="close">بستن</string>
+
+    <!-- v2 -->
+    <string name="search_chats">جست‌وجو در گفت‌وگوها</string>
+    <string name="no_chats_title">هنوز گفت‌وگویی نداری</string>
+    <string name="start_chat">شروع گفت‌وگو</string>
+    <string name="no_messages_yet">هنوز پیامی نیست</string>
+    <string name="delete">حذف</string>
+    <string name="delete_chat_message">این گفت‌وگو فقط از لیست خودت حذف می‌شود. طرف مقابل آن را نگه می‌دارد.</string>
+    <string name="send_photo">ارسال عکس</string>
+    <string name="copy">کپی</string>
+    <string name="copied">کپی شد</string>
+    <string name="all_people">همه‌ی کاربران</string>
+    <string name="search_results">نتیجه‌ی جست‌وجو</string>
+    <string name="no_people_yet">هنوز کسی ثبت‌نام نکرده</string>
+    <string name="no_people_hint">دوستانت را دعوت کن تا اینجا دیده شوند.</string>
+    <string name="forgot_password">فراموشی رمز عبور</string>
+    <string name="change_photo">تغییر عکس پروفایل</string>
+    <string name="change_photo_hint">یک عکس از گالری انتخاب کن</string>
+    <string name="privacy">حریم خصوصی</string>
+    <string name="show_last_seen">نمایش آخرین بازدید</string>
+    <string name="show_last_seen_hint">اگر خاموش باشد، دیگران هم وضعیت تو را نمی‌بینند</string>
+    <string name="account">حساب کاربری</string>
+    <string name="change_password">تغییر رمز عبور</string>
+    <string name="reset_sent">لینک تغییر رمز به ایمیلت فرستاده شد</string>
+    <string name="sign_out_confirm">مطمئنی می‌خواهی از حساب خارج شوی؟</string>
 </resources>

@@ -6,28 +6,33 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LockReset
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -37,17 +42,23 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import online.hamgap.app.R
 import online.hamgap.app.ServiceLocator
+import online.hamgap.app.data.Errors
 import online.hamgap.app.ui.theme.LocalThemeMode
 import online.hamgap.app.ui.theme.LocalThemeModeSetter
 import online.hamgap.app.ui.theme.ThemeMode
+import online.hamgap.app.util.fa
+import online.hamgap.app.util.readHideLastSeen
+import online.hamgap.app.util.writeHideLastSeen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,21 +66,34 @@ fun SettingsScreen() {
     val context = LocalContext.current
     val mode = LocalThemeMode.current
     val setMode = LocalThemeModeSetter.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
 
-    var themeDialog by remember { mutableStateOf(false) }
     var aboutDialog by remember { mutableStateOf(false) }
+    var signOutDialog by remember { mutableStateOf(false) }
+    var hideLastSeen by remember { mutableStateOf(readHideLastSeen(context)) }
 
-    val version = remember(context) {
+    val versionName = remember(context) {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull().orEmpty()
     }
+    val version = versionName.toPersianVersion()
+    val resetSent = stringResource(R.string.reset_sent)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.settings)) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.settings),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 )
@@ -82,63 +106,150 @@ fun SettingsScreen() {
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(top = 4.dp, bottom = 24.dp)
+                .padding(top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    SettingsRow(
-                        icon = { Icon(Icons.Outlined.DarkMode, contentDescription = null) },
-                        title = stringResource(R.string.appearance),
-                        value = mode.label(),
-                        onClick = { themeDialog = true }
+            SectionCard(title = stringResource(R.string.appearance)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.DarkMode,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ThemeMode.entries.forEach { option ->
+                        FilterChip(
+                            selected = option == mode,
+                            onClick = { setMode(option) },
+                            label = { Text(option.label()) }
+                        )
+                    }
+                }
+            }
+
+            SectionCard(title = stringResource(R.string.privacy)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.Visibility,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(26.dp)
                     )
-                    SettingsRow(
-                        icon = { Icon(Icons.Outlined.Info, contentDescription = null) },
-                        title = stringResource(R.string.about),
-                        value = stringResource(R.string.version, version),
-                        onClick = { aboutDialog = true }
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                    SettingsRow(
-                        icon = {
-                            Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = null)
-                        },
-                        title = stringResource(R.string.sign_out),
-                        value = "",
-                        danger = true,
-                        onClick = { ServiceLocator.authRepository.signOut() }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.show_last_seen),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = stringResource(R.string.show_last_seen_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = !hideLastSeen,
+                        onCheckedChange = { visible ->
+                            hideLastSeen = !visible
+                            writeHideLastSeen(context, hideLastSeen)
+                            scope.launch {
+                                ServiceLocator.userRepository.setHideLastSeen(hideLastSeen)
+                                if (visible) ServiceLocator.userRepository.touchLastSeen(false)
+                            }
+                        }
                     )
                 }
+            }
+
+            SectionCard(title = stringResource(R.string.account)) {
+                SettingsRow(
+                    icon = { Icon(Icons.Outlined.LockReset, contentDescription = null) },
+                    title = stringResource(R.string.change_password),
+                    value = "",
+                    onClick = {
+                        scope.launch {
+                            val email = ServiceLocator.authRepository.currentEmail
+                            ServiceLocator.authRepository.sendPasswordReset(email).fold(
+                                onSuccess = { snackbar.showSnackbar(resetSent) },
+                                onFailure = { snackbar.showSnackbar(Errors.auth(it)) }
+                            )
+                        }
+                    }
+                )
+                Divider()
+                SettingsRow(
+                    icon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                    title = stringResource(R.string.about),
+                    value = stringResource(R.string.version, version),
+                    onClick = { aboutDialog = true }
+                )
+                Divider()
+                SettingsRow(
+                    icon = { Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = null) },
+                    title = stringResource(R.string.sign_out),
+                    value = "",
+                    danger = true,
+                    onClick = { signOutDialog = true }
+                )
             }
         }
     }
 
-    if (themeDialog) {
-        ThemeDialog(
-            current = mode,
-            onSelect = {
-                setMode(it)
-                themeDialog = false
+    if (aboutDialog) {
+        AlertDialog(
+            onDismissRequest = { aboutDialog = false },
+            title = { Text(stringResource(R.string.app_name)) },
+            text = {
+                Column {
+                    Text(
+                        text = stringResource(R.string.tagline),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.version, version),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             },
-            onDismiss = { themeDialog = false }
+            confirmButton = {
+                TextButton(onClick = { aboutDialog = false }) { Text(stringResource(R.string.close)) }
+            }
         )
     }
 
-    if (aboutDialog) {
-        AboutDialog(version = version, onDismiss = { aboutDialog = false })
+    if (signOutDialog) {
+        AlertDialog(
+            onDismissRequest = { signOutDialog = false },
+            title = { Text(stringResource(R.string.sign_out)) },
+            text = { Text(stringResource(R.string.sign_out_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    signOutDialog = false
+                    ServiceLocator.signOut()
+                }) {
+                    Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { signOutDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 }
+
+private fun String.toPersianVersion(): String =
+    if (isBlank()) "" else map { if (it in '0'..'9') it.digitToInt().fa() else it.toString() }.joinToString("")
 
 @Composable
 private fun ThemeMode.label(): String = stringResource(
@@ -148,6 +259,33 @@ private fun ThemeMode.label(): String = stringResource(
         ThemeMode.DARK -> R.string.theme_dark
     }
 )
+
+@Composable
+private fun SectionCard(title: String, content: @Composable () -> Unit) {
+    Column {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+        )
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column { content() }
+        }
+    }
+}
+
+@Composable
+private fun Divider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 60.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    )
+}
 
 @Composable
 private fun SettingsRow(
@@ -167,11 +305,8 @@ private fun SettingsRow(
     ) {
         Box(modifier = Modifier.size(26.dp), contentAlignment = Alignment.Center) {
             CompositionLocalProvider(
-                LocalContentColor provides if (danger) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.primary
-                }
+                LocalContentColor provides if (danger) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.primary
             ) {
                 icon()
             }
@@ -190,62 +325,4 @@ private fun SettingsRow(
             )
         }
     }
-}
-
-@Composable
-private fun ThemeDialog(
-    current: ThemeMode,
-    onSelect: (ThemeMode) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.appearance)) },
-        text = {
-            Column {
-                ThemeMode.entries.forEach { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(selected = option == current, onClick = { onSelect(option) })
-                            .padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        RadioButton(selected = option == current, onClick = { onSelect(option) })
-                        Text(text = option.label(), style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
-        }
-    )
-}
-
-@Composable
-private fun AboutDialog(version: String, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.app_name)) },
-        text = {
-            Column {
-                Text(
-                    text = stringResource(R.string.tagline),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.version, version),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
-        }
-    )
 }

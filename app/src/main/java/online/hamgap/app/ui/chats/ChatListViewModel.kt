@@ -2,29 +2,77 @@ package online.hamgap.app.ui.chats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.ChatSummary
 import online.hamgap.app.data.ListState
-import online.hamgap.app.data.UserProfile
+
+/** A chat row with the peer's live name, photo and presence already resolved. */
+data class ChatRowUi(
+    val chat: ChatSummary,
+    val name: String,
+    val photoUrl: String?,
+    val online: Boolean
+)
 
 class ChatListViewModel : ViewModel() {
     private val chatRepository = ServiceLocator.chatRepository
-    private val authRepository = ServiceLocator.authRepository
     private val userRepository = ServiceLocator.userRepository
 
-    val myUid: String? = chatRepository.currentUid()
+    val myUid: String? get() = chatRepository.currentUid()
 
-    val chats: StateFlow<ListState<ChatSummary>> = chatRepository.observeChats()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ListState())
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query.asStateFlow()
 
-    val myName: StateFlow<String> = (myUid?.let { userRepository.observeProfile(it) } ?: flowOf<UserProfile?>(null))
-        .map { it?.displayName.orEmpty() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+    private val chats = chatRepository.observeChats()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ListState())
 
-    fun signOut() = authRepository.signOut()
+    /** Re-evaluates presence every half minute without touching the network. */
+    private val ticker = flow {
+        while (true) {
+            emit(System.currentTimeMillis())
+            delay(30_000)
+        }
+    }
+
+    val rows: StateFlow<ListState<ChatRowUi>> = combine(
+        chats, userRepository.profiles, _query, ticker
+    ) { state, profiles, query, _ ->
+        val needle = query.trim()
+        val items = state.items
+            .map { chat ->
+                val profile = profiles[chat.peerUid]
+                ChatRowUi(
+                    chat = chat,
+                    name = profile?.displayName?.takeIf { it.isNotBlank() }
+                        ?: chat.peerName.ifBlank { "گفت‌وگو" },
+                    photoUrl = profile?.photoUrl,
+                    online = profile?.isOnline == true
+                )
+            }
+            .filter { needle.isEmpty() || it.name.contains(needle, ignoreCase = true) }
+        ListState(items, state.loading, state.error)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ListState())
+
+    init {
+        viewModelScope.launch {
+            chats.collect { state -> state.items.forEach { userRepository.watch(it.peerUid) } }
+        }
+    }
+
+    fun onQueryChange(value: String) {
+        _query.value = value
+    }
+
+    fun deleteChat(chatId: String) {
+        viewModelScope.launch { chatRepository.deleteChatForMe(chatId) }
+    }
 }

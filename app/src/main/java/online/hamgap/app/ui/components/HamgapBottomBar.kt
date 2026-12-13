@@ -15,6 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -31,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import online.hamgap.app.R
 import online.hamgap.app.ui.nav.Routes
+import online.hamgap.app.util.fa
 
 /** One item of the bottom bar. A null icon means the profile avatar is drawn instead. */
 data class BottomTab(
@@ -54,6 +57,8 @@ val bottomTabs = listOf(
 fun HamgapBottomBar(
     currentRoute: String?,
     myName: String,
+    myPhoto: String?,
+    chatsBadge: Int,
     onSelect: (String) -> Unit
 ) {
     Box(
@@ -90,7 +95,17 @@ fun HamgapBottomBar(
                         ),
                         icon = {
                             if (tab.icon == null) {
-                                ProfileTabAvatar(name = myName, selected = selected)
+                                ProfileTabAvatar(name = myName, photo = myPhoto, selected = selected)
+                            } else if (tab.route == Routes.CHATS && chatsBadge > 0) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge {
+                                            Text(if (chatsBadge > 99) "+۹۹" else chatsBadge.fa())
+                                        }
+                                    }
+                                ) {
+                                    Icon(tab.icon, contentDescription = null)
+                                }
                             } else {
                                 Icon(tab.icon, contentDescription = null)
                             }
@@ -110,13 +125,13 @@ fun HamgapBottomBar(
 }
 
 @Composable
-private fun ProfileTabAvatar(name: String, selected: Boolean) {
+private fun ProfileTabAvatar(name: String, photo: String?, selected: Boolean) {
     val ring = if (selected) {
         Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
     } else {
         Modifier
     }
     Box(modifier = Modifier.size(26.dp).then(ring).clip(CircleShape)) {
-        Avatar(name = name, size = 26.dp)
+        Avatar(name = name, size = 26.dp, photoUrl = photo)
     }
 }

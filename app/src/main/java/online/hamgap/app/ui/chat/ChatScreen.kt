@@ -1,14 +1,24 @@
 package online.hamgap.app.ui.chat
 
-import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,19 +31,29 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Done
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -44,30 +64,43 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
-import online.hamgap.app.R
-import online.hamgap.app.data.Message
-import online.hamgap.app.ui.components.Avatar
-import online.hamgap.app.util.ImageCompressor
-import online.hamgap.app.util.formatMessageTime
 import coil.compose.AsyncImage
-import kotlinx.coroutines.Dispatchers
+import coil.request.ImageRequest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import online.hamgap.app.R
+import online.hamgap.app.ui.components.Avatar
+import online.hamgap.app.ui.components.EmptyState
+import online.hamgap.app.ui.theme.LocalChatColors
+import online.hamgap.app.util.formatMessageTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,30 +113,32 @@ fun ChatScreen(
         factory = ChatViewModel.factory(chatId, peerUid)
     )
 ) {
-    val state by viewModel.messages.collectAsStateWithLifecycle()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
     val peer by viewModel.peer.collectAsStateWithLifecycle()
+    val presence by viewModel.presence.collectAsStateWithLifecycle()
+    val online by viewModel.online.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
+    val uploading by viewModel.uploading.collectAsStateWithLifecycle()
 
     var draft by rememberSaveable { mutableStateOf("") }
+    var viewerUrl by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val chatColors = LocalChatColors.current
+
+    // Read marks are only written while the screen is really in front of the user.
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    LaunchedEffect(lifecycleState) {
+        viewModel.setVisible(lifecycleState.isAtLeast(Lifecycle.State.RESUMED))
+    }
 
     val pickImage = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val jpeg = withContext(Dispatchers.IO) {
-                ImageCompressor.compress(context, uri)
-            }
-            if (jpeg == null) {
-                snackbarHostState.showSnackbar("عکس خوانده نشد، یکی دیگر انتخاب کن")
-            } else {
-                viewModel.sendImage(jpeg)
-            }
-        }
+        if (uri != null) viewModel.sendImage(context.applicationContext, uri)
     }
 
     LaunchedEffect(error) {
@@ -113,25 +148,52 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(state.items.size) {
-        if (state.items.isNotEmpty()) {
-            listState.animateScrollToItem(state.items.lastIndex)
+    // reverseLayout: index 0 is the newest message. Follow it when the user is near the bottom
+    // or wrote it themselves.
+    val newestKey = ui.rows.firstOrNull()?.key
+    LaunchedEffect(newestKey) {
+        val first = ui.rows.firstOrNull()
+        val own = (first as? MsgRow)?.mine == true
+        if (first != null && (own || listState.firstVisibleItemIndex <= 2)) {
+            listState.animateScrollToItem(0)
         }
     }
+    val showJumpDown by remember { derivedStateOf { listState.firstVisibleItemIndex > 4 } }
 
-    val title = peer?.displayName?.takeIf { it.isNotBlank() }
-        ?: stringResource(R.string.chat)
+    val title = peer?.displayName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.chat)
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = chatColors.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(name = title, size = 34.dp)
+                        Avatar(
+                            name = title,
+                            size = 38.dp,
+                            photoUrl = peer?.photoUrl,
+                            online = online
+                        )
                         Spacer(Modifier.width(10.dp))
-                        Text(text = title, style = MaterialTheme.typography.titleMedium)
+                        Column {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (presence.isNotBlank()) {
+                                Text(
+                                    text = presence,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (online) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 },
                 navigationIcon = {
@@ -143,95 +205,238 @@ fun ChatScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = MaterialTheme.colorScheme.surface
                 )
             )
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .imePadding()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = { pickImage.launch("image/*") }) {
-                        Icon(
-                            Icons.Outlined.Image,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                Column(modifier = Modifier.imePadding().navigationBarsPadding()) {
+                    if (uploading > 0) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
-                    TextField(
-                        value = draft,
-                        onValueChange = { draft = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text(stringResource(R.string.message_hint)) },
-                        maxLines = 4,
-                        shape = RoundedCornerShape(24.dp),
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        )
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    FilledIconButton(
-                        onClick = {
-                            viewModel.send(draft)
-                            draft = ""
-                        },
-                        enabled = draft.isNotBlank(),
-                        colors = androidx.compose.material3.IconButtonDefaults
-                            .filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primary
-                            )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.Bottom
                     ) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.Send,
-                            contentDescription = stringResource(R.string.send)
+                        IconButton(onClick = { pickImage.launch("image/*") }) {
+                            Icon(
+                                Icons.Outlined.Image,
+                                contentDescription = stringResource(R.string.send_photo),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        TextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text(stringResource(R.string.message_hint)) },
+                            maxLines = 5,
+                            shape = RoundedCornerShape(24.dp),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            )
                         )
+                        Spacer(Modifier.width(8.dp))
+                        val canSend = draft.isNotBlank()
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (canSend) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant
+                                )
+                                .clickable(enabled = canSend) {
+                                    viewModel.send(draft)
+                                    draft = ""
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.Send,
+                                contentDescription = stringResource(R.string.send),
+                                tint = if (canSend) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
         }
     ) { padding ->
-        when {
-            state.error != null -> Box(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = state.error.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 32.dp)
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            when {
+                ui.error != null -> EmptyState(
+                    icon = Icons.Outlined.ErrorOutline,
+                    title = stringResource(R.string.error_generic),
+                    subtitle = ui.error,
+                    isError = true
                 )
-            }
-            state.items.isEmpty() -> Box(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.first_message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                ui.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
+                }
+                !ui.hasMessages -> EmptyState(
+                    icon = Icons.Outlined.ChatBubbleOutline,
+                    title = stringResource(R.string.first_message)
                 )
+                else -> {
+                    // Bubbles sit on fixed sides (mine right, theirs left) like Telegram, so the
+                    // list is laid out left-to-right; each text picks its own direction.
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        LazyColumn(
+                            state = listState,
+                            reverseLayout = true,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                        ) {
+                            items(ui.rows, key = { it.key }) { row ->
+                                when (row) {
+                                    is DayRow -> DaySeparator(row.label)
+                                    is MsgRow -> MessageBubble(
+                                        row = row,
+                                        onOpenImage = { viewerUrl = it },
+                                        onCopy = { text ->
+                                            clipboard.setText(AnnotatedString(text))
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar(
+                                                    context.getString(R.string.copied)
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
-            else -> LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+
+            AnimatedVisibility(
+                visible = showJumpDown,
+                enter = fadeIn() + scaleIn(),
+                exit = fadeOut() + scaleOut(),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp)
             ) {
-                items(state.items, key = { it.id }) { message ->
-                    MessageBubble(
-                        message = message,
-                        isMine = message.senderId == viewModel.myUid
+                SmallFloatingActionButton(
+                    onClick = { scope.launch { listState.animateScrollToItem(0) } },
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.primary
+                ) {
+                    Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null)
+                }
+            }
+        }
+    }
+
+    viewerUrl?.let { ImageViewer(url = it, onDismiss = { viewerUrl = null }) }
+}
+
+@Composable
+private fun DaySeparator(label: String) {
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .background(
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                    RoundedCornerShape(12.dp)
+                )
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MessageBubble(
+    row: MsgRow,
+    onOpenImage: (String) -> Unit,
+    onCopy: (String) -> Unit
+) {
+    val message = row.message
+    val colors = LocalChatColors.current
+    val mine = row.mine
+
+    // Corners next to the screen edge get small while messages are grouped; only the last
+    // message of a group has the "tail".
+    val near = 18.dp
+    val tight = 5.dp
+    val topNear = if (row.firstInGroup) near else tight
+    val bottomNear = tight
+    val shape = if (mine) {
+        RoundedCornerShape(topStart = near, topEnd = topNear, bottomEnd = bottomNear, bottomStart = near)
+    } else {
+        RoundedCornerShape(topStart = topNear, topEnd = near, bottomEnd = near, bottomStart = bottomNear)
+    }
+
+    val bubbleModifier = if (mine) {
+        Modifier.clip(shape).background(
+            Brush.linearGradient(listOf(colors.bubbleMineStart, colors.bubbleMineEnd))
+        )
+    } else {
+        Modifier.clip(shape).background(colors.bubbleOther)
+    }
+    val textColor = if (mine) colors.onBubbleMine else colors.onBubbleOther
+    val metaColor = textColor.copy(alpha = 0.7f)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = if (row.firstInGroup) 8.dp else 2.dp),
+        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
+    ) {
+        if (message.isImage) {
+            ImageBubble(row, shape, onOpenImage)
+        } else {
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                Column(
+                    modifier = bubbleModifier
+                        .widthIn(max = 300.dp)
+                        .combinedClickable(onClick = {}, onLongClick = { menu = true })
+                        .padding(start = 12.dp, end = 12.dp, top = 7.dp, bottom = 5.dp)
+                ) {
+                    Text(
+                        text = message.text,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            textDirection = TextDirection.Content
+                        ),
+                        color = textColor
+                    )
+                    Row(
+                        modifier = Modifier.align(Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = message.createdAt.formatMessageTime(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = metaColor
+                        )
+                        if (mine) {
+                            Spacer(Modifier.width(4.dp))
+                            StatusIcon(row.status, metaColor, colors.tickSeen)
+                        }
+                    }
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.copy)) },
+                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                        onClick = {
+                            menu = false
+                            onCopy(message.text)
+                        }
                     )
                 }
             }
@@ -240,59 +445,65 @@ fun ChatScreen(
 }
 
 @Composable
-private fun MessageBubble(message: Message, isMine: Boolean) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
+private fun ImageBubble(row: MsgRow, shape: RoundedCornerShape, onOpenImage: (String) -> Unit) {
+    val message = row.message
+    val colors = LocalChatColors.current
+    val ratio = if (message.imageWidth > 0 && message.imageHeight > 0) {
+        (message.imageWidth.toFloat() / message.imageHeight).coerceIn(0.6f, 1.6f)
+    } else {
+        1f
+    }
+    val url = message.imageUrl.orEmpty()
+    val context = LocalContext.current
+    val request = remember(url) {
+        ImageRequest.Builder(context).data(url).crossfade(true).build()
+    }
+    Box(
+        modifier = Modifier
+            .width(240.dp)
+            .aspectRatio(ratio)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable { onOpenImage(url) }
     ) {
-        Column(
-            horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
-            modifier = Modifier.widthIn(max = 300.dp)
+        AsyncImage(
+            model = request,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(6.dp)
+                .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 7.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(
-                    topStart = 18.dp,
-                    topEnd = 18.dp,
-                    bottomStart = if (isMine) 18.dp else 4.dp,
-                    bottomEnd = if (isMine) 4.dp else 18.dp
-                ),
-                color = if (isMine) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.surface
-            ) {
-                if (message.isImage) {
-                    val model: Any? = if (!message.imageUrl.isNullOrBlank()) {
-                        message.imageUrl
-                    } else {
-                        remember(message.id) {
-                            message.imageData?.let { encoded ->
-                                runCatching { Base64.decode(encoded, Base64.DEFAULT) }.getOrNull()
-                            }
-                        }
-                    }
-                    AsyncImage(
-                        model = model,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(220.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                    )
-                } else {
-                    Text(
-                        text = message.text,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (isMine) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                    )
-                }
-            }
             Text(
                 text = message.createdAt.formatMessageTime(),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                color = Color.White
             )
+            if (row.mine) {
+                Spacer(Modifier.width(4.dp))
+                StatusIcon(row.status, Color.White, colors.tickSeen)
+            }
         }
     }
+}
+
+@Composable
+private fun StatusIcon(status: DeliveryStatus, color: Color, seenColor: Color) {
+    val (icon, tint) = when (status) {
+        DeliveryStatus.PENDING -> Icons.Outlined.Schedule to color
+        DeliveryStatus.SENT -> Icons.Outlined.Done to color
+        DeliveryStatus.SEEN -> Icons.Outlined.DoneAll to seenColor
+    }
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        modifier = Modifier.size(14.dp),
+        tint = tint
+    )
 }
