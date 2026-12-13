@@ -1,6 +1,7 @@
 package online.hamgap.app
 
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -58,15 +59,26 @@ class MainActivity : ComponentActivity() {
             }
 
             DisposableEffect(darkTheme) {
+                // Both bars stay transparent so the app background runs edge to edge:
+                // no tinted strip under the system buttons. Android 8+ can draw dark
+                // navigation icons on a light background; older versions cannot, so
+                // they keep a dark scrim to stay readable.
+                val navScrim = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    AndroidColor.TRANSPARENT
+                } else {
+                    AndroidColor.argb(0x80, 0x00, 0x00, 0x00)
+                }
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(
                         AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT
                     ) { darkTheme },
-                    navigationBarStyle = SystemBarStyle.auto(
-                        AndroidColor.argb(0xe6, 0xFF, 0xFF, 0xFF),
-                        AndroidColor.argb(0x80, 0x1b, 0x1b, 0x1b)
-                    ) { darkTheme }
+                    navigationBarStyle = SystemBarStyle.auto(navScrim, navScrim) { darkTheme }
                 )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    // Stops Android from painting its own translucent scrim behind the buttons.
+                    window.isNavigationBarContrastEnforced = false
+                    window.isStatusBarContrastEnforced = false
+                }
                 onDispose { }
             }
 
