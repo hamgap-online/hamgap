@@ -18,12 +18,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -64,7 +67,8 @@ import online.hamgap.app.R
  * کلیک روی یک مینی‌اپ یا کارت «محبوب‌ترین‌ها» دیگر اپ را به کروم نمی‌فرستد: همان لینک
  * این‌جا تمام‌صفحه و داخل خود هم‌گپ باز می‌شود. نوار بالای صفحه یک دکمه‌ی برگشت دارد که
  * اول داخل خود صفحه عقب می‌رود و وقتی تاریخچه تمام شد به تب کشف برمی‌گردد؛ دکمه‌ی
- * سیستمی اندروید هم همین کار را می‌کند.
+ * سیستمی اندروید هم همین کار می‌کند. صفحه دقیقاً بالای نوار ناوبری گوشی تمام می‌شود تا
+ * دکمه‌های سیستم روی محتوای سایت (مثل کادر نوشتن پیام تلگرام) نیفتد.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -150,6 +154,12 @@ fun MiniAppScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                // دکمه‌های ناوبری گوشی و کیبورد نباید روی محتوای صفحه‌ی وب بیفتند:
+                // وب‌ویو تا بالای نوار پایین سیستم کوتاه می‌شود و با باز شدن کیبورد
+                // هم بالا می‌آید، پس کادر نوشتن پیام (مثل تلگرام) همیشه دیده می‌شود.
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+                )
         ) {
             if (progress in 1..99) {
                 LinearProgressIndicator(
