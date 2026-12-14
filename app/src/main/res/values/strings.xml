@@ -122,6 +122,7 @@
     <string name="discover_no_result_hint">نام دیگری را امتحان کن یا جست‌وجو را ببند.</string>
     <string name="discover_cannot_open">این لینک باز نشد</string>
     <string name="miniapp_reload">بارگذاری دوباره</string>
+    <string name="miniapp_close">بستن مینی‌اپ</string>
     <string name="miniapp_failed">این صفحه باز نشد</string>
     <string name="miniapp_open_browser">باز کردن در مرورگر</string>
     <string name="discover_hero_title">هم‌گپ را به دوستانت معرفی کن</string>

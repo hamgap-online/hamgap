@@ -11,14 +11,23 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,10 +36,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
@@ -40,21 +51,32 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.launch
 import online.hamgap.app.R
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * مرورگر داخلی مینی‌اپلیکیشن‌ها.
@@ -67,6 +89,10 @@ import online.hamgap.app.R
  * تا نوار آنتن و شارژ بالای صفحه بماند و سایت از همان‌جا شروع شود. پایین صفحه هم بالای
  * نوار ناوبری گوشی تمام می‌شود تا دکمه‌های سیستم روی محتوای سایت (مثل کادر نوشتن پیام
  * تلگرام) نیفتد.
+ *
+ * تنها کنترل‌های صفحه در «پنل لبه» جمع شده‌اند: یک دستگیره‌ی نازک در لبه‌ی راست که با
+ * کشیدن انگشت به داخل صفحه باز می‌شود و دکمه‌های نو کردن و بستن مینی‌اپ را نشان می‌دهد،
+ * دقیقاً مثل Edge Panel گوشی‌های سامسونگ.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -199,27 +225,169 @@ fun MiniAppScreen(
                     )
                 }
 
-                // تنها دکمه‌ی باقی‌مانده: نو کردن صفحه. شناور در گوشه‌ی بالا نشسته تا نه
-                // جای سایت را تنگ کند و نه بالای صفحه فاصله بسازد.
+                // پنل لبه ثابت روی صفحه است و با اسکرول سایت جابه‌جا نمی‌شود.
+                // تنها لایه‌ی روی وب‌ویو همین پنل است، پس بقیه‌ی صفحه دست سایت می‌ماند.
+                EdgeRefreshPanel(
+                    onRefresh = ::reload,
+                    onClose = onBack,
+                    modifier = Modifier.align(EdgeRightCenter)
+                )
+            }
+        }
+    }
+}
+
+/** عرض دستگیره‌ای که همیشه از لبه بیرون می‌ماند. */
+private val EdgeHandleWidth = 14.dp
+
+/** عرض ستون دکمه‌ها؛ همین اندازه هنگام بسته بودن پشت لبه پنهان می‌شود. */
+private val EdgeActionsWidth = 56.dp
+
+private val EdgeButtonSize = 44.dp
+private val EdgePanelHeight = 116.dp
+
+/**
+ * چیدمان «وسط لبه‌ی راست»، مستقل از جهت چیدمان.
+ *
+ * اپ کلی RTL است و [Alignment.CenterEnd] در RTL به سمت چپ می‌افتد؛ این چیدمان خودش
+ * محاسبه می‌کند تا پنل همیشه روی لبه‌ی فیزیکی راست بنشیند.
+ */
+private val EdgeRightCenter = Alignment { size, space, _ ->
+    IntOffset(x = space.width - size.width, y = (space.height - size.height) / 2)
+}
+
+/**
+ * پنل لبه: دستگیره‌ی نازک در لبه‌ی راست که با کشیدن به داخل باز می‌شود و دکمه‌های نو کردن
+ * و بستن مینی‌اپ را بیرون می‌آورد؛ با کشیدن به سمت لبه دوباره جمع می‌شود.
+ *
+ * کل پنل یک سطح است که افقی می‌لغزد؛ در حالت بسته فقط به اندازه‌ی [EdgeHandleWidth] از آن
+ * دیده می‌شود و بقیه بیرون صفحه است. به‌خاطر همین لغزش، فقط همان نوار باریک لمس‌پذیر است و
+ * با اسکرول عمودی صفحه‌ی وب تداخل ندارد.
+ */
+@Composable
+private fun EdgeRefreshPanel(
+    onRefresh: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    // فاصله‌ای که پنل هنگام بسته بودن به بیرون صفحه می‌رود.
+    val hiddenOffset = with(density) { EdgeActionsWidth.toPx() }
+    val offset = remember(hiddenOffset) { Animatable(hiddenOffset) }
+    val scope = rememberCoroutineScope()
+    val panelShape = remember { RoundedCornerShape(topStart = 26.dp, bottomStart = 26.dp) }
+
+    // ۱ یعنی کامل مخفی، ۰ یعنی کامل باز.
+    val hiddenFraction = (offset.value / hiddenOffset).coerceIn(0f, 1f)
+
+    fun settle(open: Boolean) {
+        scope.launch {
+            offset.animateTo(
+                targetValue = if (open) 0f else hiddenOffset,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+        }
+    }
+
+    // وقتی پنل باز است، دکمه‌ی برگشت گوشی اول پنل را جمع می‌کند نه اینکه صفحه را ببندد.
+    BackHandler(enabled = hiddenFraction < 0.5f) { settle(open = false) }
+
+    // محتوای پنل عمداً LTR چیده می‌شود: دستگیره سمت لبه و دکمه‌ها سمت داخل صفحه.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(
+            modifier = modifier
+                .absoluteOffset { IntOffset(offset.value.roundToInt(), 0) }
+                .width(EdgeHandleWidth + EdgeActionsWidth)
+                .height(EdgePanelHeight)
+                .shadow(elevation = 14.dp, shape = panelShape)
+                .clip(panelShape)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+                .draggable(
+                    orientation = Orientation.Horizontal,
+                    state = rememberDraggableState { delta ->
+                        scope.launch {
+                            offset.snapTo((offset.value + delta).coerceIn(0f, hiddenOffset))
+                        }
+                    },
+                    onDragStopped = { velocity ->
+                        // پرتاب سریع جهت را تعیین می‌کند، وگرنه نزدیک‌ترین حالت.
+                        val open = if (abs(velocity) > 550f) {
+                            velocity < 0f
+                        } else {
+                            offset.value < hiddenOffset / 2f
+                        }
+                        settle(open)
+                    }
+                )
+        ) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                // دستگیره: همیشه در لبه پیداست و با یک ضربه هم باز و بسته می‌شود.
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
-                        .clickable(onClick = ::reload),
+                        .width(EdgeHandleWidth)
+                        .fillMaxHeight()
+                        .clickable { settle(open = hiddenFraction > 0.5f) },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = stringResource(R.string.miniapp_reload),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                                    .copy(alpha = 0.5f * hiddenFraction)
+                            )
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .width(EdgeActionsWidth)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    EdgeActionButton(
+                        icon = Icons.Outlined.Refresh,
+                        label = stringResource(R.string.miniapp_reload),
+                        // بعد از نو کردن، پنل خودش جمع می‌شود تا راه محتوا باز بماند.
+                        onClick = {
+                            onRefresh()
+                            settle(open = false)
+                        }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    EdgeActionButton(
+                        icon = Icons.Outlined.Close,
+                        label = stringResource(R.string.miniapp_close),
+                        onClick = onClose
                     )
                 }
             }
         }
+    }
+}
+
+/** یک دکمه‌ی گرد داخل پنل لبه. */
+@Composable
+private fun EdgeActionButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(EdgeButtonSize)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 
