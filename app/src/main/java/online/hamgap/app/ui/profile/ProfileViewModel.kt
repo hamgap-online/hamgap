@@ -29,7 +29,11 @@ class ProfileViewModel : ViewModel() {
         .flatMapLatest { uid -> if (uid == null) flowOf(null) else userRepository.observeProfile(uid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val email: String get() = authRepository.currentEmail
+    /** شماره برای حساب‌های شماره‌ای، ایمیل برای بقیه. */
+    val contact: String get() = authRepository.currentContact
+
+    /** حساب‌های شماره‌ای رمز عبور ندارند، پس گزینه تغییر رمز برایشان معنا ندارد. */
+    val isPhoneAccount: Boolean get() = authRepository.isPhoneAccount
 
     init {
         // Accounts created before usernames existed get their @handle the first time the

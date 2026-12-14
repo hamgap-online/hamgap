@@ -143,10 +143,10 @@ fun SettingsScreen(
     val displayName = profile?.displayName?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.unknown_user)
     val username = profile?.username.orEmpty()
-    val email = profileViewModel.email
+    val contact = profileViewModel.contact
     val details = listOf(
         if (username.isBlank()) "" else "@" + username,
-        email
+        contact
     ).filter { it.isNotBlank() }.joinToString(" · ")
 
     Scaffold(
@@ -301,22 +301,25 @@ fun SettingsScreen(
                     showChevron = false
                 )
                 Divider()
-                SettingsTile(
-                    icon = Icons.Outlined.LockReset,
-                    tint = Teal,
-                    title = stringResource(R.string.change_password),
-                    subtitle = stringResource(R.string.settings_password_hint),
-                    onClick = {
-                        scope.launch {
-                            val address = ServiceLocator.authRepository.currentEmail
-                            ServiceLocator.authRepository.sendPasswordReset(address).fold(
-                                onSuccess = { snackbar.showSnackbar(resetSent) },
-                                onFailure = { snackbar.showSnackbar(Errors.auth(it)) }
-                            )
+                // حساب شماره‌ای رمز ندارد، پس تغییر رمز هم ندارد.
+                if (!profileViewModel.isPhoneAccount) {
+                    SettingsTile(
+                        icon = Icons.Outlined.LockReset,
+                        tint = Teal,
+                        title = stringResource(R.string.change_password),
+                        subtitle = stringResource(R.string.settings_password_hint),
+                        onClick = {
+                            scope.launch {
+                                val address = ServiceLocator.authRepository.currentEmail
+                                ServiceLocator.authRepository.sendPasswordReset(address).fold(
+                                    onSuccess = { snackbar.showSnackbar(resetSent) },
+                                    onFailure = { snackbar.showSnackbar(Errors.auth(it)) }
+                                )
+                            }
                         }
-                    }
-                )
-                Divider()
+                    )
+                    Divider()
+                }
                 SettingsTile(
                     icon = Icons.Outlined.Info,
                     tint = Grey,

@@ -179,10 +179,10 @@ fun ProfileScreen(
             Spacer(Modifier.height(14.dp))
 
             // کارت اطلاعات مثل تلگرام: ایمیل و نام کاربری، هر کدام مقدار پررنگ و برچسب کم‌رنگ.
-            val emailText = if (viewModel.email.isBlank()) {
+            val emailText = if (viewModel.contact.isBlank()) {
                 stringResource(R.string.no_email)
             } else {
-                viewModel.email
+                viewModel.contact
             }
             val usernameText = profile?.username.orEmpty()
             ProfileInfoCard(
@@ -237,7 +237,7 @@ private fun ProfileInfoCard(email: String, username: String) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
-            ProfileInfoRow(value = email, label = stringResource(R.string.email))
+            ProfileInfoRow(value = email, label = stringResource(R.string.contact))
             if (username.isNotBlank()) {
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 18.dp),

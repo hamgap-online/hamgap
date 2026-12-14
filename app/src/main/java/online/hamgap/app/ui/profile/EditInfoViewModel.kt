@@ -22,7 +22,8 @@ class EditInfoViewModel : ViewModel() {
     private val authRepository = ServiceLocator.authRepository
     private val userRepository = ServiceLocator.userRepository
 
-    val email: String get() = authRepository.currentEmail
+    /** شماره برای حساب‌های شماره‌ای، ایمیل برای بقیه. */
+    val contact: String get() = authRepository.currentContact
 
     private val _initial = MutableStateFlow<UserProfile?>(null)
 

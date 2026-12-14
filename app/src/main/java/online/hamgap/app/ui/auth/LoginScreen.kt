@@ -63,10 +63,17 @@ fun LoginScreen(viewModel: AuthViewModel = viewModel()) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
+    var phoneMode by rememberSaveable { mutableStateOf(false) }
 
     val submit = {
         focus.clearFocus()
         viewModel.submit(signUp, email, password)
+    }
+
+    // ورود با شماره صفحه‌ی جدای خودش را دارد؛ ایمیل و رمز دست‌نخورده می‌مانند.
+    if (phoneMode) {
+        PhoneLoginScreen(onUseEmail = { phoneMode = false })
+        return
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -215,6 +222,9 @@ fun LoginScreen(viewModel: AuthViewModel = viewModel()) {
                     ),
                     textAlign = TextAlign.Center
                 )
+            }
+            TextButton(onClick = { phoneMode = true }) {
+                Text(stringResource(R.string.login_with_phone))
             }
         }
     }

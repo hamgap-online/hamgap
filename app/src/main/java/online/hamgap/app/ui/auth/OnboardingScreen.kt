@@ -126,7 +126,7 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = viewModel()) {
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = viewModel.email,
+                        text = viewModel.contact,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface

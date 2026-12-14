@@ -2,6 +2,7 @@ package online.hamgap.app.data
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -103,14 +104,25 @@ class AuthRepository(
         if (snapshot.contains("email")) patch["email"] = FieldValue.delete()
         // Only a hash of the address is public, so people can be found by the exact email
         // without the address itself ever being readable.
-        val hash = emailHash(user.email)
-        if (hash.isNotBlank() && snapshot.getString("emailHash") != hash) {
-            patch["emailHash"] = hash
+        val phone = phoneOf(user.email)
+        if (phone.isNotEmpty()) {
+            // Phone accounts keep no email hash: nobody could search for an address they
+            // never typed. The number itself is stored as a hash, for the same reason.
+            val key = phoneHash(phone)
+            if (snapshot.getString("phoneHash") != key) patch["phoneHash"] = key
+            if (snapshot.getString("authMethod") != PHONE_METHOD) patch["authMethod"] = PHONE_METHOD
+            // The WhatsApp code already proved the number, so there is no mailbox step.
+            if (snapshot.getBoolean("pendingVerification") == true) patch["pendingVerification"] = false
+        } else {
+            val hash = emailHash(user.email)
+            if (hash.isNotBlank() && snapshot.getString("emailHash") != hash) {
+                patch["emailHash"] = hash
+            }
         }
         if (!snapshot.exists()) {
             patch["createdAt"] = FieldValue.serverTimestamp()
             patch["lastSeen"] = FieldValue.serverTimestamp()
-            patch["pendingVerification"] = !user.isEmailVerified
+            patch["pendingVerification"] = phone.isEmpty() && !user.isEmailVerified
         } else {
             // Accounts from older builds keep working even when their search key went missing.
             val name = snapshot.getString("displayName").orEmpty()
@@ -234,19 +246,88 @@ class AuthRepository(
         users.document(user.uid).set(mapOf("username" to username), SetOptions.merge()).await()
     }
 
+    /** True when the account was opened with a phone number instead of an email. */
+    val isPhoneAccount: Boolean get() = phoneOf(auth.currentUser?.email).isNotEmpty()
+
+    /** The account address to show: the number for phone accounts, the email otherwise. */
+    val currentContact: String get() = auth.currentUser?.let { user ->
+        phoneOf(user.email).ifEmpty { user.email.orEmpty() }
+    }
+
+    /**
+     * Signs in the number that just passed the WhatsApp code, opening the account on the first
+     * visit. Firebase knows nothing about people who have no email, so the number becomes a
+     * private address that only this app can produce, with a password derived from that same
+     * number. The profile document, the rules and the rest of the app stay untouched.
+     */
+    suspend fun signInWithPhone(phone: String): Result<Unit> = runCatching {
+        val clean = OtpApi.normalizePhone(phone)
+        require(clean.length in 8..15) { "شماره موبایل درست نیست" }
+        val address = phoneEmail(clean)
+        val secret = phoneSecret(clean)
+        val attempt = runCatching { auth.signInWithEmailAndPassword(address, secret).await() }
+        if (attempt.isFailure) {
+            val code = (attempt.exceptionOrNull() as? FirebaseAuthException)?.errorCode
+            if (code == "ERROR_NETWORK_REQUEST_FAILED") error("اتصال اینترنت برقرار نیست")
+            // No account yet, or the derived password no longer matches: try to open it.
+            val created = runCatching { auth.createUserWithEmailAndPassword(address, secret).await() }
+            if (created.isFailure) {
+                val reason = (created.exceptionOrNull() as? FirebaseAuthException)?.errorCode
+                if (reason == "ERROR_EMAIL_ALREADY_IN_USE") error("این شماره با رمز دیگری ثبت شده است")
+                throw IllegalStateException(Errors.auth(created.exceptionOrNull()))
+            }
+        }
+        ensureProfile().getOrThrow()
+    }
+
     fun signOut() = auth.signOut()
 
     val currentEmail: String get() = auth.currentUser?.email.orEmpty()
 
     companion object {
+        /** Private domain of the stand-in addresses that a phone number signs in with. */
+        const val PHONE_DOMAIN = "phone.hamgap.online"
+
+        /** Written on phone accounts so the rest of the app can tell them apart. */
+        const val PHONE_METHOD = "phone"
+
+        /**
+         * Salt of the password derived from a number. It is inside the beta build because the
+         * app talks to the code service itself; moving that behind our own server retires it.
+         */
+        private const val PHONE_SALT = "157f4d3822a15cf7bb026f56d32d6650"
+
         /** SHA-256 of the trimmed, lowercased address, as lowercase hex. Blank for a blank address. */
         fun emailHash(email: String?): String {
             val clean = email.orEmpty().trim().lowercase()
             if (clean.isBlank()) return ""
-            return java.security.MessageDigest.getInstance("SHA-256")
-                .digest(clean.toByteArray(Charsets.UTF_8))
-                .joinToString("") { "%02x".format(it) }
+            return sha256(clean)
         }
+
+        /** SHA-256 of the normalized number, so people can be found by phone without it being public. */
+        fun phoneHash(phone: String?): String {
+            val clean = OtpApi.normalizePhone(phone.orEmpty())
+            if (clean.isBlank()) return ""
+            return sha256(clean)
+        }
+
+        /** The private address a number signs in with. */
+        fun phoneEmail(phone: String): String = "$phone@$PHONE_DOMAIN"
+
+        /** The number inside a phone address, or an empty string for an ordinary email. */
+        fun phoneOf(email: String?): String {
+            val address = email.orEmpty().trim().lowercase()
+            if (!address.endsWith("@$PHONE_DOMAIN")) return ""
+            return address.substringBefore("@")
+        }
+
+        /** Deterministic password for a phone account: same number, same password, every device. */
+        private fun phoneSecret(phone: String): String = sha256("$PHONE_SALT|$phone").take(40)
+
+        private fun sha256(value: String): String =
+            java.security.MessageDigest.getInstance("SHA-256")
+                .digest(value.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
 
         const val USERS = "users"
         const val NAME_MAX = 40

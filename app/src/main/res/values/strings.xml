@@ -11,6 +11,23 @@
     <string name="switch_to_signup">حساب نداری؟ ثبت‌نام کن</string>
     <string name="switch_to_signin">حساب داری؟ وارد شو</string>
 
+    <!-- ورود با شماره موبایل (بتا) -->
+    <string name="login_with_phone">ورود با شماره موبایل</string>
+    <string name="login_with_email">ورود با ایمیل</string>
+    <string name="phone_login_title">ورود با شماره</string>
+    <string name="phone_login_subtitle">کد تأیید را در واتساپ برایت می‌فرستیم</string>
+    <string name="country_code">کد کشور</string>
+    <string name="phone_number">شماره موبایل</string>
+    <string name="phone_hint">بدون صفر اول</string>
+    <string name="send_code">ارسال کد</string>
+    <string name="code_label">کد ۶ رقمی</string>
+    <string name="verify_code">تأیید و ورود</string>
+    <string name="resend_code">ارسال دوباره کد</string>
+    <string name="resend_in">ارسال دوباره تا %1$d ثانیه</string>
+    <string name="change_number">تغییر شماره</string>
+    <string name="phone_beta_note">این روش فعلاً بتاست؛ اگر کد نیامد با ایمیل وارد شو.</string>
+    <string name="contact">ایمیل یا شماره</string>
+
     <string name="chats">گفت‌وگوها</string>
     <string name="new_chat">گفت‌وگوی تازه</string>
     <string name="search_hint">جست‌وجوی نام کاربر…</string>
@@ -116,7 +133,7 @@
     <string name="bio">بیوگرافی</string>
     <string name="bio_hint">چند کلمه درباره شما.</string>
     <string name="your_info">اطلاعات شما</string>
-    <string name="email_account">ایمیل حساب</string>
+    <string name="email_account">ایمیل یا شماره حساب</string>
     <string name="saved">ذخیره شد</string>
     <string name="username_page_title">نام کاربری</string>
     <string name="username_section">تنظیم نام کاربری</string>
@@ -166,7 +183,7 @@
     <string name="onboarding_last_name">نام خانوادگی (اختیاری)</string>
     <string name="onboarding_username">نام کاربری</string>
     <string name="onboarding_username_help">۵ تا ۲۴ نویسه؛ فقط a–z، ۰–۹ و _</string>
-    <string name="onboarding_email">ایمیل تأییدشده</string>
+    <string name="onboarding_email">حساب تأییدشده</string>
     <string name="onboarding_start">ورود به هم‌گپ</string>
     <string name="onboarding_required">نام و نام کاربری اجباری است</string>
 </resources>

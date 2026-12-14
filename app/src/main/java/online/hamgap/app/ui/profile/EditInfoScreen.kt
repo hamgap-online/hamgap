@@ -228,7 +228,7 @@ fun EditInfoScreen(
                     icon = Icons.Outlined.MailOutline,
                     iconColor = Color(0xFF34C759),
                     label = stringResource(R.string.email_account),
-                    value = viewModel.email.ifBlank { stringResource(R.string.no_email) },
+                    value = viewModel.contact.ifBlank { stringResource(R.string.no_email) },
                     onClick = null
                 )
                 HorizontalDivider(
