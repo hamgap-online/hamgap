@@ -229,19 +229,17 @@ fun ProfileScreen(
                 viewModel.phone
             }
             val usernameText = profile?.username.orEmpty()
+            val phoneLabel = stringResource(R.string.phone_number)
+            val usernameLabel = stringResource(R.string.username)
             ProfileInfoCard(
                 rows = buildList {
-                    add(ProfileInfoEntry(phoneText, stringResource(R.string.phone_number)))
+                    add(ProfileInfoEntry(value = phoneText, label = phoneLabel))
                     if (usernameText.isNotBlank()) {
-                        add(
-                            ProfileInfoEntry(
-                                value = "@" + usernameText,
-                                label = stringResource(R.string.username)
-                            )
-                        )
+                        add(ProfileInfoEntry(value = "@" + usernameText, label = usernameLabel))
                     }
                 }
             )
+            }
         }
 
         if (showQr) {

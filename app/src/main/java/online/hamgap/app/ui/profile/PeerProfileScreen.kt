@@ -240,23 +240,15 @@ fun PeerProfileScreen(
                 )
             } else {
                 val bio = peer?.bio.orEmpty()
+                val usernameLabel = stringResource(R.string.username)
+                val bioLabel = stringResource(R.string.bio)
                 ProfileInfoCard(
                     rows = buildList {
                         if (username.isNotBlank()) {
-                            add(
-                                ProfileInfoEntry(
-                                    value = "@" + username,
-                                    label = stringResource(R.string.username)
-                                )
-                            )
+                            add(ProfileInfoEntry(value = "@" + username, label = usernameLabel))
                         }
                         if (bio.isNotBlank()) {
-                            add(
-                                ProfileInfoEntry(
-                                    value = bio,
-                                    label = stringResource(R.string.bio)
-                                )
-                            )
+                            add(ProfileInfoEntry(value = bio, label = bioLabel))
                         }
                     }
                 )
