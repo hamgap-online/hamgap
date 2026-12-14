@@ -24,6 +24,17 @@ fun writePeerMuted(context: Context, peerUid: String, muted: Boolean) {
         .edit().putBoolean(KEY_MUTED_PEER + peerUid, muted).apply()
 }
 
+private const val KEY_NOTIFICATIONS = "notifications_enabled"
+
+/** اعلان پیام‌های تازه روشن است یا خاموش؛ پیش‌فرض روشن است. */
+fun readNotificationsEnabled(context: Context): Boolean =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_NOTIFICATIONS, true)
+
+fun writeNotificationsEnabled(context: Context, enabled: Boolean) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit().putBoolean(KEY_NOTIFICATIONS, enabled).apply()
+}
+
 private const val KEY_DISMISSED_UPDATE = "dismissed_update"
 
 /** کدام نسخه را کاربر یک‌بار بست تا کارت به‌روزرسانی دوباره برایش باز نشود. */

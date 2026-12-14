@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import online.hamgap.app.push.PushTrigger
 
 /**
  * Data model
@@ -262,7 +263,9 @@ class ChatRepository(
             SetOptions.merge()
         )
         // Not awaited on purpose: the local cache already has the message.
-        batch.commit().addOnFailureListener(onFailure)
+        batch.commit()
+            .addOnSuccessListener { PushTrigger.notifyPeer(chatId, messageRef.id) }
+            .addOnFailureListener(onFailure)
     }
 
     private fun summary(

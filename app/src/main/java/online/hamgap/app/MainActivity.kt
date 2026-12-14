@@ -1,5 +1,6 @@
 package online.hamgap.app
 
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -24,6 +25,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import online.hamgap.app.push.NotificationCenter
+import online.hamgap.app.push.PushRouter
 import online.hamgap.app.ui.HamgapRoot
 import online.hamgap.app.ui.theme.HamgapTheme
 import online.hamgap.app.ui.theme.LocalThemeMode
@@ -36,6 +39,11 @@ import online.hamgap.app.util.readHideLastSeen
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // کانال اعلان باید پیش از رسیدن اولین پیام ساخته شده باشد.
+        NotificationCenter.ensureChannel(this)
+        // باز کردن اپ از روی اعلان: اگر صفحه از نو ساخته نشده باشد، همان گفت‌وگو باز شود.
+        if (savedInstanceState == null) handlePushIntent(intent)
 
         // Presence heartbeat: "online" is a lastSeen stamp younger than three minutes, refreshed
         // every two minutes while the app is on screen.
@@ -104,6 +112,35 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlePushIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        NotificationCenter.foreground = true
+    }
+
+    override fun onStop() {
+        NotificationCenter.foreground = false
+        super.onStop()
+    }
+
+    /** اعلان یک گفت‌وگو را باز می‌کند؛ بقیه‌ی مسیر را Compose می‌رود. */
+    private fun handlePushIntent(intent: Intent?) {
+        val chatId = intent?.getStringExtra(NotificationCenter.EXTRA_CHAT_ID).orEmpty()
+        if (chatId.isBlank()) return
+        PushRouter.request(
+            chatId = chatId,
+            peerUid = intent?.getStringExtra(NotificationCenter.EXTRA_PEER_UID).orEmpty()
+        )
+        // Extra را برمی‌داریم تا با بازسازی اکتیویتی دوباره اجرا نشود.
+        intent?.removeExtra(NotificationCenter.EXTRA_CHAT_ID)
+        intent?.removeExtra(NotificationCenter.EXTRA_PEER_UID)
     }
 
     private companion object {

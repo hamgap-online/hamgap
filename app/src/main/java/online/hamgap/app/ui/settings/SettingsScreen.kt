@@ -84,6 +84,8 @@ import online.hamgap.app.ui.theme.label
 import online.hamgap.app.ui.update.UpdateViewModel
 import online.hamgap.app.util.fa
 import online.hamgap.app.util.readHideLastSeen
+import online.hamgap.app.util.readNotificationsEnabled
+import online.hamgap.app.util.writeNotificationsEnabled
 import online.hamgap.app.util.writeHideLastSeen
 
 /** Icon tints of the settings rows, in the spirit of Telegram's coloured tiles. */
@@ -116,6 +118,7 @@ fun SettingsScreen(
     val themeMode = LocalThemeMode.current
     val setThemeMode = LocalThemeModeSetter.current
     var hideLastSeen by remember { mutableStateOf(readHideLastSeen(context)) }
+    var notificationsEnabled by remember { mutableStateOf(readNotificationsEnabled(context)) }
 
     val updateRelease by updateViewModel.release.collectAsStateWithLifecycle()
     val updateMandatory by updateViewModel.mandatory.collectAsStateWithLifecycle()
@@ -405,6 +408,27 @@ fun SettingsScreen(
                     }
                     Text(
                         text = stringResource(R.string.show_last_seen_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.notifications_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = notificationsEnabled,
+                            onCheckedChange = { enabled ->
+                                notificationsEnabled = enabled
+                                writeNotificationsEnabled(context, enabled)
+                            }
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.notifications_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

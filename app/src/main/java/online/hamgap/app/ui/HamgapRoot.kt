@@ -1,6 +1,11 @@
 package online.hamgap.app.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,7 +28,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -45,6 +52,8 @@ import online.hamgap.app.ui.components.HamgapBottomBar
 import online.hamgap.app.ui.discover.DiscoverScreen
 import online.hamgap.app.ui.discover.MiniAppScreen
 import online.hamgap.app.ui.invite.InviteScreen
+import online.hamgap.app.push.PushRouter
+import online.hamgap.app.push.PushTokens
 import online.hamgap.app.ui.nav.Routes
 import online.hamgap.app.ui.profile.EditInfoScreen
 import online.hamgap.app.ui.profile.PeerProfileScreen
@@ -64,7 +73,11 @@ fun HamgapRoot(gate: AuthGateViewModel = viewModel()) {
         is GateState.SignedOut -> PhoneLoginScreen()
         is GateState.Onboarding -> OnboardingScreen()
         is GateState.Ready -> // A new account gets a fresh navigation stack and fresh ViewModels.
-            key(current.uid) { MainNav(current.uid) }
+            key(current.uid) {
+                // بعد از ورود، اجازه‌ی اعلان گرفته می‌شود (اندروید ۱۳ به بالا).
+                NotificationPermissionGate()
+                MainNav(current.uid)
+            }
         is GateState.Loading -> Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -92,6 +105,20 @@ private fun MainNav(uid: String) {
 
     LaunchedEffect(myName) {
         if (myName.isNotBlank()) ServiceLocator.chatRepository.updateCachedName(uid, myName)
+    }
+
+    val context = LocalContext.current
+
+    // توکن اعلان همین گوشی روی پروفایل ثبت می‌شود تا پوش بیاید.
+    LaunchedEffect(uid) { PushTokens.sync(context) }
+
+    // کاربر روی اعلان زده و باید همان گفت‌وگو باز شود.
+    val pendingPush by PushRouter.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingPush) {
+        val open = pendingPush ?: return@LaunchedEffect
+        PushRouter.consume()
+        val target = if (open.peerUid.isBlank()) Routes.CHATS else Routes.chat(open.chatId, open.peerUid)
+        navController.navigate(target) { launchSingleTop = true }
     }
 
     // Total unread messages for the badge on the chats tab.
@@ -249,5 +276,25 @@ private fun MainNav(uid: String) {
                 )
             }
         }
+    }
+}
+
+/**
+ * اجازه‌ی اعلان در اندروید ۱۳ به بالا. یک‌بار بعد از ورود پرسیده می‌شود؛ اگر کاربر
+ * رد کند، اپ باز هم کار می‌کند و اعلان‌ها فقط نمی‌آیند.
+ */
+@Composable
+private fun NotificationPermissionGate() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
+    LaunchedEffect(Unit) {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 }
