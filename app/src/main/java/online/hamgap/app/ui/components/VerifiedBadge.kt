@@ -16,6 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.takeOrElse
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -33,6 +37,19 @@ import online.hamgap.app.R
 val VerifiedBlue = Color(0xFF1D9BF0)
 
 private const val BADGE = "verified_badge"
+
+/** بالا بردن تیک کنار نام لاتین، به نسبت اندازه‌ی فونت (حدود ۱۶ درصد). */
+private const val LATIN_LIFT_RATIO = 0.16f
+
+/**
+ * آیا نام با حرف لاتین شروع می‌شود؟ در فونت وزیرمتن، جعبه‌ی خط برای فارسی
+ * پایین‌تر از حروف بزرگ لاتین می‌نشیند؛ برای همین تیکی که برای فارسی دقیقاً
+ * وسط است، کنار نام انگلیسی کمی پایین دیده می‌شود.
+ */
+private fun String.isLatinName(): Boolean {
+    val first = firstOrNull { it.isLetter() } ?: return false
+    return first in 'A'..'Z' || first in 'a'..'z'
+}
 
 /**
  * تیک آبی کنار نام حساب تأییدشده.
@@ -84,6 +101,11 @@ fun VerifiedName(
         return
     }
 
+    // نام لاتین: تیک را کمی بالا می‌بریم تا وسط حروف بزرگ و کوچک بنشیند (حدود ۱۶ درصد اندازه‌ی فونت).
+    val latin = remember(text) { text.isLatinName() }
+    val density = LocalDensity.current
+    val fontSize = style.fontSize.takeOrElse { 16.sp }
+    val lift = with(density) { (fontSize.toPx() * LATIN_LIFT_RATIO).toDp() }
     val annotated = remember(text) {
         buildAnnotatedString {
             append(text)
@@ -120,6 +142,7 @@ fun VerifiedName(
                         modifier = Modifier
                             .fillMaxHeight()
                             .aspectRatio(1f)
+                            .offset(y = if (latin) -lift else 0.dp)
                     )
                 }
             }
