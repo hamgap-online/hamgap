@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,13 +91,19 @@ private fun ProfileInfoRow(value: String, label: String) {
     }
 }
 
-/** دکمه‌ی کارتی پروفایل: آیکن بالا، برچسب پایین؛ مثل «پیام» و «تنظیمات». */
+/**
+ * دکمه‌ی کارتی پروفایل: آیکن بالا، برچسب پایین؛ مثل «پیام» و «تنظیمات».
+ *
+ * [labelStyle] برای ردیف‌های چهارتایی (پیام، بی‌صدا، تماس، ویدیو) کوچک‌تر می‌شود تا
+ * برچسب‌ها در عرض کم هم بریده نشوند.
+ */
 @Composable
 fun ProfileActionTile(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    labelStyle: TextStyle = MaterialTheme.typography.labelMedium
 ) {
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -121,7 +128,7 @@ fun ProfileActionTile(
             Spacer(Modifier.height(6.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = labelStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

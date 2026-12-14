@@ -202,6 +202,14 @@
     <string name="copy_username">کپی نام کاربری</string>
     <string name="copy_name">کپی نام</string>
     <string name="message_action">پیام</string>
+    <string name="call_action">تماس</string>
+    <string name="video_action">ویدیو</string>
+    <string name="mute_chat">بی‌صدا کردن</string>
+    <string name="unmute_chat">صدا روشن</string>
+    <string name="chat_muted">اعلان‌های این گفت‌وگو خاموش شد</string>
+    <string name="chat_unmuted">اعلان‌های این گفت‌وگو روشن شد</string>
+    <string name="call_not_ready">تماس صوتی هنوز فعال نشده</string>
+    <string name="video_not_ready">تماس ویدیویی هنوز فعال نشده</string>
     <string name="username_copied">نام کاربری کپی شد</string>
     <string name="qr_hint">این کد را با دوربین هر گوشی اسکن کن تا پروفایل به دفترچه تلفن اضافه شود.</string>
 </resources>

@@ -19,8 +19,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -43,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -58,6 +62,8 @@ import online.hamgap.app.ui.components.ProfileActionTile
 import online.hamgap.app.ui.components.ProfileInfoCard
 import online.hamgap.app.ui.components.ProfileInfoEntry
 import online.hamgap.app.ui.components.VerifiedName
+import online.hamgap.app.util.readPeerMuted
+import online.hamgap.app.util.writePeerMuted
 
 /**
  * پروفایل کاربر مقابل، مثل تلگرام: با لمس کارت بالای صفحه‌ی گفت‌وگو باز می‌شود.
@@ -81,9 +87,15 @@ fun PeerProfileScreen(
     val online by viewModel.online.collectAsStateWithLifecycle()
 
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var menuOpen by remember { mutableStateOf(false) }
+    var muted by remember(peerUid) { mutableStateOf(readPeerMuted(context, peerUid)) }
+
+    val muteLabel = stringResource(if (muted) R.string.unmute_chat else R.string.mute_chat)
+    val callNotReady = stringResource(R.string.call_not_ready)
+    val videoNotReady = stringResource(R.string.video_not_ready)
 
     val displayName = peer?.displayName?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.unknown_user)
@@ -211,20 +223,49 @@ fun PeerProfileScreen(
 
             Spacer(Modifier.height(18.dp))
 
+            // چهار دکمه‌ی تلگرامی: پیام، بی‌صدا کردن، تماس و ویدیو.
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ProfileActionTile(
                     icon = Icons.Outlined.ChatBubbleOutline,
                     label = stringResource(R.string.message_action),
                     onClick = onMessage,
+                    labelStyle = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.weight(1f)
                 )
                 ProfileActionTile(
-                    icon = Icons.Outlined.ContentCopy,
-                    label = stringResource(R.string.copy_username),
-                    onClick = ::copyUsername,
+                    icon = if (muted) Icons.Outlined.NotificationsActive
+                    else Icons.Outlined.NotificationsOff,
+                    label = muteLabel,
+                    onClick = {
+                        val next = !muted
+                        muted = next
+                        writePeerMuted(context, peerUid, next)
+                        scope.launch {
+                            snackbar.showSnackbar(
+                                context.getString(
+                                    if (next) R.string.chat_muted else R.string.chat_unmuted
+                                )
+                            )
+                        }
+                    },
+                    labelStyle = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                ProfileActionTile(
+                    icon = Icons.Outlined.Phone,
+                    label = stringResource(R.string.call_action),
+                    onClick = { scope.launch { snackbar.showSnackbar(callNotReady) } },
+                    labelStyle = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                ProfileActionTile(
+                    icon = Icons.Outlined.Videocam,
+                    label = stringResource(R.string.video_action),
+                    onClick = { scope.launch { snackbar.showSnackbar(videoNotReady) } },
+                    labelStyle = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.weight(1f)
                 )
             }
