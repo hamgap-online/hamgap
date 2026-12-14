@@ -39,11 +39,35 @@ object PushTrigger {
                 .toString()
             val connection = URL(PushConfig.URL).openConnection() as HttpURLConnection
             connection.requestMethod = "POST"
+            connection.instanceFollowRedirects = false
             connection.doOutput = true
             connection.connectTimeout = 10_000
             connection.readTimeout = 10_000
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            if (code in 300..399) {
+                // Apps Script جواب doPost را با یک ریدایرکت به googleusercontent می‌دهد و
+                // HttpURLConnection خودش برای POST دنبالش نمی‌رود؛ خودمان می‌رویم.
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                if (!location.isNullOrBlank()) read(location)
+                return
+            }
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            stream?.use { it.readBytes() }
+            connection.disconnect()
+        }
+    }
+
+    /** خواندن جواب نهایی؛ فقط برای اینکه درخواست کامل شود، خطایش مهم نیست. */
+    private fun read(location: String) {
+        runCatching {
+            val connection = URL(location).openConnection() as HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.instanceFollowRedirects = true
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             stream?.use { it.readBytes() }
