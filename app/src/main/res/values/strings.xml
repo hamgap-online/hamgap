@@ -13,13 +13,22 @@
     <string name="phone_terms">ورود و ادامه به معنی موافقت با حریم خصوصی و قوانین هم‌گپ است.</string>
     <string name="otp_title">کد فعال‌سازی در واتساپ ارسال شد</string>
     <string name="otp_subtitle">کد فعال‌سازی ارسال‌شده به واتساپ این شماره را وارد کنید:</string>
+    <string name="channel_title">روش دریافت کد</string>
+    <string name="channel_body">کد فعال‌سازی را از کدام راه برایت بفرستیم؟</string>
+    <string name="channel_sms">ارسال کد به پیامک</string>
+    <string name="channel_whatsapp">ارسال کد به واتساپ</string>
+    <string name="channel_telegram">ارسال کد به تلگرام</string>
+    <string name="coming_soon">به‌زودی</string>
+    <string name="not_now">فعلاً نه</string>
+    <string name="edit_number">ویرایش شماره</string>
+    <string name="edit_number_title">شماره را ویرایش می‌کنی؟</string>
+    <string name="edit_number_body">با «بله» به صفحه‌ی وارد کردن شماره برمی‌گردی.</string>
     <string name="pick_country">انتخاب کشور</string>
     <string name="search_country">جست‌وجوی کشور یا کد</string>
     <string name="phone_number">شماره موبایل</string>
     <string name="phone_hint">بدون صفر اول</string>
     <string name="resend_code">ارسال دوباره کد</string>
     <string name="resend_in">%1$d ثانیه تا ارسال کد جدید</string>
-    <string name="change_number">تغییر شماره</string>
 
     <string name="chats">گفت‌وگوها</string>
     <string name="new_chat">گفت‌وگوی تازه</string>
@@ -52,6 +61,8 @@
     <string name="edit_display_name">ویرایش نام نمایشی</string>
     <string name="save">ذخیره</string>
     <string name="cancel">انصراف</string>
+    <string name="yes">بله</string>
+    <string name="no">نه</string>
 
     <!-- تنظیمات -->
     <string name="appearance">ظاهر</string>

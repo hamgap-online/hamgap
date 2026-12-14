@@ -26,8 +26,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Chat
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Send
+import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -62,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,6 +94,9 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
     var number by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     var picking by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var confirmEdit by rememberSaveable { mutableStateOf(false) }
+    var localError by rememberSaveable { mutableStateOf<String?>(null) }
     val country = Countries.firstOrNull { it.iso == countryIso } ?: DefaultCountry
 
     // هر بار که این صفحه از نو باز می‌شود (مثلاً بلافاصله بعد از خروج از حساب) فرم خالی
@@ -100,8 +109,16 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
         }
     }
 
-    val send = {
+    // «بعدی» اول کارت انتخاب روش را باز می‌کند؛ شماره‌ی ناقص کارت را باز نمی‌کند.
+    val askChannel = {
         focus.clearFocus()
+        val problem = viewModel.phoneProblem(country.dial, number)
+        localError = problem
+        if (problem == null) choosing = true
+    }
+    // فعلاً تنها راه فعال همین است؛ پیامک و تلگرام در کارت مرده‌اند.
+    val send = {
+        choosing = false
         viewModel.sendCode(country.dial, number)
     }
     val verify = { entered: String ->
@@ -154,11 +171,26 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                 Spacer(Modifier.height(6.dp))
                 // شماره همیشه چپ‌به‌راست و با رنگ تأکید، مثل نمونه.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Text(
-                        text = "+" + country.dial + " " + groupDigits(number),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(enabled = !busy) { confirmEdit = true }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Outlined.Edit,
+                            contentDescription = stringResource(R.string.edit_number),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "+" + country.dial + " " + groupDigits(number),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             } else {
                 Text(
@@ -177,8 +209,11 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                     number = number,
                     enabled = !busy,
                     onPickCountry = { picking = true },
-                    onNumber = { number = it },
-                    onDone = { if (number.isNotBlank()) send() }
+                    onNumber = {
+                        number = it
+                        localError = null
+                    },
+                    onDone = { if (number.isNotBlank()) askChannel() }
                 )
             } else {
                 OtpBoxes(
@@ -192,7 +227,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                 )
             }
 
-            error?.let { message ->
+            (localError ?: error)?.let { message ->
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = message,
@@ -207,7 +242,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
 
             if (!codeStep) {
                 Button(
-                    onClick = { send() },
+                    onClick = { askChannel() },
                     enabled = number.length >= 6 && !busy,
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(),
@@ -261,19 +296,30 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                         Text(stringResource(R.string.resend_code))
                     }
                 }
-                TextButton(
-                    onClick = {
-                        code = ""
-                        viewModel.backToNumber()
-                    },
-                    enabled = !busy
-                ) {
-                    Text(stringResource(R.string.change_number))
-                }
             }
 
             Spacer(Modifier.weight(if (codeStep) 2.4f else 1.2f))
         }
+    }
+
+    if (confirmEdit) {
+        EditNumberCard(
+            number = "+" + country.dial + " " + groupDigits(number),
+            onYes = {
+                confirmEdit = false
+                code = ""
+                viewModel.backToNumber()
+            },
+            onNo = { confirmEdit = false }
+        )
+    }
+
+    if (choosing) {
+        SendCodeCard(
+            busy = busy,
+            onWhatsApp = { send() },
+            onDismiss = { choosing = false }
+        )
     }
 
     if (picking) {
@@ -502,6 +548,157 @@ private fun CountryPickerSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+/** کارت سفید گرد، مثل نمونه: عنوان، توضیح و دکمه‌ها زیر هم. */
+@Composable
+private fun CardFrame(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp)) {
+                content()
+            }
+        }
+    }
+}
+
+/**
+ * کارت «روش دریافت کد». فقط واتساپ فعال است؛ پیامک و تلگرام دیده می‌شوند ولی مرده‌اند و
+ * با «به‌زودی» نشان داده می‌شوند تا کاربر بداند بعداً می‌آیند.
+ */
+@Composable
+private fun SendCodeCard(
+    busy: Boolean,
+    onWhatsApp: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    CardFrame(onDismiss) {
+        Text(
+            text = stringResource(R.string.channel_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.channel_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(20.dp))
+        ChannelOption(
+            icon = Icons.Outlined.Sms,
+            label = stringResource(R.string.channel_sms),
+            enabled = false,
+            onClick = {}
+        )
+        Spacer(Modifier.height(10.dp))
+        ChannelOption(
+            icon = Icons.Outlined.Chat,
+            label = stringResource(R.string.channel_whatsapp),
+            enabled = !busy,
+            primary = true,
+            onClick = onWhatsApp
+        )
+        Spacer(Modifier.height(10.dp))
+        ChannelOption(
+            icon = Icons.Outlined.Send,
+            label = stringResource(R.string.channel_telegram),
+            enabled = false,
+            onClick = {}
+        )
+        Spacer(Modifier.height(14.dp))
+        TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.not_now))
+        }
+    }
+}
+
+/** یک ردیف گزینه. مرده یعنی کم‌رنگ، بی‌واکنش به لمس و با برچسب «به‌زودی». */
+@Composable
+private fun ChannelOption(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    primary: Boolean = false,
+    onClick: () -> Unit
+) {
+    val bg = if (enabled && primary) MaterialTheme.colorScheme.primary
+    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+    val fg = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+        primary -> MaterialTheme.colorScheme.onPrimary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            color = fg,
+            modifier = Modifier.weight(1f)
+        )
+        if (!enabled) {
+            Text(
+                text = stringResource(R.string.coming_soon),
+                style = MaterialTheme.typography.bodySmall,
+                color = fg
+            )
+        }
+    }
+}
+
+/** تأیید ویرایش شماره: «بله» به صفحه‌ی وارد کردن شماره برمی‌گردد، «نه» همین‌جا می‌ماند. */
+@Composable
+private fun EditNumberCard(number: String, onYes: () -> Unit, onNo: () -> Unit) {
+    CardFrame(onNo) {
+        Text(
+            text = stringResource(R.string.edit_number_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(Modifier.height(8.dp))
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Text(
+                text = number,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.edit_number_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(20.dp))
+        Button(
+            onClick = onYes,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) {
+            Text(stringResource(R.string.yes), style = MaterialTheme.typography.titleSmall)
+        }
+        Spacer(Modifier.height(10.dp))
+        TextButton(onClick = onNo, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.no))
         }
     }
 }

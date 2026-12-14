@@ -70,15 +70,25 @@ class PhoneLoginViewModel : ViewModel() {
         clearMessages()
     }
 
+    /**
+     * شماره را پیش از باز شدن کارت «روش دریافت کد» بررسی می‌کند؛ null یعنی درست است.
+     */
+    fun phoneProblem(countryCode: String, number: String): String? {
+        val full = OtpApi.normalizePhone(countryCode + number)
+        return if (OtpApi.looksLikePhone(full)) null
+        else "شماره موبایل را با کد کشور و فقط با رقم بنویس"
+    }
+
     /** Joins the country code and the number, then asks for a code. */
     fun sendCode(countryCode: String, number: String) {
         if (_busy.value) return
         clearMessages()
-        val full = OtpApi.normalizePhone(countryCode + number)
-        if (!OtpApi.looksLikePhone(full)) {
-            _error.value = "شماره موبایل را با کد کشور و فقط با رقم بنویس"
+        val problem = phoneProblem(countryCode, number)
+        if (problem != null) {
+            _error.value = problem
             return
         }
+        val full = OtpApi.normalizePhone(countryCode + number)
         phone = full
         viewModelScope.launch {
             _busy.value = true
