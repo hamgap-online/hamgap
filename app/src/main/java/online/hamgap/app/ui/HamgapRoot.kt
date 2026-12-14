@@ -37,9 +37,8 @@ import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
 import online.hamgap.app.ui.auth.AuthGateViewModel
 import online.hamgap.app.ui.auth.GateState
-import online.hamgap.app.ui.auth.LoginScreen
 import online.hamgap.app.ui.auth.OnboardingScreen
-import online.hamgap.app.ui.auth.VerifyEmailScreen
+import online.hamgap.app.ui.auth.PhoneLoginScreen
 import online.hamgap.app.ui.chat.ChatScreen
 import online.hamgap.app.ui.chats.ChatListScreen
 import online.hamgap.app.ui.components.HamgapBottomBar
@@ -53,15 +52,14 @@ import online.hamgap.app.ui.search.NewChatScreen
 import online.hamgap.app.ui.settings.SettingsScreen
 
 /**
- * The four doors of the app, in order: the login form, the "confirm your mail" page, the
- * first entry form that asks for a name and a @username, and finally the chats.
+ * The three doors of the app, in order: the number login form, the first entry form that asks
+ * for a name and a @username, and finally the chats.
  */
 @Composable
 fun HamgapRoot(gate: AuthGateViewModel = viewModel()) {
     val state by gate.state.collectAsStateWithLifecycle()
     when (val current = state) {
-        is GateState.SignedOut -> LoginScreen()
-        is GateState.VerifyEmail -> VerifyEmailScreen()
+        is GateState.SignedOut -> PhoneLoginScreen()
         is GateState.Onboarding -> OnboardingScreen()
         is GateState.Ready -> // A new account gets a fresh navigation stack and fresh ViewModels.
             key(current.uid) { MainNav(current.uid) }

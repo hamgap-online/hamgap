@@ -25,7 +25,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,7 +67,7 @@ import online.hamgap.app.data.AuthRepository
 
 /**
  * "Edit info" page, laid out like Telegram's account page: first and last name, a "your info"
- * card (email and @username) and sign out. Bio, birthday, personal channel and chat automation
+ * card (phone and @username) and sign out. Bio, birthday, personal channel and chat automation
  * are intentionally not part of this app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -221,14 +221,14 @@ fun EditInfoScreen(
 
             Spacer(Modifier.height(14.dp))
 
-            // اطلاعات شما: ایمیل (فقط خواندنی) و نام کاربری
+            // اطلاعات شما: شماره موبایل (فقط خواندنی) و نام کاربری
             SectionTitle(stringResource(R.string.your_info))
             InfoCard {
                 InfoRow(
-                    icon = Icons.Outlined.MailOutline,
+                    icon = Icons.Outlined.Phone,
                     iconColor = Color(0xFF34C759),
-                    label = stringResource(R.string.email_account),
-                    value = viewModel.contact.ifBlank { stringResource(R.string.no_email) },
+                    label = stringResource(R.string.phone_number),
+                    value = viewModel.phone.ifBlank { stringResource(R.string.no_phone) },
                     onClick = null
                 )
                 HorizontalDivider(
@@ -379,8 +379,8 @@ private fun InfoRow(
         ) {
             Icon(icon, contentDescription = null, tint = iconColor)
         }
-        // Email and @username are Latin text, so the block is laid out left to right to keep
-        // "@name" in the right order and is aligned to the left edge like Telegram.
+        // The number and @username are Latin text, so the block is laid out left to right to
+        // keep "@name" in the right order and is aligned to the left edge like Telegram.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(

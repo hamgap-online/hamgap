@@ -3,19 +3,11 @@
     <string name="app_name">هم‌گپ</string>
     <string name="tagline">گفت‌وگوی ساده و سریع</string>
 
-    <string name="sign_in">ورود</string>
-    <string name="sign_up">ساخت حساب</string>
-    <string name="email">ایمیل</string>
-    <string name="password">رمز عبور</string>
     <string name="display_name">نام نمایشی</string>
-    <string name="switch_to_signup">حساب نداری؟ ثبت‌نام کن</string>
-    <string name="switch_to_signin">حساب داری؟ وارد شو</string>
 
-    <!-- ورود با شماره موبایل (بتا) -->
-    <string name="login_with_phone">ورود با شماره موبایل</string>
-    <string name="login_with_email">ورود با ایمیل</string>
-    <string name="phone_login_title">ورود با شماره</string>
-    <string name="phone_login_subtitle">کد تأیید را در واتساپ برایت می‌فرستیم</string>
+    <!-- ورود و ثبت‌نام با شماره موبایل -->
+    <string name="phone_login_title">ورود با شماره موبایل</string>
+    <string name="phone_login_subtitle">کد تأیید را در واتساپ برایت می‌فرستیم. حساب تازه با همین کد ساخته می‌شود.</string>
     <string name="country_code">کد کشور</string>
     <string name="phone_number">شماره موبایل</string>
     <string name="phone_hint">بدون صفر اول</string>
@@ -25,8 +17,7 @@
     <string name="resend_code">ارسال دوباره کد</string>
     <string name="resend_in">ارسال دوباره تا %1$d ثانیه</string>
     <string name="change_number">تغییر شماره</string>
-    <string name="phone_beta_note">این روش فعلاً بتاست؛ اگر کد نیامد با ایمیل وارد شو.</string>
-    <string name="contact">ایمیل یا شماره</string>
+    <string name="phone_beta_note">کد تأیید به واتساپ همین شماره می‌آید. اگر نیامد، چند لحظه بعد دوباره بزن.</string>
 
     <string name="chats">گفت‌وگوها</string>
     <string name="new_chat">گفت‌وگوی تازه</string>
@@ -54,7 +45,6 @@
 
     <!-- تب پروفایل -->
     <string name="unknown_user">کاربر هم‌گپ</string>
-    <string name="no_email">ایمیلی ثبت نشده</string>
     <string name="no_id">شناسه‌ای ثبت نشده</string>
     <string name="your_id">شناسه</string>
     <string name="edit_display_name">ویرایش نام نمایشی</string>
@@ -96,15 +86,12 @@
     <string name="search_results">نتیجه‌ی جست‌وجو</string>
     <string name="no_people_yet">هنوز کسی ثبت‌نام نکرده</string>
     <string name="no_people_hint">دوستانت را دعوت کن تا اینجا دیده شوند.</string>
-    <string name="forgot_password">فراموشی رمز عبور</string>
     <string name="change_photo">تغییر عکس پروفایل</string>
     <string name="change_photo_hint">یک عکس از گالری انتخاب کن</string>
     <string name="privacy">حریم خصوصی</string>
     <string name="show_last_seen">نمایش آخرین بازدید</string>
     <string name="show_last_seen_hint">اگر خاموش باشد، دیگران هم وضعیت تو را نمی‌بینند</string>
     <string name="account">حساب کاربری</string>
-    <string name="change_password">تغییر رمز عبور</string>
-    <string name="reset_sent">لینک تغییر رمز به ایمیلت فرستاده شد</string>
     <string name="sign_out_confirm">مطمئنی می‌خواهی از حساب خارج شوی؟</string>
 
     <!-- تب کشف -->
@@ -114,13 +101,12 @@
 
     <!-- خلاصه تنظیمات در پروفایل -->
     <string name="more_settings">تنظیمات بیشتر</string>
-    <string name="settings_account_hint">نام، نام کاربری، ایمیل</string>
+    <string name="settings_account_hint">نام، نام کاربری، شماره</string>
     <string name="settings_chats">تنظیمات گفت‌وگو</string>
     <string name="settings_chats_hint">پس‌زمینه، حالت شب</string>
     <string name="settings_privacy">حریم خصوصی و امنیت</string>
     <string name="settings_privacy_hint">آخرین بازدید</string>
     <string name="settings_language">زبان</string>
-    <string name="settings_password_hint">ارسال لینک بازیابی به ایمیل</string>
     <string name="persian">فارسی</string>
     <string name="more_settings_hint">تغییر رمز، درباره و خروج از حساب</string>
     <string name="edit_info">ویرایش اطلاعات</string>
@@ -133,7 +119,6 @@
     <string name="bio">بیوگرافی</string>
     <string name="bio_hint">چند کلمه درباره شما.</string>
     <string name="your_info">اطلاعات شما</string>
-    <string name="email_account">ایمیل یا شماره حساب</string>
     <string name="saved">ذخیره شد</string>
     <string name="username_page_title">نام کاربری</string>
     <string name="username_section">تنظیم نام کاربری</string>
@@ -148,15 +133,16 @@
     <string name="invite_friends">دعوت از دوستان</string>
     <string name="add_contact">افزودن مخاطب</string>
     <string name="my_contacts">مخاطبین من</string>
-    <string name="search_username_hint">جست‌وجوی نام کاربری…</string>
-    <string name="search_username_title">نام کاربری را بنویس</string>
-    <string name="search_username_help">مثلاً @ali_123 . دست‌کم دو نویسه بنویس.</string>
+    <string name="search_username_hint">جست‌وجوی نام کاربری یا شماره…</string>
+    <string name="search_username_title">نام کاربری یا شماره را بنویس</string>
+    <string name="search_username_help">مثلاً @ali_123 یا 93776400086</string>
     <string name="contacts_empty_title">هنوز مخاطبی نداری</string>
-    <string name="contacts_empty_hint">با جست‌وجوی نام کاربری یا دکمه‌ی افزودن مخاطب، دوستانت را پیدا کن.</string>
+    <string name="contacts_empty_hint">با شماره موبایل یا نام کاربری، یا دکمه‌ی افزودن مخاطب، دوستانت را پیدا کن.</string>
     <string name="new_contact">مخاطب جدید</string>
-    <string name="contact_email_label">ایمیل کاربر</string>
-    <string name="contact_email_hint">ایمیلی را بنویس که دوستت با آن در هم‌گپ ثبت‌نام کرده است.</string>
     <string name="find_contact">پیدا کردن مخاطب</string>
+    <string name="contact_phone_hint">شماره‌ای را بنویس که دوستت با آن در هم‌گپ ثبت‌نام کرده است.</string>
+    <string name="no_phone">شماره‌ای ثبت نشده</string>
+    <string name="onboarding_phone">شماره موبایل</string>
     <string name="invite_share_row">اشتراک‌گذاری هم‌گپ</string>
     <string name="invite_share_title">دعوت به هم‌گپ</string>
     <string name="invite_share_text">سلام! من از هم‌گپ استفاده می‌کنم؛ یک پیام‌رسان ساده و سریع. تو هم بیا و به هم‌گپ بپیوند.</string>
@@ -164,18 +150,7 @@
     <string name="invite_empty_hint">هم‌گپ را برای دوستانت بفرست تا اینجا دیده شوند.</string>
     <string name="verified_account">حساب تأییدشده</string>
 
-    <!-- ثبت‌نام با تأیید ایمیل و تکمیل پروفایل در اولین ورود -->
-    <string name="signup_verify_hint">به این ایمیل یک لینک تأیید می‌فرستیم. بعد از زدن لینک، نام و نام کاربری‌ات را می‌پرسیم و بعد وارد می‌شوی.</string>
-    <string name="verify_title">ایمیلت را تأیید کن</string>
-    <string name="verify_body">لینک تأیید را به این نشانی فرستادیم:</string>
-    <string name="verify_body_after">روی لینک بزن تا حسابت فعال شود. اگر ایمیل را نمی‌بینی، پوشه‌ی اسپم را هم ببین.</string>
-    <string name="verify_check">تأیید کردم</string>
-    <string name="verify_checking">در حال بررسی…</string>
-    <string name="verify_resend">ارسال دوباره لینک</string>
-    <string name="verify_resent">لینک تازه فرستاده شد</string>
-    <string name="verify_wait">ارسال دوباره تا %1$d ثانیه</string>
-    <string name="verify_not_yet">هنوز تأیید نشده. لینک را باز کن و دوباره امتحان کن.</string>
-    <string name="verify_wrong_email">ایمیل اشتباه است؟ خارج شو</string>
+    <!-- تکمیل پروفایل در اولین ورود -->
 
     <string name="onboarding_title">پروفایلت را کامل کن</string>
     <string name="onboarding_subtitle">این اطلاعات به بقیه نشان داده می‌شود. نام و نام کاربری اجباری است.</string>
@@ -183,7 +158,6 @@
     <string name="onboarding_last_name">نام خانوادگی (اختیاری)</string>
     <string name="onboarding_username">نام کاربری</string>
     <string name="onboarding_username_help">۵ تا ۲۴ نویسه؛ فقط a–z، ۰–۹ و _</string>
-    <string name="onboarding_email">حساب تأییدشده</string>
     <string name="onboarding_start">ورود به هم‌گپ</string>
     <string name="onboarding_required">نام و نام کاربری اجباری است</string>
 </resources>

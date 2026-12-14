@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
+/**
+ * تنها راه ورود به هم‌گپ شماره موبایل است. هیچ ایمیل و رمزی از کاربر پرسیده نمی‌شود:
+ * شماره با کد واتساپ ثابت می‌شود و نشست Firebase از همان شماره ساخته می‌شود.
+ */
 class AuthRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
@@ -18,119 +22,42 @@ class AuthRepository(
     val currentUid: String? get() = auth.currentUser?.uid
     val currentUser: FirebaseUser? get() = auth.currentUser
 
-    /** What Firebase Auth last told us about the address. Refreshed by [refreshVerification]. */
-    val isEmailVerified: Boolean get() = auth.currentUser?.isEmailVerified == true
-
     val authState: Flow<String?> = callbackFlow {
         val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser?.uid) }
         auth.addAuthStateListener(listener)
         awaitClose { auth.removeAuthStateListener(listener) }
     }
 
-    suspend fun signIn(email: String, password: String): Result<Unit> = runCatching {
-        auth.signInWithEmailAndPassword(email.trim(), password).await()
-        ensureProfile().getOrThrow()
-    }
-
-    /**
-     * Creates the account, then mails the confirmation link. The profile document stays empty
-     * of a name and a handle on purpose: the first entry after the address is confirmed is the
-     * page that asks for them.
-     */
-    suspend fun signUp(email: String, password: String): Result<Unit> = runCatching {
-        val address = email.trim()
-        val created = auth.createUserWithEmailAndPassword(address, password).await()
-        val user = created.user ?: error("حساب ساخته نشد")
-        firestore.collection(USERS).document(user.uid).set(
-            mapOf(
-                "emailHash" to emailHash(address),
-                "pendingVerification" to true,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "lastSeen" to FieldValue.serverTimestamp()
-            ),
-            SetOptions.merge()
-        ).await()
-        // A failed mail must not undo the account: the confirmation screen can resend it.
-        runCatching { user.sendEmailVerification().await() }
-    }
-
-    /** Sends the confirmation link again. */
-    suspend fun sendVerificationEmail(): Result<Unit> = runCatching {
-        val user = auth.currentUser ?: error("حساب پیدا نشد")
-        require(!user.isEmailVerified) { "ایمیل قبلاً تأیید شده است" }
-        user.sendEmailVerification().await()
-    }
-
-    /**
-     * Asks the server whether the link was clicked, instead of trusting the cached flag.
-     * A confirmed address clears the pending mark so the app stops asking.
-     */
-    suspend fun refreshVerification(): Result<Boolean> = runCatching {
-        val user = auth.currentUser ?: return@runCatching false
-        user.reload().await()
-        val verified = user.isEmailVerified
-        if (verified) clearPendingVerification()
-        verified
-    }
-
-    private suspend fun clearPendingVerification() {
-        val uid = auth.currentUser?.uid ?: return
-        runCatching {
-            firestore.collection(USERS).document(uid)
-                .set(mapOf("pendingVerification" to false), SetOptions.merge()).await()
-        }
-    }
-
-    /** Sends the password reset mail. The address never has to exist in Firestore. */
-    suspend fun sendPasswordReset(email: String): Result<Unit> = runCatching {
-        val address = email.trim()
-        require(address.isNotBlank()) { "ایمیل را بنویس" }
-        auth.sendPasswordResetEmail(address).await()
-    }
-
     /**
      * Keeps the profile document findable without inventing a name for anybody. A missing
-     * document is created, an address confirmed in the meantime is un-marked, and the public
-     * email hash is kept fresh. displayName and username are only written by the person
-     * themselves: the app no longer fills them in from the address.
+     * document is created and the number is stored only as a hash, so people can be found by
+     * it without the number itself being public. Fields older builds wrote for the email
+     * login are scrubbed here.
      */
     suspend fun ensureProfile(): Result<Unit> = runCatching {
         val user = auth.currentUser ?: return@runCatching
         val ref = firestore.collection(USERS).document(user.uid)
         val snapshot = ref.get().await()
         val patch = mutableMapOf<String, Any>()
-        // The profile document is readable by every signed in user, so the email lives in
-        // Firebase Auth only. Older accounts get the field scrubbed here.
+        // The profile document is readable by every signed in user, so the account address
+        // lives in Firebase Auth only. Older builds left these two behind.
         if (snapshot.contains("email")) patch["email"] = FieldValue.delete()
-        // Only a hash of the address is public, so people can be found by the exact email
-        // without the address itself ever being readable.
+        if (snapshot.contains("emailHash")) patch["emailHash"] = FieldValue.delete()
+        if (snapshot.contains("pendingVerification")) patch["pendingVerification"] = FieldValue.delete()
         val phone = phoneOf(user.email)
         if (phone.isNotEmpty()) {
-            // Phone accounts keep no email hash: nobody could search for an address they
-            // never typed. The number itself is stored as a hash, for the same reason.
             val key = phoneHash(phone)
             if (snapshot.getString("phoneHash") != key) patch["phoneHash"] = key
             if (snapshot.getString("authMethod") != PHONE_METHOD) patch["authMethod"] = PHONE_METHOD
-            // The WhatsApp code already proved the number, so there is no mailbox step.
-            if (snapshot.getBoolean("pendingVerification") == true) patch["pendingVerification"] = false
-        } else {
-            val hash = emailHash(user.email)
-            if (hash.isNotBlank() && snapshot.getString("emailHash") != hash) {
-                patch["emailHash"] = hash
-            }
         }
         if (!snapshot.exists()) {
             patch["createdAt"] = FieldValue.serverTimestamp()
             patch["lastSeen"] = FieldValue.serverTimestamp()
-            patch["pendingVerification"] = phone.isEmpty() && !user.isEmailVerified
         } else {
             // Accounts from older builds keep working even when their search key went missing.
             val name = snapshot.getString("displayName").orEmpty()
             if (name.isNotBlank() && snapshot.getString("displayNameLower").isNullOrBlank()) {
                 patch["displayNameLower"] = name.lowercase()
-            }
-            if (user.isEmailVerified && snapshot.getBoolean("pendingVerification") == true) {
-                patch["pendingVerification"] = false
             }
         }
         if (patch.isNotEmpty()) ref.set(patch, SetOptions.merge()).await()
@@ -148,21 +75,6 @@ class AuthRepository(
             ),
             SetOptions.merge()
         ).await()
-    }
-
-    /**
-     * Public handle shown as @username. It comes from the address once and never changes with
-     * the display name, so people keep the same handle when they rename themselves.
-     */
-    private fun usernameFor(email: String?, uid: String): String {
-        val base = email.orEmpty().substringBefore("@").lowercase()
-            .filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }
-            .trim('_')
-        val suffix = uid.take(6).lowercase().filter { it in 'a'..'z' || it in '0'..'9' }
-        return when {
-            base.length >= 5 -> base.take(24)
-            else -> (base + "user" + suffix).take(24)
-        }
     }
 
     /**
@@ -187,7 +99,7 @@ class AuthRepository(
     }
 
     /**
-     * The first page after the address is confirmed: a name and a handle are required, the
+     * The first page after the number is confirmed: a name and a handle are required, the
      * family name is optional. Nothing else in the app is reachable before this succeeds.
      */
     suspend fun completeOnboarding(
@@ -246,13 +158,11 @@ class AuthRepository(
         users.document(user.uid).set(mapOf("username" to username), SetOptions.merge()).await()
     }
 
-    /** True when the account was opened with a phone number instead of an email. */
-    val isPhoneAccount: Boolean get() = phoneOf(auth.currentUser?.email).isNotEmpty()
+    /** The number of the signed in account, as digits, or an empty string. */
+    val currentPhone: String get() = phoneOf(auth.currentUser?.email)
 
-    /** The account address to show: the number for phone accounts, the email otherwise. */
-    val currentContact: String get() = auth.currentUser?.let { user ->
-        phoneOf(user.email).ifEmpty { user.email.orEmpty() }
-    }.orEmpty()
+    /** The number as it is shown on screen: with a plus, like any international number. */
+    val displayPhone: String get() = currentPhone.let { if (it.isBlank()) "" else "+$it" }
 
     /**
      * Signs in the number that just passed the WhatsApp code, opening the account on the first
@@ -282,8 +192,6 @@ class AuthRepository(
 
     fun signOut() = auth.signOut()
 
-    val currentEmail: String get() = auth.currentUser?.email.orEmpty()
-
     companion object {
         /** Private domain of the stand-in addresses that a phone number signs in with. */
         const val PHONE_DOMAIN = "phone.hamgap.online"
@@ -296,13 +204,6 @@ class AuthRepository(
          * app talks to the code service itself; moving that behind our own server retires it.
          */
         private const val PHONE_SALT = "157f4d3822a15cf7bb026f56d32d6650"
-
-        /** SHA-256 of the trimmed, lowercased address, as lowercase hex. Blank for a blank address. */
-        fun emailHash(email: String?): String {
-            val clean = email.orEmpty().trim().lowercase()
-            if (clean.isBlank()) return ""
-            return sha256(clean)
-        }
 
         /** SHA-256 of the normalized number, so people can be found by phone without it being public. */
         fun phoneHash(phone: String?): String {

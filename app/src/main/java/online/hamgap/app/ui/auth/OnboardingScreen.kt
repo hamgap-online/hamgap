@@ -120,13 +120,13 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = viewModel()) {
             ) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text(
-                        text = stringResource(R.string.onboarding_email),
+                        text = stringResource(R.string.onboarding_phone),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = viewModel.contact,
+                        text = viewModel.phone,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface

@@ -50,14 +50,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import online.hamgap.app.R
 
 /**
- * ورود با شماره موبایل: کد از واتساپ می‌آید، پس نه پیامک لازم است و نه هزینه‌ای دارد.
- * وقتی کد تأیید شد، خودِ AuthGateViewModel صفحه بعد را باز می‌کند.
+ * ورود و ثبت‌نام با شماره موبایل: کد از واتساپ می‌آید، پس نه پیامک لازم است و نه هزینه‌ای
+ * دارد. ثبت‌نام جدا از ورود نیست: هر شماره‌ی تازه در اولین تأیید کد ساخته می‌شود. وقتی کد
+ * تأیید شد، خودِ AuthGateViewModel صفحه بعد را باز می‌کند.
  */
 @Composable
-fun PhoneLoginScreen(
-    onUseEmail: () -> Unit,
-    viewModel: PhoneLoginViewModel = viewModel()
-) {
+fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val info by viewModel.info.collectAsStateWithLifecycle()
@@ -241,9 +239,6 @@ fun PhoneLoginScreen(
                 }
             }
 
-            TextButton(onClick = onUseEmail, enabled = !busy) {
-                Text(stringResource(R.string.login_with_email))
-            }
             Text(
                 text = stringResource(R.string.phone_beta_note),
                 style = MaterialTheme.typography.bodySmall,

@@ -18,8 +18,8 @@ import online.hamgap.app.data.Errors
 class OnboardingViewModel : ViewModel() {
     private val authRepository = ServiceLocator.authRepository
 
-    /** شماره برای حساب‌های شماره‌ای، ایمیل برای بقیه. */
-    val contact: String get() = authRepository.currentContact
+    /** شماره‌ای که با آن وارد شده است؛ تنها شناسه‌ای که اپ از حساب دارد. */
+    val phone: String get() = authRepository.displayPhone
 
     private val _saving = MutableStateFlow(false)
     val saving: StateFlow<Boolean> = _saving.asStateFlow()

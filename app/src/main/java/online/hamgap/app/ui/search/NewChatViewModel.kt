@@ -20,7 +20,7 @@ import online.hamgap.app.data.UserProfile
 
 /**
  * Contacts tab. The directory is never listed: without a search it shows only people the user
- * already talks to, and typing searches everybody by their public @username.
+ * already talks to, and typing finds one person by their number or people by their @username.
  */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class NewChatViewModel : ViewModel() {
@@ -77,7 +77,7 @@ class NewChatViewModel : ViewModel() {
             return
         }
         _results.value = _results.value.copy(loading = true, error = null)
-        userRepository.searchByUsername(term).fold(
+        userRepository.searchPeople(term).fold(
             onSuccess = { found -> _results.value = ListState(found, loading = false) },
             onFailure = { failure ->
                 _results.value = ListState(emptyList(), loading = false, error = Errors.firestore(failure))

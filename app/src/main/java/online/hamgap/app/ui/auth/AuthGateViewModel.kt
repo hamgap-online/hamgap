@@ -16,19 +16,16 @@ sealed interface GateState {
 
     data object SignedOut : GateState
 
-    /** Signed in, but the confirmation link in the mailbox has not been clicked. */
-    data object VerifyEmail : GateState
-
-    /** Confirmed address, but the name or the @username is still missing. */
+    /** Signed in with a number, but the name and @username are still missing. */
     data object Onboarding : GateState
 
     data class Ready(val uid: String) : GateState
 }
 
 /**
- * One place that decides between the login form, the "check your mail" page, the first entry
- * form and the app itself. It follows the profile document, so finishing a step moves the app
- * forward without the screens having to tell each other anything.
+ * One place that decides between the number login form, the first entry form and the app
+ * itself. It follows the profile document, so finishing a step moves the app forward without
+ * the screens having to tell each other anything.
  */
 class AuthGateViewModel : ViewModel() {
     private val authRepository = ServiceLocator.authRepository
@@ -54,13 +51,18 @@ class AuthGateViewModel : ViewModel() {
     }
 
     private suspend fun follow(uid: String) {
+        // حساب‌های قدیمی که با ایمیل ساخته شده‌اند دیگر راهی به اپ ندارند: تنها راه ورود
+        // شماره موبایل است، پس نشستشان بسته می‌شود تا با شماره‌شان وارد شوند.
+        if (authRepository.currentPhone.isBlank()) {
+            ServiceLocator.signOut()
+            _state.value = GateState.SignedOut
+            return
+        }
         // Repairs what older builds left behind and makes sure the document exists.
         authRepository.ensureProfile()
         userRepository.observeProfile(uid).collect { profile ->
             _state.value = when {
                 profile == null -> GateState.Loading
-                profile.pendingVerification && !authRepository.isEmailVerified ->
-                    GateState.VerifyEmail
                 profile.needsOnboarding -> GateState.Onboarding
                 else -> GateState.Ready(uid)
             }

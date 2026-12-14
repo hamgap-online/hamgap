@@ -25,14 +25,16 @@ object Errors {
         val code = (error as? FirebaseAuthException)?.errorCode
             ?: return error?.localizedMessage ?: "خطای ناشناخته"
         return when (code) {
-            "ERROR_INVALID_EMAIL" -> "ایمیل درست نیست"
-            "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL" -> "ایمیل یا رمز اشتباه است"
-            "ERROR_EMAIL_ALREADY_IN_USE" -> "این ایمیل قبلاً ثبت شده است"
-            "ERROR_WEAK_PASSWORD" -> "رمز باید حداقل ۶ کاراکتر باشد"
-            "ERROR_USER_NOT_FOUND" -> "کاربری با این ایمیل پیدا نشد"
+            // پیام‌ها عمداً از ایمیل و رمز حرف نمی‌زنند: کاربر فقط شماره می‌بیند و پشت
+            // صحنه شماره به یک نشانی خصوصی تبدیل می‌شود.
+            "ERROR_INVALID_EMAIL", "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL" ->
+                "ورود با این شماره ممکن نشد، دوباره تلاش کن"
+            "ERROR_EMAIL_ALREADY_IN_USE" -> "این شماره قبلاً با رمز دیگری ثبت شده است"
+            "ERROR_WEAK_PASSWORD" -> "ورود با این شماره ممکن نشد، دوباره تلاش کن"
+            "ERROR_USER_NOT_FOUND" -> "حسابی با این شماره پیدا نشد"
             "ERROR_NETWORK_REQUEST_FAILED" -> "اتصال اینترنت برقرار نیست"
             "ERROR_TOO_MANY_REQUESTS" -> "تلاش زیاد بود، کمی بعد دوباره امتحان کن"
-            "ERROR_OPERATION_NOT_ALLOWED" -> "ورود با ایمیل و رمز در فایربیس فعال نیست"
+            "ERROR_OPERATION_NOT_ALLOWED" -> "ورود با شماره در فایربیس فعال نیست"
             else -> error?.localizedMessage ?: "خطای ناشناخته"
         }
     }

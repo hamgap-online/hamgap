@@ -59,29 +59,18 @@ class UserRepository(
     }
 
     /**
-     * Prefix search on displayNameLower. With a blank term it returns the first people in the
-     * directory, so the contacts tab is useful before anything is typed.
+     * Finds people by their public @username, or one person by their exact number. A blank
+     * term returns nothing: the directory is never listed.
      */
-    suspend fun search(term: String): Result<List<UserProfile>> = runCatching {
-        val query = term.trim().lowercase()
-        val base = firestore.collection(AuthRepository.USERS).orderBy("displayNameLower")
-        val snapshot = if (query.isBlank()) {
-            base.limit(60).get().await()
-        } else {
-            base.startAt(query).endAt(query + "\uF8FF").limit(40).get().await()
+    suspend fun searchPeople(term: String): Result<List<UserProfile>> = runCatching {
+        val raw = term.trim()
+        if (raw.isEmpty()) return@runCatching emptyList()
+        // A number finds exactly one person, so it is matched as a whole and not as a prefix.
+        if (raw.all { it in '0'..'9' || it == '+' || it == ' ' }) {
+            val digits = OtpApi.normalizePhone(raw)
+            if (digits.length >= 8) return@runCatching listOfNotNull(findByPhone(digits).getOrThrow())
         }
-        val me = auth.currentUser?.uid
-        snapshot.documents
-            .map { it.toUserProfile() }
-            .filter { it.uid.isNotBlank() && it.uid != me && it.displayName.isNotBlank() }
-    }
-
-    /**
-     * Finds people by their public @username. A blank term returns nothing: the directory is
-     * never listed. Matches the exact handle first, then handles that start with the term.
-     */
-    suspend fun searchByUsername(term: String): Result<List<UserProfile>> = runCatching {
-        val query = term.trim().removePrefix("@").lowercase()
+        val query = raw.removePrefix("@").lowercase()
         if (query.length < 2) return@runCatching emptyList()
         val snapshot = firestore.collection(AuthRepository.USERS)
             .orderBy("username")
@@ -94,13 +83,13 @@ class UserRepository(
             .sortedByDescending { it.username == query }
     }
 
-    /** Finds the one account registered with exactly this email, or null when there is none. */
-    suspend fun findByEmail(rawEmail: String): Result<UserProfile?> = runCatching {
-        val hash = AuthRepository.emailHash(rawEmail)
+    /** Finds the one account registered with exactly this number, or null when there is none. */
+    suspend fun findByPhone(rawPhone: String): Result<UserProfile?> = runCatching {
+        val hash = AuthRepository.phoneHash(rawPhone)
         if (hash.isBlank()) return@runCatching null
         val me = auth.currentUser?.uid
         firestore.collection(AuthRepository.USERS)
-            .whereEqualTo("emailHash", hash).limit(3).get().await()
+            .whereEqualTo("phoneHash", hash).limit(3).get().await()
             .documents.map { it.toUserProfile() }
             .firstOrNull { it.uid.isNotBlank() && it.uid != me && it.displayName.isNotBlank() }
     }

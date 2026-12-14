@@ -9,16 +9,14 @@ data class UserProfile(
     val displayName: String = "",
     /** Optional family name. displayName already contains "first last", this only lets the edit page split it again. */
     val lastName: String = "",
-    /** Public handle shown as @username; created once from the address and then kept. */
+    /** Public handle shown as @username; chosen by the person on the first entry. */
     val username: String = "",
     val bio: String = "",
     val photoUrl: String? = null,
     val lastSeen: Date? = null,
     val hideLastSeen: Boolean = false,
     /** تیک آبی؛ فقط از اپ مدیریت تنظیم می‌شود. */
-    val verified: Boolean = false,
-    /** True until the confirmation link mailed at sign up is clicked. */
-    val pendingVerification: Boolean = false
+    val verified: Boolean = false
 ) {
     /** A name and a @username are required before the app opens for the first time. */
     val needsOnboarding: Boolean
@@ -90,8 +88,7 @@ fun DocumentSnapshot.toUserProfile(): UserProfile = UserProfile(
     photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() },
     lastSeen = getTimestamp("lastSeen")?.toDate(),
     hideLastSeen = getBoolean("hideLastSeen") ?: false,
-    verified = getBoolean("verified") ?: false,
-    pendingVerification = getBoolean("pendingVerification") ?: false
+    verified = getBoolean("verified") ?: false
 )
 
 fun DocumentSnapshot.toChatSummary(): ChatSummary = ChatSummary(

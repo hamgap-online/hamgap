@@ -68,9 +68,9 @@ import online.hamgap.app.ui.components.EmptyState
 import online.hamgap.app.util.lastSeenLabel
 
 /**
- * Contacts tab: two shortcut cards (invite friends, recent calls), then only the people the
- * user already talks to. Typing in the box searches everybody by @username. The round button
- * at the bottom start opens the "new contact" sheet to find someone by email.
+ * Contacts tab: a shortcut card (invite friends), then only the people the user already talks
+ * to. Typing in the box finds one person by their number or people by their @username. The
+ * round button at the bottom start opens the "new contact" sheet to find someone by number.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -8,9 +8,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.Errors
+import online.hamgap.app.data.OtpApi
 import online.hamgap.app.data.UserProfile
 
-/** Backs the "new contact" sheet: find one person by their exact email and open a chat. */
+/** Backs the "new contact" sheet: find one person by their exact number and open a chat. */
 class AddContactViewModel : ViewModel() {
     private val userRepository = ServiceLocator.userRepository
     private val chatRepository = ServiceLocator.chatRepository
@@ -27,20 +28,21 @@ class AddContactViewModel : ViewModel() {
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
 
-    fun submit(rawEmail: String) {
-        val email = rawEmail.trim()
+    /** Joins the country code and the number, then looks for that exact number. */
+    fun submit(countryCode: String, number: String) {
         if (_state.value is State.Working) return
-        if (!EMAIL_REGEX.matches(email)) {
-            _state.value = State.Failed("ایمیل را درست بنویس")
+        val phone = OtpApi.normalizePhone(countryCode + number)
+        if (!OtpApi.looksLikePhone(phone)) {
+            _state.value = State.Failed("شماره را با کد کشور و فقط با رقم بنویس")
             return
         }
-        if (email.equals(authRepository.currentEmail, ignoreCase = true)) {
-            _state.value = State.Failed("این ایمیل خودِ توست")
+        if (phone == authRepository.currentPhone) {
+            _state.value = State.Failed("این شماره خودِ توست")
             return
         }
         _state.value = State.Working
         viewModelScope.launch {
-            userRepository.findByEmail(email).fold(
+            userRepository.findByPhone(phone).fold(
                 onSuccess = { peer -> if (peer == null) notFound() else open(peer) },
                 onFailure = { _state.value = State.Failed(Errors.firestore(it)) }
             )
@@ -48,7 +50,7 @@ class AddContactViewModel : ViewModel() {
     }
 
     private fun notFound() {
-        _state.value = State.Failed("کاربری با این ایمیل در هم‌گپ پیدا نشد. می‌توانی او را دعوت کنی.")
+        _state.value = State.Failed("کاربری با این شماره در هم‌گپ پیدا نشد. می‌توانی او را دعوت کنی.")
     }
 
     private suspend fun open(peer: UserProfile) {
@@ -64,9 +66,5 @@ class AddContactViewModel : ViewModel() {
 
     fun reset() {
         _state.value = State.Idle
-    }
-
-    private companion object {
-        val EMAIL_REGEX = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
     }
 }

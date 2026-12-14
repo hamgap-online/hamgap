@@ -32,7 +32,6 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -74,7 +73,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import online.hamgap.app.R
 import online.hamgap.app.ServiceLocator
-import online.hamgap.app.data.Errors
 import online.hamgap.app.ui.components.Avatar
 import online.hamgap.app.ui.profile.ProfileViewModel
 import online.hamgap.app.ui.theme.LocalThemeMode
@@ -90,7 +88,6 @@ private val Blue = Color(0xFF2563EB)
 private val Orange = Color(0xFFEA580C)
 private val Green = Color(0xFF16A34A)
 private val Purple = Color(0xFF7C3AED)
-private val Teal = Color(0xFF0891B2)
 private val Grey = Color(0xFF64748B)
 
 /**
@@ -138,15 +135,14 @@ fun SettingsScreen(
         }.getOrNull().orEmpty()
     }
     val version = versionName.toPersianVersion()
-    val resetSent = stringResource(R.string.reset_sent)
 
     val displayName = profile?.displayName?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.unknown_user)
     val username = profile?.username.orEmpty()
-    val contact = profileViewModel.contact
+    val phone = profileViewModel.phone
     val details = listOf(
         if (username.isBlank()) "" else "@" + username,
-        contact
+        phone
     ).filter { it.isNotBlank() }.joinToString(" · ")
 
     Scaffold(
@@ -301,25 +297,6 @@ fun SettingsScreen(
                     showChevron = false
                 )
                 Divider()
-                // حساب شماره‌ای رمز ندارد، پس تغییر رمز هم ندارد.
-                if (!profileViewModel.isPhoneAccount) {
-                    SettingsTile(
-                        icon = Icons.Outlined.LockReset,
-                        tint = Teal,
-                        title = stringResource(R.string.change_password),
-                        subtitle = stringResource(R.string.settings_password_hint),
-                        onClick = {
-                            scope.launch {
-                                val address = ServiceLocator.authRepository.currentEmail
-                                ServiceLocator.authRepository.sendPasswordReset(address).fold(
-                                    onSuccess = { snackbar.showSnackbar(resetSent) },
-                                    onFailure = { snackbar.showSnackbar(Errors.auth(it)) }
-                                )
-                            }
-                        }
-                    )
-                    Divider()
-                }
                 SettingsTile(
                     icon = Icons.Outlined.Info,
                     tint = Grey,
