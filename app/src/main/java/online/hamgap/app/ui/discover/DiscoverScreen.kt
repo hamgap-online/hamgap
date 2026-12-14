@@ -575,19 +575,19 @@ private fun CategoryLabel(text: String) {
 }
 
 @Composable
-private fun MiniAppRow(items: List<DiscoverItem>, onOpen: (DiscoverItem) -> Unit) {
+private fun MiniAppRow(row: List<DiscoverItem>, onOpen: (DiscoverItem) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items.forEach { item ->
+        row.forEach { item ->
             MiniAppTile(
                 item = item,
                 modifier = Modifier.weight(1f),
                 onClick = { onOpen(item) }
             )
         }
-        repeat((COLUMNS - items.size).coerceAtLeast(0)) {
+        repeat((COLUMNS - row.size).coerceAtLeast(0)) {
             Spacer(Modifier.weight(1f))
         }
     }
@@ -640,19 +640,19 @@ private fun MiniAppTile(item: DiscoverItem, modifier: Modifier = Modifier, onCli
 }
 
 @Composable
-private fun PopularRow(items: List<DiscoverItem>, onOpen: (DiscoverItem) -> Unit) {
+private fun PopularRow(row: List<DiscoverItem>, onOpen: (DiscoverItem) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        items.forEach { item ->
+        row.forEach { item ->
             PopularCard(
                 item = item,
                 modifier = Modifier.weight(1f),
                 onClick = { onOpen(item) }
             )
         }
-        repeat((POPULAR_COLUMNS - items.size).coerceAtLeast(0)) {
+        repeat((POPULAR_COLUMNS - row.size).coerceAtLeast(0)) {
             Spacer(Modifier.weight(1f))
         }
     }
