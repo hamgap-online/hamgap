@@ -1,5 +1,7 @@
 package online.hamgap.app.ui.nav
 
+import android.net.Uri
+
 /**
  * Routes of the app. The first four are the bottom bar tabs.
  *
@@ -27,6 +29,15 @@ object Routes {
     const val CHAT = "chat/{chatId}/{peerUid}"
 
     fun chat(chatId: String, peerUid: String) = "chat/$chatId/$peerUid"
+
+    /**
+     * مرورگر داخلی مینی‌اپ‌ها: لینک و عنوانش به‌صورت پارامتر مسیر می‌آیند تا هر کارت
+     * کشف بتواند بدون باز کردن کروم، همان صفحه را تمام‌صفحه داخل اپ نشان دهد.
+     */
+    const val MINI_APP = "miniapp?url={url}&title={title}"
+
+    fun miniApp(url: String, title: String = "") =
+        "miniapp?url=${Uri.encode(url)}&title=${Uri.encode(title)}"
 
     val tabs = listOf(CHATS, CONTACTS, DISCOVER, PROFILE)
 }

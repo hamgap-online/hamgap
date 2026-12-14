@@ -114,7 +114,6 @@
     <string name="discover_menu">منو</string>
     <string name="discover_menu_hint">حساب و بخش‌های هم‌گپ</string>
     <string name="discover_miniapps">مینی‌اپلیکیشن‌ها</string>
-    <string name="discover_miniapps_hint">دسترسی یک‌لمسی به امکانات اپ</string>
     <string name="discover_popular">محبوب‌ترین‌ها</string>
     <string name="discover_popular_hint">ابزارها و بخش‌های پرکاربرد هم‌گپ</string>
     <string name="discover_results">نتایج جست‌وجو</string>
@@ -122,6 +121,9 @@
     <string name="discover_no_result">چیزی پیدا نشد</string>
     <string name="discover_no_result_hint">نام دیگری را امتحان کن یا جست‌وجو را ببند.</string>
     <string name="discover_cannot_open">این لینک باز نشد</string>
+    <string name="miniapp_reload">بارگذاری دوباره</string>
+    <string name="miniapp_failed">این صفحه باز نشد</string>
+    <string name="miniapp_open_browser">باز کردن در مرورگر</string>
     <string name="discover_hero_title">هم‌گپ را به دوستانت معرفی کن</string>
     <string name="discover_hero_body">با یک لینک ساده، دوستانت را به هم‌گپ بیاور.</string>
     <string name="discover_hero_action">دعوت از دوستان</string>

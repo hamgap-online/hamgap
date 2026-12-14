@@ -43,6 +43,7 @@ import online.hamgap.app.ui.chat.ChatScreen
 import online.hamgap.app.ui.chats.ChatListScreen
 import online.hamgap.app.ui.components.HamgapBottomBar
 import online.hamgap.app.ui.discover.DiscoverScreen
+import online.hamgap.app.ui.discover.MiniAppScreen
 import online.hamgap.app.ui.invite.InviteScreen
 import online.hamgap.app.ui.nav.Routes
 import online.hamgap.app.ui.profile.EditInfoScreen
@@ -159,7 +160,9 @@ private fun MainNav(uid: String) {
                     onOpenRoute = { target ->
                         if (Routes.tabs.any { it == target }) openTab(target)
                         else navController.navigate(target)
-                    }
+                    },
+                    // لینک مینی‌اپ‌ها در مرورگر داخلی خود اپ باز می‌شود، نه در کروم.
+                    onOpenWeb = { url, title -> navController.navigate(Routes.miniApp(url, title)) }
                 )
             }
             composable(Routes.SETTINGS) {
@@ -182,6 +185,23 @@ private fun MainNav(uid: String) {
             }
             composable(Routes.USERNAME) {
                 UsernameScreen(onBack = { navController.popBackStack() })
+            }
+            composable(
+                route = Routes.MINI_APP,
+                enterTransition = {
+                    slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(240))
+                },
+                exitTransition = { fadeOut(tween(120)) },
+                popEnterTransition = { fadeIn(tween(150)) },
+                popExitTransition = {
+                    slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(200))
+                }
+            ) { entry ->
+                MiniAppScreen(
+                    url = entry.arguments?.getString("url").orEmpty(),
+                    title = entry.arguments?.getString("title").orEmpty(),
+                    onBack = { navController.popBackStack() }
+                )
             }
             composable(
                 route = Routes.CHAT,

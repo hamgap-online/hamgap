@@ -19,6 +19,25 @@ object DiscoverTargets {
     /** کلیدهای قابل انتخاب، به ترتیب نمایش در پنل مدیریت. */
     val all: List<String> = listOf(CHATS, CONTACTS, INVITE, PROFILE, SETTINGS)
 
+    /**
+     * آدرسی که مرورگر داخلی اپ می‌تواند باز کند؛ `null` یعنی مقصد یک اسکیم دیگر است
+     * (`tg:`، `mailto:`، `tel:` و مانند آن) و باید به اپ بیرونی سپرده شود.
+     *
+     * آدرس بدون پروتکل مثل `example.com` با https کامل می‌شود.
+     */
+    fun webUrlOf(target: String): String? {
+        val clean = target.trim()
+        if (clean.isEmpty()) return null
+        val scheme = SCHEME.find(clean)?.groupValues?.get(1)?.lowercase()
+        return when {
+            scheme == null -> "https://$clean"
+            scheme == "http" || scheme == "https" -> clean
+            // «example.com:8080/...» اسکیم نیست؛ پورت است.
+            PORT_LIKE.find(clean) != null -> "https://$clean"
+            else -> null
+        }
+    }
+
     /** مسیر اپ برای یک کلید داخلی؛ `null` یعنی این کلید جزو بخش‌های اپ نیست. */
     fun routeOf(target: String): String? = when (target.trim().lowercase()) {
         CHATS -> Routes.CHATS
@@ -28,4 +47,7 @@ object DiscoverTargets {
         SETTINGS -> Routes.SETTINGS
         else -> null
     }
+
+    private val SCHEME = Regex("^([a-zA-Z][a-zA-Z0-9+.\\-]*):")
+    private val PORT_LIKE = Regex("^[a-zA-Z][a-zA-Z0-9+.\\-]*:\\d")
 }

@@ -1,8 +1,5 @@
 package online.hamgap.app.ui.discover
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.People
@@ -93,7 +91,7 @@ import online.hamgap.app.util.fa
  *
  * محتوا از پنل مدیریت هم‌گپ می‌آید (بنرها و آیتم‌های Firestore)؛ تا وقتی چیزی آن‌جا
  * ساخته نشده، فهرست پیش‌فرض خود اپ نشان داده می‌شود. هر کارت یا آیکن یا به یک بخش
- * داخلی اپ می‌رود یا لینک بیرونی را در مرورگر باز می‌کند.
+ * داخلی اپ می‌رود یا لینکش را در مرورگر داخلی خود اپ باز می‌کند.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,6 +99,7 @@ fun DiscoverScreen(
     myName: String = "",
     myPhoto: String? = null,
     onOpenRoute: (String) -> Unit = {},
+    onOpenWeb: (url: String, title: String) -> Unit = { _, _ -> },
     viewModel: DiscoverViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -110,7 +109,12 @@ fun DiscoverScreen(
     val snackbar = remember { SnackbarHostState() }
     val cannotOpen = stringResource(R.string.discover_cannot_open)
 
-    fun openTarget(target: String, external: Boolean) {
+    /**
+     * باز کردن مقصد یک کارت. بخش‌های داخلی به مسیر خودشان می‌روند و لینک‌های وب در
+     * مرورگر داخلی اپ باز می‌شوند تا کاربر از هم‌گپ بیرون نیفتد؛ فقط اسکیم‌های دیگر
+     * (`tg:`، `mailto:`، `tel:`) به اپ بیرونی سپرده می‌شوند.
+     */
+    fun openTarget(target: String, external: Boolean, label: String) {
         val clean = target.trim()
         if (clean.isEmpty()) return
         val route = DiscoverTargets.routeOf(clean)
@@ -118,11 +122,16 @@ fun DiscoverScreen(
             onOpenRoute(route)
             return
         }
-        if (openLink(context, clean)) return
+        val web = DiscoverTargets.webUrlOf(clean)
+        if (web != null) {
+            onOpenWeb(web, label)
+            return
+        }
         if (route != null) {
             onOpenRoute(route)
             return
         }
+        if (openExternalApp(context, clean)) return
         scope.launch { snackbar.showSnackbar(cannotOpen) }
     }
 
@@ -179,13 +188,15 @@ fun DiscoverScreen(
                 if (state.searchActive) {
                     searchSection(
                         state = state,
-                        onOpen = { item -> openTarget(item.target, item.isExternal) }
+                        onOpen = { item -> openTarget(item.target, item.isExternal, item.name) }
                     )
                 } else {
                     contentSections(
                         state = state,
-                        onOpenBanner = { banner -> openTarget(banner.link, external = false) },
-                        onOpenItem = { item -> openTarget(item.target, item.isExternal) },
+                        onOpenBanner = { banner ->
+                            openTarget(banner.link, external = false, label = banner.title)
+                        },
+                        onOpenItem = { item -> openTarget(item.target, item.isExternal, item.name) },
                         onInvite = { onOpenRoute(Routes.INVITE) }
                     )
                 }
@@ -211,10 +222,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.contentSections(
 
     if (state.groups.isNotEmpty()) {
         item(key = "mini-title") {
-            SectionHeader(
-                title = stringResource(R.string.discover_miniapps),
-                subtitle = stringResource(R.string.discover_miniapps_hint)
-            )
+            SectionHeader(title = stringResource(R.string.discover_miniapps))
         }
         state.groups.forEach { group ->
             if (state.hasCategories && group.category.isNotBlank()) {
@@ -235,8 +243,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.contentSections(
                 subtitle = stringResource(R.string.discover_popular_hint)
             )
         }
-        items(items = state.popular.chunked(2), key = { row -> "pop-${row.firstOrNull()?.id}" }) { row ->
-            PopularRow(row = row, onOpen = onOpenItem)
+        items(items = state.popular, key = { item -> "pop-${item.id}" }) { item ->
+            PopularCard(item = item, onClick = { onOpenItem(item) })
         }
     }
 }
@@ -639,42 +647,35 @@ private fun MiniAppTile(item: DiscoverItem, modifier: Modifier = Modifier, onCli
     }
 }
 
+/**
+ * کارت «محبوب‌ترین‌ها»: تمام‌عرض و عمودی، درست مثل ردیف یک گفت‌وگو.
+ *
+ * هر ابزار یک کارت کامل برای خودش دارد و کارت‌ها یکی زیر دیگری می‌آیند: آیکن رنگی
+ * سمت راست، عنوان و توضیح کوتاه وسط و فلش ورود سمت چپ.
+ */
 @Composable
-private fun PopularRow(row: List<DiscoverItem>, onOpen: (DiscoverItem) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        row.forEach { item ->
-            PopularCard(
-                item = item,
-                modifier = Modifier.weight(1f),
-                onClick = { onOpen(item) }
-            )
-        }
-        repeat((POPULAR_COLUMNS - row.size).coerceAtLeast(0)) {
-            Spacer(Modifier.weight(1f))
-        }
-    }
-}
-
-/** کارت «محبوب‌ترین‌ها»: آیکن، عنوان، توضیح کوتاه و ورود به همان بخش. */
-@Composable
-private fun PopularCard(item: DiscoverItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun PopularCard(item: DiscoverItem, onClick: () -> Unit) {
     val tint = discoverColor(item.colorHex, MaterialTheme.colorScheme.primary)
     Surface(
-        modifier = modifier
+        modifier = Modifier
+            .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 1.dp
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(13.dp))
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(15.dp))
                     .background(tint.copy(alpha = 0.13f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -690,29 +691,36 @@ private fun PopularCard(item: DiscoverItem, modifier: Modifier = Modifier, onCli
                         imageVector = discoverIcon(item.iconKey),
                         contentDescription = null,
                         tint = tint,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(23.dp)
                     )
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = item.name,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (item.description.isNotBlank()) {
-                Spacer(Modifier.height(3.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = item.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    text = item.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (item.description.isNotBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = item.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
+            Icon(
+                imageVector = Icons.Outlined.ChevronLeft,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
@@ -896,28 +904,8 @@ private fun DrawerRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
-/**
- * باز کردن یک لینک بیرونی. آدرس بدون پروتکل با https باز می‌شود؛ اگر هیچ اپی
- * نتواند بازش کند `false` برمی‌گردد تا صفحه پیام مناسب نشان دهد.
- */
-private fun openLink(context: Context, raw: String): Boolean {
-    val link = raw.trim()
-    if (link.isEmpty()) return false
-    val normalized = when {
-        link.startsWith("http://") || link.startsWith("https://") -> link
-        link.startsWith("tg://") || link.startsWith("mailto:") || link.startsWith("tel:") -> link
-        else -> "https://$link"
-    }
-    return runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(normalized)))
-    }.isSuccess
-}
-
 /** چند مینی‌اپ در هر ردیف. */
 private const val COLUMNS = 4
-
-/** چند کارت محبوب در هر ردیف. */
-private const val POPULAR_COLUMNS = 2
 
 /** فاصله‌ی خودکار رفتن بنر به بعدی. */
 private const val BANNER_INTERVAL_MS = 5_000L
