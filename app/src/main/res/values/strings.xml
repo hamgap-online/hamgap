@@ -158,6 +158,12 @@
 
     <!-- مخاطبین، دعوت و افزودن مخاطب -->
     <string name="invite_friends">دعوت از دوستان</string>
+    <string name="contact_name">نام (الزامی)</string>
+    <string name="contact_last_name">نام خانوادگی (اختیاری)</string>
+    <string name="contact_name_required">نام مخاطب را بنویس.</string>
+    <string name="contact_sync_phone">همگام‌سازی مخاطب با تلفن همراه</string>
+    <string name="contact_add_via_qr">افزودن از طریق کد QR</string>
+    <string name="create_contact">ایجاد مخاطب</string>
     <string name="add_contact">افزودن مخاطب</string>
     <string name="my_contacts">مخاطبین من</string>
     <string name="search_username_hint">جست‌وجوی نام کاربری یا شماره…</string>

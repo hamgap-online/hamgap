@@ -3,15 +3,24 @@ package online.hamgap.app.ui.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.Errors
 import online.hamgap.app.data.OtpApi
 import online.hamgap.app.data.UserProfile
 
-/** Backs the "new contact" sheet: find one person by their exact number and open a chat. */
+/**
+ * Backs the "new contact" sheet.
+ *
+ * مثل تلگرام: نام و شماره گرفته می‌شود، شماره در هم‌گپ پیدا می‌شود و گفت‌وگو باز می‌شود.
+ * نامی که کاربر می‌نویسد روی خلاصه‌ی گفت‌وگوی خودش ذخیره می‌شود، پس همان اسمی است که بعداً
+ * در فهرست مخاطبین و گفت‌وگوها می‌بیند.
+ */
 class AddContactViewModel : ViewModel() {
     private val userRepository = ServiceLocator.userRepository
     private val chatRepository = ServiceLocator.chatRepository
@@ -28,9 +37,22 @@ class AddContactViewModel : ViewModel() {
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
 
-    /** Joins the country code and the number, then looks for that exact number. */
-    fun submit(countryCode: String, number: String) {
+    /** پروفایل خودم، برای نمایش کد QR داخل همین فرم. */
+    val myCard: StateFlow<UserProfile?> = userRepository.profiles
+        .map { all -> authRepository.currentUid?.let { all[it] } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** نام کامل مخاطب از نام و نام خانوادگی. */
+    fun fullName(name: String, lastName: String): String =
+        listOf(name.trim(), lastName.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+
+    fun submit(name: String, lastName: String, countryCode: String, number: String) {
         if (_state.value is State.Working) return
+        val display = fullName(name, lastName)
+        if (display.isBlank()) {
+            _state.value = State.Failed("نام مخاطب را بنویس")
+            return
+        }
         val phone = OtpApi.normalizePhone(countryCode + number)
         if (!OtpApi.looksLikePhone(phone)) {
             _state.value = State.Failed("شماره را با کد کشور و فقط با رقم بنویس")
@@ -43,7 +65,7 @@ class AddContactViewModel : ViewModel() {
         _state.value = State.Working
         viewModelScope.launch {
             userRepository.findByPhone(phone).fold(
-                onSuccess = { peer -> if (peer == null) notFound() else open(peer) },
+                onSuccess = { peer -> if (peer == null) notFound() else open(peer, display) },
                 onFailure = { _state.value = State.Failed(Errors.firestore(it)) }
             )
         }
@@ -53,9 +75,13 @@ class AddContactViewModel : ViewModel() {
         _state.value = State.Failed("کاربری با این شماره در هم‌گپ پیدا نشد. می‌توانی او را دعوت کنی.")
     }
 
-    private suspend fun open(peer: UserProfile) {
+    private suspend fun open(peer: UserProfile, savedName: String) {
         chatRepository.openDirectChat(peer).fold(
-            onSuccess = { chatId -> _state.value = State.Done(chatId, peer.uid) },
+            onSuccess = { chatId ->
+                // اسمی که کاربر انتخاب کرده، مثل مخاطب ذخیره‌شده در تلگرام، روی ردیف خودش می‌ماند.
+                chatRepository.renamePeer(chatId, savedName)
+                _state.value = State.Done(chatId, peer.uid)
+            },
             onFailure = {
                 _state.value = State.Failed(
                     it.message?.takeIf { m -> m.isNotBlank() } ?: Errors.firestore(it)

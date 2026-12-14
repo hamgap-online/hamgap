@@ -13,8 +13,8 @@ android {
         applicationId = "online.hamgap.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 17
-        versionName = "2.5"
+        versionCode = 18
+        versionName = "2.6"
 
         // فقط زبان‌های خود اپ؛ ترجمه‌های کتابخانه‌ها حذف می‌شوند.
         resourceConfigurations += listOf("fa", "en")

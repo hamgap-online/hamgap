@@ -125,6 +125,21 @@ class ChatRepository(
         chatId
     }
 
+    /**
+     * نامی که کاربر برای این مخاطب انتخاب کرده را روی ردیف خودش می‌نشاند.
+     *
+     * هر عضو خلاصه‌ی گفت‌وگوی خودش را دارد، پس این نام فقط برای همین کاربر دیده می‌شود و
+     * اسم پروفایل طرف مقابل را عوض نمی‌کند.
+     */
+    suspend fun renamePeer(chatId: String, name: String): Result<Unit> = runCatching {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        val clean = name.trim().take(60)
+        if (clean.isNotEmpty()) {
+            summaryRef(uid, chatId).set(mapOf("peerName" to clean), SetOptions.merge()).await()
+        }
+        Unit
+    }
+
     suspend fun sendText(
         chatId: String,
         peerUid: String,
