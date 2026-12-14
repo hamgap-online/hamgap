@@ -36,6 +36,13 @@ class PhoneLoginViewModel : ViewModel() {
     private val _wait = MutableStateFlow(0)
     val wait: StateFlow<Int> = _wait.asStateFlow()
 
+    /**
+     * هر بار که سرور کد را نادرست می‌داند یکی زیاد می‌شود. صفحه با دیدن تغییرش خانه‌های
+     * کد را خالی می‌کند تا کاربر مجبور نباشد شش رقم اشتباه را یکی‌یکی پاک کند.
+     */
+    private val _codeRejected = MutableStateFlow(0)
+    val codeRejected: StateFlow<Int> = _codeRejected.asStateFlow()
+
     private var timer: Job? = null
     private var phone: String = ""
 
@@ -124,7 +131,9 @@ class PhoneLoginViewModel : ViewModel() {
             val checked = OtpApi.verify(phone, digits)
             if (checked.isFailure) {
                 _busy.value = false
-                _error.value = checked.exceptionOrNull()?.message ?: "کد تأیید نشد"
+                val problem = checked.exceptionOrNull()
+                _error.value = problem?.message ?: "کد تأیید نشد"
+                if (problem is OtpApi.WrongCodeException) _codeRejected.value += 1
                 return@launch
             }
             val signedIn = authRepository.signInWithPhone(phone)

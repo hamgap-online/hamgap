@@ -91,6 +91,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
     val error by viewModel.error.collectAsStateWithLifecycle()
     val codeStep by viewModel.codeStep.collectAsStateWithLifecycle()
     val wait by viewModel.wait.collectAsStateWithLifecycle()
+    val rejected by viewModel.codeRejected.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
 
     var countryIso by rememberSaveable { mutableStateOf(DefaultCountry.iso) }
@@ -110,6 +111,12 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
             viewModel.reset()
             primed = true
         }
+    }
+
+    // کد نادرست: خانه‌ها همان لحظه خالی می‌شوند تا کاربر دوباره بنویسد، نه اینکه شش رقم
+    // اشتباه را یکی‌یکی پاک کند. پیام خطا سر جایش می‌ماند تا معلوم باشد چه شد.
+    LaunchedEffect(rejected) {
+        if (rejected > 0) code = ""
     }
 
     // «بعدی» اول کارت انتخاب روش را باز می‌کند؛ شماره‌ی ناقص کارت را باز نمی‌کند.
@@ -224,8 +231,11 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                     code = code,
                     enabled = !busy,
                     isError = error != null,
+                    resetKey = rejected,
                     onCode = { typed ->
                         code = typed
+                        // با اولین رقم تازه، پیام و کادر قرمز برداشته می‌شود.
+                        if (typed.isNotEmpty() && error != null) viewModel.clearMessages()
                         if (typed.length == OTP_LENGTH) verify(typed)
                     }
                 )
@@ -433,10 +443,16 @@ private fun OtpBoxes(
     code: String,
     enabled: Boolean,
     isError: Boolean,
+    resetKey: Int,
     onCode: (String) -> Unit
 ) {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    // بعد از خالی شدن خانه‌ها فوکوس و کیبورد برمی‌گردد تا کاربر بی‌درنگ دوباره بنویسد.
+    LaunchedEffect(resetKey, enabled) {
+        if (resetKey > 0 && enabled) focusRequester.requestFocus()
+    }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BasicTextField(

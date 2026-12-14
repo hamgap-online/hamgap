@@ -42,15 +42,26 @@ object OtpApi {
 
     /**
      * کد را بررسی می‌کند. سرور برای کد نادرست هم HTTP 200 برمی‌گرداند، پس همیشه
-     * فیلد verified خوانده می‌شود و نه موفق بودن درخواست.
+     * فیلد verified خوانده می‌شود و نه موفق بودن درخواست. وقتی خودِ کد رد شود
+     * [WrongCodeException] بالا می‌آید تا صفحه بداند خانه‌ها را خالی کند؛ خطای شبکه،
+     * شلوغی سرور و «کمی صبر کن» این نشانه را نمی‌سازند و کد نوشته‌شده را نگه می‌دارند.
      */
     suspend fun verify(phone: String, code: String): Result<Unit> = runCatching {
         val answer = post(
             "verify",
             JSONObject().put("phone", normalizePhone(phone)).put("code", code.filter { it in '0'..'9' })
         )
-        if (!answer.optBoolean("verified")) throw IllegalStateException(message(answer))
+        if (!answer.optBoolean("verified")) {
+            val text = message(answer)
+            val status = answer.optInt(STATUS, 0)
+            val rejected = status in 200..499 && status != 429
+            if (rejected) throw WrongCodeException(text)
+            throw IllegalStateException(text)
+        }
     }
+
+    /** کد از نظر سرور نادرست است؛ تنها حالتی که صفحه باید خانه‌های کد را خالی کند. */
+    class WrongCodeException(message: String) : IllegalStateException(message)
 
     /** پیام فارسی سرور را برمی‌گرداند؛ فقط وقتی سرور چیزی نگفته باشد خودمان می‌سازیم. */
     private fun message(answer: JSONObject): String {
