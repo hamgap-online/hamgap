@@ -65,6 +65,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import online.hamgap.app.R
 import online.hamgap.app.ui.components.Avatar
+import online.hamgap.app.ui.components.bottomBarSpace
 import online.hamgap.app.ui.components.ProfileActionTile
 import online.hamgap.app.ui.components.ProfileInfoCard
 import online.hamgap.app.ui.components.ProfileInfoEntry
@@ -150,7 +151,7 @@ fun ProfileScreen(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
-                    .padding(top = 8.dp, bottom = 20.dp),
+                    .padding(top = 8.dp, bottom = bottomBarSpace() + 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
             // عکس دایره‌ای پروفایل؛ لمس آن عکس را عوض می‌کند.

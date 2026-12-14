@@ -46,6 +46,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.platform.LocalContext
 import online.hamgap.app.ui.components.UpdateBanner
+import online.hamgap.app.ui.components.bottomBarSpace
 import online.hamgap.app.ui.update.UpdateViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -185,7 +186,7 @@ fun ChatListScreen(
                 )
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 8.dp)
+                    contentPadding = PaddingValues(bottom = bottomBarSpace() + 8.dp)
                 ) {
                     items(state.items, key = { it.chat.chatId }) { row ->
                         ChatRow(

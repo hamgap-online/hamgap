@@ -8,6 +8,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateBottomPadding
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import online.hamgap.app.R
@@ -67,6 +71,14 @@ val bottomTabs = listOf(
 )
 
 /**
+ * فضای خالی پایین لیست‌ها تا آخرین کارت زیر نوار تب شناور نماند. نوار روی محتوا
+ * می‌نشیند (نه در جای جدا)، پس خود لیست باید این فاصله را برای خودش بگذارد.
+ */
+@Composable
+fun bottomBarSpace(): Dp =
+    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 84.dp
+
+/**
  * Floating tab bar in the spirit of the Mini Bot app: a small soft pill that hovers
  * above the system navigation bar, with a tinted pill that slides under the active tab.
  * The right-most tab is the profile photo.
@@ -77,12 +89,13 @@ fun HamgapBottomBar(
     myName: String,
     myPhoto: String?,
     chatsBadge: Int,
-    onSelect: (String) -> Unit
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val selectedIndex = bottomTabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             // A slightly narrower pill than the screen: the four slots shrink with it.

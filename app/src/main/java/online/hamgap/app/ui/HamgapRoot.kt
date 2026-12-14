@@ -111,137 +111,141 @@ private fun MainNav(uid: String) {
         openTab(Routes.CHATS)
     }
 
+    // نوار تب دیگر در جای مخصوص خودش نیست: روی محتوا شناور است تا لیست‌ها از
+    // زیرش رد شوند و لبه‌ی بریده‌شده‌ای بالای نوار نماند.
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            NavHost(
+                navController = navController,
+                startDestination = Routes.CHATS,
+                modifier = Modifier.padding(padding),
+                enterTransition = { fadeIn(tween(150)) },
+                exitTransition = { fadeOut(tween(120)) },
+                popEnterTransition = { fadeIn(tween(150)) },
+                popExitTransition = { fadeOut(tween(120)) }
+            ) {
+                composable(Routes.CHATS) {
+                    ChatListScreen(
+                        onOpenChat = { chatId, peerUid ->
+                            navController.navigate(Routes.chat(chatId, peerUid))
+                        },
+                        onNewChat = { openTab(Routes.CONTACTS) }
+                    )
+                }
+                composable(Routes.CONTACTS) {
+                    NewChatScreen(
+                        onOpenChat = { chatId, peerUid ->
+                            navController.navigate(Routes.chat(chatId, peerUid))
+                        },
+                        onInvite = { navController.navigate(Routes.INVITE) }
+                    )
+                }
+                composable(Routes.INVITE) {
+                    InviteScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.DISCOVER) {
+                    DiscoverScreen(
+                        myName = myName,
+                        myPhoto = myProfile?.photoUrl,
+                        onOpenRoute = { target ->
+                            if (Routes.tabs.any { it == target }) openTab(target)
+                            else navController.navigate(target)
+                        },
+                        // لینک مینی‌اپ‌ها در مرورگر داخلی خود اپ باز می‌شود، نه در کروم.
+                        onOpenWeb = { url, title -> navController.navigate(Routes.miniApp(url, title)) }
+                    )
+                }
+                composable(Routes.SETTINGS) {
+                    SettingsScreen(
+                        onBack = { navController.popBackStack() },
+                        onEditInfo = { navController.navigate(Routes.EDIT_INFO) }
+                    )
+                }
+                composable(Routes.PROFILE) {
+                    ProfileScreen(
+                        onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                        onEditInfo = { navController.navigate(Routes.EDIT_INFO) }
+                    )
+                }
+                composable(Routes.EDIT_INFO) {
+                    EditInfoScreen(
+                        onBack = { navController.popBackStack() },
+                        onEditUsername = { navController.navigate(Routes.USERNAME) }
+                    )
+                }
+                composable(Routes.USERNAME) {
+                    UsernameScreen(onBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.MINI_APP,
+                    enterTransition = {
+                        slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(240))
+                    },
+                    exitTransition = { fadeOut(tween(120)) },
+                    popEnterTransition = { fadeIn(tween(150)) },
+                    popExitTransition = {
+                        slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(200))
+                    }
+                ) { entry ->
+                    MiniAppScreen(
+                        url = entry.arguments?.getString("url").orEmpty(),
+                        title = entry.arguments?.getString("title").orEmpty(),
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(
+                    route = Routes.CHAT,
+                    enterTransition = {
+                        slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(240))
+                    },
+                    exitTransition = { fadeOut(tween(120)) },
+                    popEnterTransition = { fadeIn(tween(150)) },
+                    popExitTransition = {
+                        slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(200))
+                    }
+                ) { entry ->
+                    ChatScreen(
+                        chatId = entry.arguments?.getString("chatId").orEmpty(),
+                        peerUid = entry.arguments?.getString("peerUid").orEmpty(),
+                        onBack = { navController.popBackStack() },
+                        // لمس کارت بالای گفت‌وگو پروفایل همان کاربر را باز می‌کند.
+                        onOpenProfile = {
+                            navController.navigate(
+                                Routes.peerProfile(entry.arguments?.getString("peerUid").orEmpty())
+                            )
+                        }
+                    )
+                }
+                composable(
+                    route = Routes.PEER_PROFILE,
+                    enterTransition = {
+                        slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(240))
+                    },
+                    exitTransition = { fadeOut(tween(120)) },
+                    popEnterTransition = { fadeIn(tween(150)) },
+                    popExitTransition = {
+                        slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(200))
+                    }
+                ) { entry ->
+                    PeerProfileScreen(
+                        peerUid = entry.arguments?.getString("peerUid").orEmpty(),
+                        onBack = { navController.popBackStack() },
+                        onMessage = { navController.popBackStack() }
+                    )
+                }
+            }
+
             if (showBar) {
                 HamgapBottomBar(
                     currentRoute = route,
                     myName = myName,
                     myPhoto = myProfile?.photoUrl,
                     chatsBadge = unreadTotal,
-                    onSelect = { openTab(it) }
-                )
-            }
-        }
-    ) { padding ->
-        NavHost(
-            navController = navController,
-            startDestination = Routes.CHATS,
-            modifier = Modifier.padding(padding),
-            enterTransition = { fadeIn(tween(150)) },
-            exitTransition = { fadeOut(tween(120)) },
-            popEnterTransition = { fadeIn(tween(150)) },
-            popExitTransition = { fadeOut(tween(120)) }
-        ) {
-            composable(Routes.CHATS) {
-                ChatListScreen(
-                    onOpenChat = { chatId, peerUid ->
-                        navController.navigate(Routes.chat(chatId, peerUid))
-                    },
-                    onNewChat = { openTab(Routes.CONTACTS) }
-                )
-            }
-            composable(Routes.CONTACTS) {
-                NewChatScreen(
-                    onOpenChat = { chatId, peerUid ->
-                        navController.navigate(Routes.chat(chatId, peerUid))
-                    },
-                    onInvite = { navController.navigate(Routes.INVITE) }
-                )
-            }
-            composable(Routes.INVITE) {
-                InviteScreen(onBack = { navController.popBackStack() })
-            }
-            composable(Routes.DISCOVER) {
-                DiscoverScreen(
-                    myName = myName,
-                    myPhoto = myProfile?.photoUrl,
-                    onOpenRoute = { target ->
-                        if (Routes.tabs.any { it == target }) openTab(target)
-                        else navController.navigate(target)
-                    },
-                    // لینک مینی‌اپ‌ها در مرورگر داخلی خود اپ باز می‌شود، نه در کروم.
-                    onOpenWeb = { url, title -> navController.navigate(Routes.miniApp(url, title)) }
-                )
-            }
-            composable(Routes.SETTINGS) {
-                SettingsScreen(
-                    onBack = { navController.popBackStack() },
-                    onEditInfo = { navController.navigate(Routes.EDIT_INFO) }
-                )
-            }
-            composable(Routes.PROFILE) {
-                ProfileScreen(
-                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                    onEditInfo = { navController.navigate(Routes.EDIT_INFO) }
-                )
-            }
-            composable(Routes.EDIT_INFO) {
-                EditInfoScreen(
-                    onBack = { navController.popBackStack() },
-                    onEditUsername = { navController.navigate(Routes.USERNAME) }
-                )
-            }
-            composable(Routes.USERNAME) {
-                UsernameScreen(onBack = { navController.popBackStack() })
-            }
-            composable(
-                route = Routes.MINI_APP,
-                enterTransition = {
-                    slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(240))
-                },
-                exitTransition = { fadeOut(tween(120)) },
-                popEnterTransition = { fadeIn(tween(150)) },
-                popExitTransition = {
-                    slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(200))
-                }
-            ) { entry ->
-                MiniAppScreen(
-                    url = entry.arguments?.getString("url").orEmpty(),
-                    title = entry.arguments?.getString("title").orEmpty(),
-                    onBack = { navController.popBackStack() }
-                )
-            }
-            composable(
-                route = Routes.CHAT,
-                enterTransition = {
-                    slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(240))
-                },
-                exitTransition = { fadeOut(tween(120)) },
-                popEnterTransition = { fadeIn(tween(150)) },
-                popExitTransition = {
-                    slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(200))
-                }
-            ) { entry ->
-                ChatScreen(
-                    chatId = entry.arguments?.getString("chatId").orEmpty(),
-                    peerUid = entry.arguments?.getString("peerUid").orEmpty(),
-                    onBack = { navController.popBackStack() },
-                    // لمس کارت بالای گفت‌وگو پروفایل همان کاربر را باز می‌کند.
-                    onOpenProfile = {
-                        navController.navigate(
-                            Routes.peerProfile(entry.arguments?.getString("peerUid").orEmpty())
-                        )
-                    }
-                )
-            }
-            composable(
-                route = Routes.PEER_PROFILE,
-                enterTransition = {
-                    slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(240))
-                },
-                exitTransition = { fadeOut(tween(120)) },
-                popEnterTransition = { fadeIn(tween(150)) },
-                popExitTransition = {
-                    slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(200))
-                }
-            ) { entry ->
-                PeerProfileScreen(
-                    peerUid = entry.arguments?.getString("peerUid").orEmpty(),
-                    onBack = { navController.popBackStack() },
-                    onMessage = { navController.popBackStack() }
+                    onSelect = { openTab(it) },
+                    modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }
         }

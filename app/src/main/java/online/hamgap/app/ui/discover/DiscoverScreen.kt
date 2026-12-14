@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -59,6 +60,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -83,6 +85,7 @@ import online.hamgap.app.R
 import online.hamgap.app.data.DiscoverBanner
 import online.hamgap.app.data.DiscoverItem
 import online.hamgap.app.ui.components.Avatar
+import online.hamgap.app.ui.components.bottomBarSpace
 import online.hamgap.app.ui.nav.Routes
 import online.hamgap.app.util.fa
 
@@ -173,15 +176,14 @@ fun DiscoverScreen(
                 )
             }
         ) { padding ->
+            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
                     top = 4.dp,
-                    bottom = 28.dp
+                    bottom = bottomBarSpace() + 20.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -200,6 +202,29 @@ fun DiscoverScreen(
                         onInvite = { onOpenRoute(Routes.INVITE) }
                     )
                 }
+            }
+
+            // نوار محوشدگی پایین صفحه، به همان نرمیِ نوار پایین چت: لیست‌ها از زیر
+            // نوار تب شناور رد می‌شوند و لبه‌ی بریده دیده نمی‌شود.
+            val background = MaterialTheme.colorScheme.background
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(bottomBarSpace() + 48.dp)
+                    .drawBehind {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0f to Color.Transparent,
+                                    0.45f to background.copy(alpha = 0.42f),
+                                    0.75f to background.copy(alpha = 0.82f),
+                                    1f to background.copy(alpha = 0.97f)
+                                )
+                            )
+                        )
+                    }
+            )
             }
         }
     }
@@ -224,14 +249,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.contentSections(
         item(key = "mini-title") {
             SectionHeader(title = stringResource(R.string.discover_miniapps))
         }
-        state.groups.forEach { group ->
+        state.groups.forEachIndexed { index, group ->
             if (state.hasCategories && group.category.isNotBlank()) {
-                item(key = "cat-${group.category}") {
+                item(key = "cat-$index") {
                     CategoryLabel(text = group.category)
                 }
             }
-            items(items = group.items.chunked(4), key = { row -> "row-${row.firstOrNull()?.id}" }) { row ->
-                MiniAppRow(row = row, onOpen = onOpenItem)
+            // همه‌ی مینی‌اپ‌های یک دسته در یک ردیف، کنار هم و افقی اسکرول می‌شوند.
+            item(key = "mini-$index") {
+                MiniAppStrip(items = group.items, onOpen = onOpenItem)
             }
         }
     }
@@ -582,21 +608,20 @@ private fun CategoryLabel(text: String) {
     }
 }
 
+/** ردیف افقی مینی‌اپ‌ها؛ همه کنار هم و با اسکرول افقی. */
 @Composable
-private fun MiniAppRow(row: List<DiscoverItem>, onOpen: (DiscoverItem) -> Unit) {
-    Row(
+private fun MiniAppStrip(items: List<DiscoverItem>, onOpen: (DiscoverItem) -> Unit) {
+    LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = 2.dp)
     ) {
-        row.forEach { item ->
+        items(items = items, key = { item -> item.id }) { item ->
             MiniAppTile(
                 item = item,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.width(76.dp),
                 onClick = { onOpen(item) }
             )
-        }
-        repeat((COLUMNS - row.size).coerceAtLeast(0)) {
-            Spacer(Modifier.weight(1f))
         }
     }
 }
@@ -905,7 +930,6 @@ private fun DrawerRow(icon: ImageVector, label: String, onClick: () -> Unit) {
 }
 
 /** چند مینی‌اپ در هر ردیف. */
-private const val COLUMNS = 4
 
 /** فاصله‌ی خودکار رفتن بنر به بعدی. */
 private const val BANNER_INTERVAL_MS = 5_000L
