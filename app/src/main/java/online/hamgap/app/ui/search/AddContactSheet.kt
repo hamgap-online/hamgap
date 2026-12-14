@@ -390,9 +390,11 @@ private fun PhoneField(
                         .padding(horizontal = 12.dp),
                     decorationBox = { inner ->
                         Box(contentAlignment = Alignment.CenterStart) {
-                            if (number.isEmpty()) {
+                            // به‌جای راهنمای «بدون صفر اول»، نمونه‌ی شماره‌ی همان کشور با
+                            // صفر محلی نشان داده می‌شود؛ خودِ ارسال صفرها را حذف می‌کند.
+                            if (number.isEmpty() && country.sample.isNotBlank()) {
                                 Text(
-                                    text = stringResource(R.string.phone_hint),
+                                    text = country.sample,
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

@@ -300,10 +300,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.contentSections(
 
     if (state.popular.isNotEmpty()) {
         insetItem(key = "popular-title") {
-            SectionHeader(
-                title = stringResource(R.string.discover_popular),
-                subtitle = stringResource(R.string.discover_popular_hint)
-            )
+            SectionHeader(title = stringResource(R.string.discover_popular))
         }
         insetItems(rows = state.popular, key = { item -> "pop-${item.id}" }) { item ->
             PopularCard(item = item, onClick = { onOpenItem(item) })
@@ -795,7 +792,7 @@ private fun PopularCard(item: DiscoverItem, onClick: () -> Unit) {
 private fun SearchResultRow(item: DiscoverItem, onOpen: (DiscoverItem) -> Unit) {
     val tint = discoverColor(item.colorHex, MaterialTheme.colorScheme.primary)
     val hint = item.category.ifBlank {
-        if (item.isPopular) stringResource(R.string.discover_popular) else stringResource(R.string.discover_miniapps)
+        if (item.isPopular) stringResource(R.string.discover_popular_tag) else stringResource(R.string.discover_miniapps)
     }
     Surface(
         modifier = Modifier

@@ -41,7 +41,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
@@ -361,7 +361,7 @@ private fun EdgeRefreshPanel(
                     )
                     Spacer(Modifier.height(8.dp))
                     EdgeActionButton(
-                        icon = Icons.Outlined.Close,
+                        icon = Icons.AutoMirrored.Outlined.ExitToApp,
                         label = stringResource(R.string.miniapp_close),
                         onClick = onClose
                     )
