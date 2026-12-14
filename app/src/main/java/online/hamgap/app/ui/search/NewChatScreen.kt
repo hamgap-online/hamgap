@@ -1,6 +1,7 @@
 package online.hamgap.app.ui.search
 
 import online.hamgap.app.ui.components.VerifiedName
+import online.hamgap.app.ui.components.bottomBarSpace
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -120,13 +121,17 @@ fun NewChatScreen(
             )
         },
         floatingActionButton = {
-            // Hangs just above the floating tab bar with a few dp of air, on the start side.
+            // دکمه باید بالای نوار تب شناور بنشیند، نه زیر آن. Scaffold این صفحه با
+            // WindowInsets صفر کار می‌کند، پس دکمه را تا لبه‌ی پایین می‌بُرد و روی
+            // گوشی‌های سه‌دکمه‌ای زیر دکمه‌های ناوبری خود گوشی گم می‌شد. حالا به
+            // اندازه‌ی نوار تب (به‌علاوه‌ی نوار ناوبری گوشی) بالا می‌آید.
+            val lift = bottomBarSpace() - 20.dp
             FloatingActionButton(
                 onClick = { showAdd = true },
                 shape = CircleShape,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.offset(y = 2.dp)
+                modifier = Modifier.offset(y = -lift)
             ) {
                 Icon(Icons.Outlined.PersonAdd, contentDescription = stringResource(R.string.add_contact))
             }
@@ -170,7 +175,7 @@ fun NewChatScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 92.dp)
+                        contentPadding = PaddingValues(bottom = bottomBarSpace() + 8.dp)
                     ) {
                         item(key = "invite") {
                             ShortcutRow(
@@ -277,7 +282,7 @@ private fun SearchBody(
         )
         else -> LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 92.dp)
+            contentPadding = PaddingValues(bottom = bottomBarSpace() + 8.dp)
         ) {
             item(key = "header") {
                 Text(

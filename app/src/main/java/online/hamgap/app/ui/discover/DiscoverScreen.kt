@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -179,9 +180,10 @@ fun DiscoverScreen(
             Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
+                // حاشیه‌ی افقی عمداً صفر است: اگر LazyColumn خودش حاشیه بگذارد، ردیف‌های
+                // افقی (بنر و مینی‌اپ‌ها) هم پیش از لبه‌ی گوشی بُریده می‌شوند. هر آیتم
+                // حاشیه‌ی خودش را می‌گذارد و ردیف‌های افقی تا لبه‌ی واقعی صفحه می‌روند.
                 contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
                     top = 4.dp,
                     bottom = bottomBarSpace() + 20.dp
                 ),
@@ -230,6 +232,39 @@ fun DiscoverScreen(
     }
 }
 
+/**
+ * حاشیه‌ی افقی محتوای صفحه.
+ *
+ * ردیف‌های افقی (بنر و مینی‌اپ‌ها) این حاشیه را برای خودشان می‌گذارند و خودشان
+ * تمام‌عرض می‌مانند، تا ناحیه‌ی اسکرولشان تا لبه‌ی واقعی گوشی برود.
+ */
+private val ContentInset = 16.dp
+
+/** یک آیتم تمام‌عرض معمولی: محتوا با حاشیه‌ی افقی استاندارد صفحه. */
+private fun androidx.compose.foundation.lazy.LazyListScope.insetItem(
+    key: String,
+    content: @Composable () -> Unit
+) {
+    item(key = key) {
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = ContentInset)) {
+            content()
+        }
+    }
+}
+
+/** چند آیتم معمولی پشت سر هم (محبوب‌ترین‌ها، نتایج جست‌وجو) با همان حاشیه. */
+private fun <T> androidx.compose.foundation.lazy.LazyListScope.insetItems(
+    rows: List<T>,
+    key: ((T) -> Any)? = null,
+    content: @Composable (T) -> Unit
+) {
+    items(items = rows, key = key) { row ->
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = ContentInset)) {
+            content(row)
+        }
+    }
+}
+
 /** بنر، دسته‌ها و محبوب‌ترین‌ها؛ حالت عادی صفحه. */
 private fun androidx.compose.foundation.lazy.LazyListScope.contentSections(
     state: DiscoverUiState,
@@ -237,21 +272,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.contentSections(
     onOpenItem: (DiscoverItem) -> Unit,
     onInvite: () -> Unit
 ) {
-    item(key = "banner") {
-        if (state.banners.isNotEmpty()) {
+    if (state.banners.isNotEmpty()) {
+        // بنر تا لبه‌ی صفحه می‌رود؛ حاشیه‌اش را خودِ صفحه‌گردان از داخل می‌گذارد.
+        item(key = "banner") {
             BannerPager(banners = state.banners, onOpen = onOpenBanner)
-        } else {
-            DiscoverHeroCard(onClick = onInvite)
         }
+    } else {
+        insetItem(key = "banner") { DiscoverHeroCard(onClick = onInvite) }
     }
 
     if (state.groups.isNotEmpty()) {
-        item(key = "mini-title") {
+        insetItem(key = "mini-title") {
             SectionHeader(title = stringResource(R.string.discover_miniapps))
         }
         state.groups.forEachIndexed { index, group ->
             if (state.hasCategories && group.category.isNotBlank()) {
-                item(key = "cat-$index") {
+                insetItem(key = "cat-$index") {
                     CategoryLabel(text = group.category)
                 }
             }
@@ -263,13 +299,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.contentSections(
     }
 
     if (state.popular.isNotEmpty()) {
-        item(key = "popular-title") {
+        insetItem(key = "popular-title") {
             SectionHeader(
                 title = stringResource(R.string.discover_popular),
                 subtitle = stringResource(R.string.discover_popular_hint)
             )
         }
-        items(items = state.popular, key = { item -> "pop-${item.id}" }) { item ->
+        insetItems(rows = state.popular, key = { item -> "pop-${item.id}" }) { item ->
             PopularCard(item = item, onClick = { onOpenItem(item) })
         }
     }
@@ -280,7 +316,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchSection(
     state: DiscoverUiState,
     onOpen: (DiscoverItem) -> Unit
 ) {
-    item(key = "search-title") {
+    insetItem(key = "search-title") {
         SectionHeader(
             title = stringResource(R.string.discover_results),
             subtitle = if (state.results.isEmpty()) null else {
@@ -289,9 +325,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchSection(
         )
     }
     if (state.results.isEmpty()) {
-        item(key = "search-empty") { SearchEmptyCard() }
+        insetItem(key = "search-empty") { SearchEmptyCard() }
     } else {
-        items(items = state.results) { item ->
+        insetItems(rows = state.results) { item ->
             SearchResultRow(item = item, onOpen = onOpen)
         }
     }
@@ -418,6 +454,9 @@ private fun BannerPager(
         HorizontalPager(
             state = pagerState,
             pageSpacing = 10.dp,
+            // صفحه‌گردان تمام‌عرض است و حاشیه را از داخل می‌گذارد؛ پس کارت‌ها هنگام
+            // ورق زدن دقیقاً تا لبه‌ی گوشی می‌روند و از وسط صفحه بریده نمی‌شوند.
+            contentPadding = PaddingValues(horizontal = ContentInset),
             modifier = Modifier.fillMaxWidth()
         ) { page ->
             BannerCard(banner = banners[page], onClick = { onOpen(banners[page]) })
@@ -614,7 +653,9 @@ private fun MiniAppStrip(items: List<DiscoverItem>, onOpen: (DiscoverItem) -> Un
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(horizontal = 2.dp)
+        // ردیف تمام‌عرض است و حاشیه را از داخل می‌گذارد تا کاشی‌ها تا لبه‌ی گوشی
+        // اسکرول شوند، نه تا یک خط ثابت وسط صفحه.
+        contentPadding = PaddingValues(horizontal = ContentInset)
     ) {
         items(items = items, key = { item -> item.id }) { item ->
             MiniAppTile(
@@ -861,6 +902,7 @@ private fun DiscoverDrawer(name: String, photoUrl: String?, onNavigate: (String)
         modifier = Modifier
             .fillMaxHeight()
             .fillMaxWidth()
+            .navigationBarsPadding()
             .padding(vertical = 20.dp)
     ) {
         Row(
