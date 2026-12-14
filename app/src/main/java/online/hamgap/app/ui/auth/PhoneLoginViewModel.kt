@@ -44,6 +44,23 @@ class PhoneLoginViewModel : ViewModel() {
         _info.value = null
     }
 
+    /**
+     * Clears the whole form. The page calls this whenever it opens from scratch, for example
+     * right after signing out: the ViewModel outlives the page, so without it the last session
+     * left the code step on screen with a button still waiting for an answer, which looked
+     * exactly like the app had frozen.
+     */
+    fun reset() {
+        timer?.cancel()
+        timer = null
+        phone = ""
+        _busy.value = false
+        _error.value = null
+        _info.value = null
+        _codeStep.value = false
+        _wait.value = 0
+    }
+
     /** Back to the number field, so a typo can be fixed without leaving the page. */
     fun backToNumber() {
         timer?.cancel()

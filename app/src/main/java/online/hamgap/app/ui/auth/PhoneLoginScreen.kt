@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,6 +67,17 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
     var countryCode by rememberSaveable { mutableStateOf("93") }
     var number by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
+
+    // هر بار که این صفحه از نو باز می‌شود (مثلاً بلافاصله بعد از خروج از حساب) فرم خالی
+    // است و مستقیم روی قدم شماره می‌ایستد. چرخاندن گوشی این پرچم را از دست نمی‌دهد، پس
+    // کد نیمه‌نوشته با چرخش پاک نمی‌شود.
+    var primed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!primed) {
+            viewModel.reset()
+            primed = true
+        }
+    }
 
     val send = {
         focus.clearFocus()
