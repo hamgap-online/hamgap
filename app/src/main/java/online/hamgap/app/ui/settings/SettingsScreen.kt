@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +41,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -79,6 +81,7 @@ import online.hamgap.app.ui.theme.LocalThemeMode
 import online.hamgap.app.ui.theme.LocalThemeModeSetter
 import online.hamgap.app.ui.theme.ThemeMode
 import online.hamgap.app.ui.theme.label
+import online.hamgap.app.ui.update.UpdateViewModel
 import online.hamgap.app.util.fa
 import online.hamgap.app.util.readHideLastSeen
 import online.hamgap.app.util.writeHideLastSeen
@@ -99,7 +102,8 @@ private val Grey = Color(0xFF64748B)
 fun SettingsScreen(
     onBack: () -> Unit,
     onEditInfo: () -> Unit = {},
-    profileViewModel: ProfileViewModel = viewModel()
+    profileViewModel: ProfileViewModel = viewModel(),
+    updateViewModel: UpdateViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -113,6 +117,21 @@ fun SettingsScreen(
     val setThemeMode = LocalThemeModeSetter.current
     var hideLastSeen by remember { mutableStateOf(readHideLastSeen(context)) }
 
+    val updateRelease by updateViewModel.release.collectAsStateWithLifecycle()
+    val updateMandatory by updateViewModel.mandatory.collectAsStateWithLifecycle()
+    val updateChecking by updateViewModel.checking.collectAsStateWithLifecycle()
+    val updateProgress by updateViewModel.progress.collectAsStateWithLifecycle()
+    val updateMessage by updateViewModel.message.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) { updateViewModel.check(context) }
+    LaunchedEffect(updateMessage) {
+        updateMessage?.let {
+            snackbar.showSnackbar(it)
+            updateViewModel.clearMessage()
+        }
+    }
+
+    var updateDialog by remember { mutableStateOf(false) }
     var themeDialog by remember { mutableStateOf(false) }
     var privacyDialog by remember { mutableStateOf(false) }
     var aboutDialog by remember { mutableStateOf(false) }
@@ -144,6 +163,13 @@ fun SettingsScreen(
         if (username.isBlank()) "" else "@" + username,
         phone
     ).filter { it.isNotBlank() }.joinToString(" · ")
+
+    val availableUpdate = updateRelease
+    val updateSubtitle = when {
+        updateChecking -> stringResource(R.string.update_checking)
+        availableUpdate != null -> stringResource(R.string.update_available_body, availableUpdate.versionName)
+        else -> stringResource(R.string.update_latest)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -298,6 +324,14 @@ fun SettingsScreen(
                 )
                 Divider()
                 SettingsTile(
+                    icon = Icons.Outlined.SystemUpdate,
+                    tint = Blue,
+                    title = stringResource(R.string.update_title),
+                    subtitle = updateSubtitle,
+                    onClick = { updateDialog = true }
+                )
+                Divider()
+                SettingsTile(
                     icon = Icons.Outlined.Info,
                     tint = Grey,
                     title = stringResource(R.string.about),
@@ -403,6 +437,94 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { aboutDialog = false }) { Text(stringResource(R.string.close)) }
+            }
+        )
+    }
+
+    if (updateDialog) {
+        AlertDialog(
+            onDismissRequest = { updateDialog = false },
+            title = { Text(stringResource(R.string.update_title)) },
+            text = {
+                Column {
+                    Text(
+                        text = stringResource(R.string.update_current, version),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (availableUpdate != null) {
+                        Text(
+                            text = stringResource(
+                                R.string.update_available_body,
+                                availableUpdate.versionName
+                            ),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        if (availableUpdate.notes.isNotBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = availableUpdate.notes,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (updateProgress >= 0) {
+                            Spacer(Modifier.height(10.dp))
+                            LinearProgressIndicator(
+                                progress = { updateProgress.coerceIn(0, 100) / 100f },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(
+                                    R.string.update_downloading,
+                                    updateProgress.coerceIn(0, 100)
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = if (updateChecking) {
+                                stringResource(R.string.update_checking)
+                            } else {
+                                stringResource(R.string.update_latest)
+                            },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    if (updateMandatory && availableUpdate != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.update_mandatory_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                if (availableUpdate != null) {
+                    TextButton(
+                        onClick = { updateViewModel.update(context) },
+                        enabled = updateProgress < 0
+                    ) {
+                        Text(stringResource(R.string.update_now))
+                    }
+                } else {
+                    TextButton(onClick = { updateDialog = false }) {
+                        Text(stringResource(R.string.close))
+                    }
+                }
+            },
+            dismissButton = {
+                if (availableUpdate != null) {
+                    TextButton(onClick = { updateDialog = false }) {
+                        Text(stringResource(R.string.update_later))
+                    }
+                }
             }
         )
     }

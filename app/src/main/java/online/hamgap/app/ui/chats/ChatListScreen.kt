@@ -42,6 +42,11 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.platform.LocalContext
+import online.hamgap.app.ui.components.UpdateBanner
+import online.hamgap.app.ui.update.UpdateViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,10 +75,26 @@ import online.hamgap.app.util.formatChatTime
 fun ChatListScreen(
     onOpenChat: (String, String) -> Unit,
     onNewChat: () -> Unit,
-    viewModel: ChatListViewModel = viewModel()
+    viewModel: ChatListViewModel = viewModel(),
+    updateViewModel: UpdateViewModel = viewModel()
 ) {
     val state by viewModel.rows.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val updateRelease by updateViewModel.release.collectAsStateWithLifecycle()
+    val updateMandatory by updateViewModel.mandatory.collectAsStateWithLifecycle()
+    val updateDismissed by updateViewModel.dismissed.collectAsStateWithLifecycle()
+    val updateProgress by updateViewModel.progress.collectAsStateWithLifecycle()
+    val updateMessage by updateViewModel.message.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) { updateViewModel.check(context) }
+    LaunchedEffect(updateMessage) {
+        updateMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            updateViewModel.clearMessage()
+        }
+    }
     var searching by rememberSaveable { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<ChatRowUi?>(null) }
     val focus = remember { FocusRequester() }
@@ -84,6 +105,7 @@ fun ChatListScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -126,7 +148,20 @@ fun ChatListScreen(
             )
         }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            val update = updateRelease
+            if (update != null && !updateDismissed) {
+                UpdateBanner(
+                    versionName = update.versionName,
+                    mandatory = updateMandatory,
+                    downloading = updateProgress >= 0,
+                    progress = updateProgress,
+                    onUpdate = { updateViewModel.update(context) },
+                    onDismiss = { updateViewModel.dismiss(context) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when {
                 state.error != null -> EmptyState(
                     icon = Icons.Outlined.ErrorOutline,
@@ -162,6 +197,7 @@ fun ChatListScreen(
                     }
                 }
             }
+            }
         }
     }
 
@@ -183,6 +219,22 @@ fun ChatListScreen(
             },
             dismissButton = {
                 TextButton(onClick = { toDelete = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
+    val blockingUpdate = updateRelease
+    if (updateMandatory && blockingUpdate != null) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text(stringResource(R.string.update_mandatory_title)) },
+            text = { Text(stringResource(R.string.update_mandatory_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    updateViewModel.update(context)
+                }) {
+                    Text(stringResource(R.string.update_now))
+                }
             }
         )
     }

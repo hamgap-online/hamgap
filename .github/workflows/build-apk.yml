@@ -12,6 +12,10 @@ concurrency:
   group: build-apk-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  RELEASE_REPO: hamgap-online/hamgap-releases
+  RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+
 jobs:
   apk:
     name: Release APK
@@ -31,13 +35,118 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # کلید امضا از سکرت خوانده می‌شود تا در مخزن نماند. اگر سکرت نبود ولی فایل
+      # در مخزن بود، همان استفاده می‌شود.
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HAMGAP_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            mkdir -p ci
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > ci/hamgap-ci.p12
+            echo "کلید امضا از سکرت نوشته شد."
+          elif [ -f ci/hamgap-ci.p12 ]; then
+            echo "کلید امضا در مخزن بود."
+          else
+            echo "::error::کلید امضا نه در سکرت بود نه در مخزن."
+            exit 1
+          fi
+
       - name: Build release APK
+        env:
+          HAMGAP_BUILD_NUMBER: ${{ github.run_number }}
+          HAMGAP_STORE_PASSWORD: ${{ secrets.HAMGAP_STORE_PASSWORD }}
+          HAMGAP_KEY_PASSWORD: ${{ secrets.HAMGAP_KEY_PASSWORD }}
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Upload APK
+      - name: Read version
+        id: version
+        run: |
+          python3 - <<'PY'
+          import os
+          props = {}
+          with open("version.properties", encoding="utf-8") as f:
+              for line in f:
+                  line = line.strip()
+                  if line and not line.startswith("#") and "=" in line:
+                      key, value = line.split("=", 1)
+                      props[key.strip()] = value.strip()
+          run = int(os.environ.get("GITHUB_RUN_NUMBER", "0") or "0")
+          code = int(props.get("versionCode", "19")) + run
+          name = props.get("versionName", "2.7")
+          if run > 0:
+              name = name + "." + str(run)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write("code=" + str(code) + "\n")
+              out.write("name=" + name + "\n")
+              out.write("tag=v" + name + "\n")
+          PY
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: hamgap-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      # سند نسخه‌ی `latest.json` و فایل APK در مخزن عمومی انتشار گذاشته می‌شوند تا
+      # گوشی کاربر بتواند بدون ورود به گیت‌هاب دانلود کند.
+      - name: Prepare release files
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -e
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          cp "$APK" hamgap.apk
+          export SHA=$(sha256sum hamgap.apk | awk '{print $1}')
+          export SIZE=$(stat -c%s hamgap.apk)
+          export APK_URL="https://github.com/${RELEASE_REPO}/releases/download/${TAG}/hamgap.apk"
+          python3 - <<'PY'
+          import json, os, subprocess
+          name = os.environ["VERSION_NAME"]
+          code = int(os.environ["VERSION_CODE"])
+          notes = subprocess.run(
+              ["git", "log", "-1", "--pretty=%B"],
+              capture_output=True, text=True
+          ).stdout.strip()
+          data = {
+              "versionCode": code,
+              "versionName": name,
+              "notes": notes,
+              "apkUrl": os.environ["APK_URL"],
+              "sha256": os.environ["SHA"],
+              "sizeBytes": int(os.environ["SIZE"]),
+              "minSupportedVersionCode": max(1, code - 5),
+          }
+          with open("latest.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+          with open("release-notes.txt", "w", encoding="utf-8") as f:
+              f.write(notes or ("نسخه " + name))
+          PY
+          cat latest.json
+
+      - name: Publish to public release repo
+        if: env.RELEASE_TOKEN != '' && github.ref == 'refs/heads/main'
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -e
+          git clone --depth 1 "https://x-access-token:${RELEASE_TOKEN}@github.com/${RELEASE_REPO}.git" rel
+          cp latest.json rel/latest.json
+          cd rel
+          git config user.name "hamgap-bot"
+          git config user.email "bot@hamgap.online"
+          git add latest.json
+          git diff --cached --quiet || git commit -m "release ${VERSION_NAME}"
+          git push
+          cd ..
+          GH_TOKEN="$RELEASE_TOKEN" gh release create "$TAG" hamgap.apk \
+            --repo "$RELEASE_REPO" \
+            --title "هم‌گپ ${VERSION_NAME}" \
+            --notes-file release-notes.txt \
+            || GH_TOKEN="$RELEASE_TOKEN" gh release upload "$TAG" hamgap.apk \
+            --repo "$RELEASE_REPO" --clobber

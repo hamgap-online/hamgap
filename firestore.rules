@@ -89,6 +89,18 @@ service cloud.firestore {
             || (request.resource.data.type == 'image'
               && request.resource.data.imageUrl is string
               && request.resource.data.imageUrl.size() <= 500)
+            // هر پیوست دیگر: PDF، زیپ، ویس و… فایل در درایو می‌ماند و فقط لینکش
+            // در Firestore ثبت می‌شود، پس همان سقف طول لینک عکس کافی است.
+            || (request.resource.data.type == 'file'
+              && request.resource.data.fileUrl is string
+              && request.resource.data.fileUrl.size() <= 500
+              && request.resource.data.fileName is string
+              && request.resource.data.fileName.size() <= 200
+              && request.resource.data.mime is string
+              && request.resource.data.mime.size() <= 120
+              && request.resource.data.fileSize is int
+              && request.resource.data.fileSize >= 0
+              && request.resource.data.fileSize <= 100000000)
           );
         // مدیر هم نمی‌تواند پیام را عوض یا پاک کند؛ فقط می‌خواند.
         allow update, delete: if false;

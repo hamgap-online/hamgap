@@ -1,8 +1,45 @@
+import java.util.Base64
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
+}
+
+// ---- نسخه ----
+// عدد پایه از version.properties می‌آید و ورک‌فلو شماره‌ی اجرای خودش را روی آن می‌گذارد،
+// پس versionCode هر بیلد یکی بالاتر می‌رود و اپ می‌تواند نسخه‌ی تازه را تشخیص بدهد.
+val versionProps = Properties().apply {
+    val propsFile = rootProject.file("version.properties")
+    if (propsFile.exists()) propsFile.inputStream().use { load(it) }
+}
+val baseVersionCode = (versionProps.getProperty("versionCode") ?: "19").trim().toIntOrNull() ?: 19
+val baseVersionName = (versionProps.getProperty("versionName") ?: "2.7").trim()
+val buildNumber = System.getenv("HAMGAP_BUILD_NUMBER")?.trim()?.toIntOrNull() ?: 0
+val appVersionCode = baseVersionCode + buildNumber
+val appVersionName = if (buildNumber > 0) "$baseVersionName.$buildNumber" else baseVersionName
+
+fun envOr(name: String, fallback: String): String =
+    System.getenv(name)?.takeIf { it.isNotBlank() } ?: fallback
+
+// ---- کلید امضا ----
+// کلید باید همان کلید قبلی بماند وگرنه اندروید آپدیت را رد می‌کند. اگر فایل در مخزن
+// نبود، از سکرت گیت‌هاب (base64) خوانده و در پوشه‌ی build نوشته می‌شود.
+val signingKeyFile: File = run {
+    val inRepo = file("../ci/hamgap-ci.p12")
+    val fromSecret = System.getenv("HAMGAP_KEYSTORE_BASE64")
+    if (inRepo.exists()) {
+        inRepo
+    } else if (!fromSecret.isNullOrBlank()) {
+        val target = layout.buildDirectory.file("keys/hamgap-ci.p12").get().asFile
+        target.parentFile.mkdirs()
+        target.writeBytes(Base64.getDecoder().decode(fromSecret.trim()))
+        target
+    } else {
+        inRepo
+    }
 }
 
 android {
@@ -13,8 +50,8 @@ android {
         applicationId = "online.hamgap.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 18
-        versionName = "2.6"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         // فقط زبان‌های خود اپ؛ ترجمه‌های کتابخانه‌ها حذف می‌شوند.
         resourceConfigurations += listOf("fa", "en")
@@ -22,11 +59,11 @@ android {
 
     signingConfigs {
         create("ci") {
-            storeFile = file("../ci/hamgap-ci.p12")
+            storeFile = signingKeyFile
             storeType = "PKCS12"
-            storePassword = "hamgapci"
-            keyAlias = "hamgap-ci"
-            keyPassword = "hamgapci"
+            storePassword = envOr("HAMGAP_STORE_PASSWORD", "hamgapci")
+            keyAlias = envOr("HAMGAP_KEY_ALIAS", "hamgap-ci")
+            keyPassword = envOr("HAMGAP_KEY_PASSWORD", "hamgapci")
         }
     }
 

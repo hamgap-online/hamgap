@@ -212,4 +212,20 @@
     <string name="video_not_ready">تماس ویدیویی هنوز فعال نشده</string>
     <string name="username_copied">نام کاربری کپی شد</string>
     <string name="qr_hint">این کد را با دوربین هر گوشی اسکن کن تا پروفایل به دفترچه تلفن اضافه شود.</string>
+    <!-- به‌روزرسانی داخلی -->
+    <string name="update_title">به‌روزرسانی</string>
+    <string name="update_available">نسخه‌ی جدید موجود است</string>
+    <string name="update_available_body">نسخه %1$s آماده است</string>
+    <string name="update_now">به‌روزرسانی</string>
+    <string name="update_later">بعداً</string>
+    <string name="update_latest">آخرین نسخه را داری</string>
+    <string name="update_checking">در حال بررسی…</string>
+    <string name="update_current">نسخه‌ی فعلی %1$s</string>
+    <string name="update_downloading">در حال دانلود… %1$d%%</string>
+    <string name="update_permission_needed">برای نصب، اجازه‌ی «نصب از منابع ناشناس» را برای هم‌گپ روشن کن.</string>
+    <string name="update_failed">به‌روزرسانی انجام نشد</string>
+    <string name="update_installed">هم‌گپ به‌روزرسانی شد</string>
+    <string name="update_install_failed">نصب به‌روزرسانی انجام نشد</string>
+    <string name="update_mandatory_title">به‌روزرسانی اجباری</string>
+    <string name="update_mandatory_body">این نسخه خیلی قدیمی شده است. برای ادامه‌ی استفاده، هم‌گپ را به‌روزرسانی کن.</string>
 </resources>
