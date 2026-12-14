@@ -9,8 +9,9 @@ package online.hamgap.app.push
  */
 object PushConfig {
     /** آدرس /exec اسکریپت اعلان. */
-    const val URL = ""
+    const val URL =
+        "https://script.google.com/macros/s/AKfycbxPUVzJwHau4NbB8wOI__5SF9tBCQYhA6yObvtlnR5nVcmQaPDsWeM6vTutBWpXjBpUew/exec"
 
     /** همان کلیدی که در Script Properties با نام PUSH_SECRET گذاشته می‌شود. */
-    const val SECRET = ""
+    const val SECRET = "HamGap-Push-Beta-2026-9xK7mQ2vL8pR5tW3"
 }
