@@ -39,7 +39,7 @@ val VerifiedBlue = Color(0xFF1D9BF0)
 private const val BADGE = "verified_badge"
 
 /** بالا بردن تیک کنار نام لاتین، به نسبت اندازه‌ی فونت (حدود ۱۶ درصد). */
-private const val LATIN_LIFT_RATIO = 0.16f
+private const val LATIN_LIFT_RATIO = 0.10f
 
 /**
  * آیا نام با حرف لاتین شروع می‌شود؟ در فونت وزیرمتن، جعبه‌ی خط برای فارسی
