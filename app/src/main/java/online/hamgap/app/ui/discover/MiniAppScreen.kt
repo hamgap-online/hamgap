@@ -12,7 +12,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,19 +31,15 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,11 +49,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import online.hamgap.app.R
@@ -66,22 +60,25 @@ import online.hamgap.app.R
  * مرورگر داخلی مینی‌اپلیکیشن‌ها.
  *
  * کلیک روی یک مینی‌اپ یا کارت «محبوب‌ترین‌ها» دیگر اپ را به کروم نمی‌فرستد: همان لینک
- * این‌جا تمام‌صفحه و داخل خود هم‌گپ باز می‌شود. نوار بالای صفحه یک دکمه‌ی برگشت دارد که
- * اول داخل خود صفحه عقب می‌رود و وقتی تاریخچه تمام شد به تب کشف برمی‌گردد؛ دکمه‌ی
- * سیستمی اندروید هم همین کار می‌کند. صفحه دقیقاً بالای نوار ناوبری گوشی تمام می‌شود تا
- * دکمه‌های سیستم روی محتوای سایت (مثل کادر نوشتن پیام تلگرام) نیفتد.
+ * این‌جا تمام‌صفحه و داخل خود هم‌گپ باز می‌شود.
+ *
+ * صفحه هیچ سربرگی ندارد: نه دکمه‌ی برگشت (کار برگشت را دکمه‌ی سیستمی اندروید و
+ * BackHandler انجام می‌دهد) و نه نام سایت. محتوا هم دقیقاً به زیر نوار وضعیت می‌چسبد
+ * تا نوار آنتن و شارژ بالای صفحه بماند و سایت از همان‌جا شروع شود. پایین صفحه هم بالای
+ * نوار ناوبری گوشی تمام می‌شود تا دکمه‌های سیستم روی محتوای سایت (مثل کادر نوشتن پیام
+ * تلگرام) نیفتد.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun MiniAppScreen(
     url: String,
-    title: String = "",
+    // نام سایت دیگر بالای صفحه نشان داده نمی‌شود؛ این پارامتر فقط در مسیر ناوبری می‌ماند.
+    @Suppress("UNUSED_PARAMETER") title: String = "",
     onBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var webView by remember { mutableStateOf<WebView?>(null) }
     var progress by remember { mutableIntStateOf(0) }
-    var pageTitle by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
 
     fun goBackInApp() {
@@ -98,63 +95,14 @@ fun MiniAppScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            // همان سربرگ شناور صفحه‌های دیگر: کارت برگشت سمت چپ، عنوان وسط، نو کردن سمت راست.
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 10.dp)
-                        .padding(top = 8.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 0.dp,
-                        shadowElevation = 8.dp,
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        IconButton(onClick = ::goBackInApp, modifier = Modifier.fillMaxSize()) {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = stringResource(R.string.back)
-                            )
-                        }
-                    }
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = pageTitle.ifBlank { title.ifBlank { url } },
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 0.dp,
-                        shadowElevation = 8.dp,
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        IconButton(onClick = ::reload, modifier = Modifier.fillMaxSize()) {
-                            Icon(
-                                Icons.Outlined.Refresh,
-                                contentDescription = stringResource(R.string.miniapp_reload)
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                // صفحه دقیقاً به زیر نوار وضعیت می‌چسبد: نه سربرگی مانده و نه فاصله‌ی
+                // اضافی، پس سایت از همان زیر نوار آنتن و شارژ شروع می‌شود.
+                .statusBarsPadding()
                 // دکمه‌های ناوبری گوشی و کیبورد نباید روی محتوای صفحه‌ی وب بیفتند:
                 // وب‌ویو تا بالای نوار پایین سیستم کوتاه می‌شود و با باز شدن کیبورد
                 // هم بالا می‌آید، پس کادر نوشتن پیام (مثل تلگرام) همیشه دیده می‌شود.
@@ -230,10 +178,6 @@ fun MiniAppScreen(
                                 override fun onProgressChanged(view: WebView, newProgress: Int) {
                                     progress = newProgress
                                 }
-
-                                override fun onReceivedTitle(view: WebView, newTitle: String?) {
-                                    pageTitle = newTitle.orEmpty()
-                                }
                             }
                             loadUrl(url)
                             webView = this
@@ -252,6 +196,26 @@ fun MiniAppScreen(
                         url = url,
                         onRetry = ::reload,
                         onOpenBrowser = { openExternalApp(context, url) }
+                    )
+                }
+
+                // تنها دکمه‌ی باقی‌مانده: نو کردن صفحه. شناور در گوشه‌ی بالا نشسته تا نه
+                // جای سایت را تنگ کند و نه بالای صفحه فاصله بسازد.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+                        .clickable(onClick = ::reload),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = stringResource(R.string.miniapp_reload),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
