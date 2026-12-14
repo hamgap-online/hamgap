@@ -65,6 +65,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import online.hamgap.app.R
 import online.hamgap.app.ui.components.Avatar
+import online.hamgap.app.ui.components.ProfileActionTile
+import online.hamgap.app.ui.components.ProfileInfoCard
+import online.hamgap.app.ui.components.ProfileInfoEntry
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -197,19 +200,19 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                ProfileAction(
+                ProfileActionTile(
                     icon = Icons.Outlined.Settings,
                     label = stringResource(R.string.settings),
                     onClick = onOpenSettings,
                     modifier = Modifier.weight(1f)
                 )
-                ProfileAction(
+                ProfileActionTile(
                     icon = Icons.Outlined.Edit,
                     label = stringResource(R.string.edit_info),
                     onClick = onEditInfo,
                     modifier = Modifier.weight(1f)
                 )
-                ProfileAction(
+                ProfileActionTile(
                     icon = Icons.Outlined.AddAPhoto,
                     label = stringResource(R.string.set_photo),
                     onClick = { if (!uploadingPhoto) pickPhoto.launch("image/*") },
@@ -226,11 +229,19 @@ fun ProfileScreen(
                 viewModel.phone
             }
             val usernameText = profile?.username.orEmpty()
-                ProfileInfoCard(
-                    phone = phoneText,
-                    username = if (usernameText.isBlank()) "" else "@" + usernameText
-                )
-            }
+            ProfileInfoCard(
+                rows = buildList {
+                    add(ProfileInfoEntry(phoneText, stringResource(R.string.phone_number)))
+                    if (usernameText.isNotBlank()) {
+                        add(
+                            ProfileInfoEntry(
+                                value = "@" + usernameText,
+                                label = stringResource(R.string.username)
+                            )
+                        )
+                    }
+                }
+            )
         }
 
         if (showQr) {
@@ -244,90 +255,3 @@ fun ProfileScreen(
     }
 
 }
-
-@Composable
-private fun ProfileAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 2.dp,
-        modifier = modifier.clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun ProfileInfoCard(phone: String, username: String) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column {
-            ProfileInfoRow(value = phone, label = stringResource(R.string.phone_number))
-            if (username.isNotBlank()) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                    thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-                ProfileInfoRow(value = username, label = stringResource(R.string.username))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfileInfoRow(value: String, label: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        horizontalAlignment = Alignment.Start
-    ) {
-        // ایمیل و «@username» متن لاتین هستند؛ همین خط را چپ‌به‌راست می‌چینیم تا
-        // «@name» در ترتیب درست دیده شود (در چیدمان راست‌به‌چپ به شکل «name@» می‌شد).
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Right,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-

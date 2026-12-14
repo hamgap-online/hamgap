@@ -47,6 +47,7 @@ import online.hamgap.app.ui.discover.MiniAppScreen
 import online.hamgap.app.ui.invite.InviteScreen
 import online.hamgap.app.ui.nav.Routes
 import online.hamgap.app.ui.profile.EditInfoScreen
+import online.hamgap.app.ui.profile.PeerProfileScreen
 import online.hamgap.app.ui.profile.ProfileScreen
 import online.hamgap.app.ui.profile.UsernameScreen
 import online.hamgap.app.ui.search.NewChatScreen
@@ -217,7 +218,30 @@ private fun MainNav(uid: String) {
                 ChatScreen(
                     chatId = entry.arguments?.getString("chatId").orEmpty(),
                     peerUid = entry.arguments?.getString("peerUid").orEmpty(),
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    // لمس کارت بالای گفت‌وگو پروفایل همان کاربر را باز می‌کند.
+                    onOpenProfile = {
+                        navController.navigate(
+                            Routes.peerProfile(entry.arguments?.getString("peerUid").orEmpty())
+                        )
+                    }
+                )
+            }
+            composable(
+                route = Routes.PEER_PROFILE,
+                enterTransition = {
+                    slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(240))
+                },
+                exitTransition = { fadeOut(tween(120)) },
+                popEnterTransition = { fadeIn(tween(150)) },
+                popExitTransition = {
+                    slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(200))
+                }
+            ) { entry ->
+                PeerProfileScreen(
+                    peerUid = entry.arguments?.getString("peerUid").orEmpty(),
+                    onBack = { navController.popBackStack() },
+                    onMessage = { navController.popBackStack() }
                 )
             }
         }

@@ -122,6 +122,7 @@ fun ChatScreen(
     chatId: String,
     peerUid: String,
     onBack: () -> Unit,
+    onOpenProfile: () -> Unit = {},
     viewModel: ChatViewModel = viewModel(
         key = chatId,
         factory = ChatViewModel.factory(chatId, peerUid)
@@ -333,6 +334,8 @@ fun ChatScreen(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 44.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .clickable(onClick = onOpenProfile)
                             .onSizeChanged { headerCardHeightPx = it.height }
                     ) {
                         Row(

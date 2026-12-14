@@ -200,6 +200,8 @@
     <string name="more">بیشتر</string>
     <string name="share_profile">اشتراک‌گذاری پروفایل</string>
     <string name="copy_username">کپی نام کاربری</string>
+    <string name="copy_name">کپی نام</string>
+    <string name="message_action">پیام</string>
     <string name="username_copied">نام کاربری کپی شد</string>
     <string name="qr_hint">این کد را با دوربین هر گوشی اسکن کن تا پروفایل به دفترچه تلفن اضافه شود.</string>
 </resources>

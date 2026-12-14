@@ -30,6 +30,11 @@ object Routes {
 
     fun chat(chatId: String, peerUid: String) = "chat/$chatId/$peerUid"
 
+    /** پروفایل کاربر مقابل؛ با لمس کارت بالای گفت‌وگو باز می‌شود. */
+    const val PEER_PROFILE = "peer/{peerUid}"
+
+    fun peerProfile(peerUid: String) = "peer/$peerUid"
+
     /**
      * مرورگر داخلی مینی‌اپ‌ها: لینک و عنوانش به‌صورت پارامتر مسیر می‌آیند تا هر کارت
      * کشف بتواند بدون باز کردن کروم، همان صفحه را تمام‌صفحه داخل اپ نشان دهد.
