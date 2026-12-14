@@ -31,6 +31,19 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // محتوای تب کشف: بنرهای تبلیغاتی و مینی‌اپلیکیشن‌ها/کارت‌های «محبوب‌ترین‌ها».
+    // هر کاربر واردشده می‌خواند و فقط اپ مدیریت می‌نویسد؛ پس کسی نمی‌تواند از
+    // داخل اپ پیام‌رسان محتوای تب کشف را عوض کند.
+    match /discover_banners/{bannerId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /discover_items/{itemId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
     // Profiles. Readable by any signed in user so people can be found by name.
     // The owner edits everything about their profile except "verified": the blue tick is
     // only given or taken by an admin, and only that one field can be touched.

@@ -108,9 +108,23 @@
     <string name="sign_out_confirm">مطمئنی می‌خواهی از حساب خارج شوی؟</string>
 
     <!-- تب کشف -->
-    <string name="discover_empty_title">این‌جا چیزهای تازه می‌آید</string>
-    <string name="discover_empty_hint">بخش کشف تازه راه افتاده است؛ به‌زودی امکانات بیشتری به آن اضافه می‌شود.</string>
-    <string name="discover_soon">هر امکان تازه‌ای که به هم‌گپ اضافه شود، اول از همین تب در دسترس است.</string>
+    <string name="discover_search_open">جست‌وجو</string>
+    <string name="discover_search_close">بستن جست‌وجو</string>
+    <string name="discover_search_hint">جست‌وجوی مینی‌اپ و امکانات</string>
+    <string name="discover_menu">منو</string>
+    <string name="discover_menu_hint">حساب و بخش‌های هم‌گپ</string>
+    <string name="discover_miniapps">مینی‌اپلیکیشن‌ها</string>
+    <string name="discover_miniapps_hint">دسترسی یک‌لمسی به امکانات اپ</string>
+    <string name="discover_popular">محبوب‌ترین‌ها</string>
+    <string name="discover_popular_hint">ابزارها و بخش‌های پرکاربرد هم‌گپ</string>
+    <string name="discover_results">نتایج جست‌وجو</string>
+    <string name="discover_results_count">%1$s نتیجه</string>
+    <string name="discover_no_result">چیزی پیدا نشد</string>
+    <string name="discover_no_result_hint">نام دیگری را امتحان کن یا جست‌وجو را ببند.</string>
+    <string name="discover_cannot_open">این لینک باز نشد</string>
+    <string name="discover_hero_title">هم‌گپ را به دوستانت معرفی کن</string>
+    <string name="discover_hero_body">با یک لینک ساده، دوستانت را به هم‌گپ بیاور.</string>
+    <string name="discover_hero_action">دعوت از دوستان</string>
 
     <!-- خلاصه تنظیمات در پروفایل -->
     <string name="more_settings">تنظیمات بیشتر</string>

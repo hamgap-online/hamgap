@@ -152,7 +152,16 @@ private fun MainNav(uid: String) {
             composable(Routes.INVITE) {
                 InviteScreen(onBack = { navController.popBackStack() })
             }
-            composable(Routes.DISCOVER) { DiscoverScreen() }
+            composable(Routes.DISCOVER) {
+                DiscoverScreen(
+                    myName = myName,
+                    myPhoto = myProfile?.photoUrl,
+                    onOpenRoute = { target ->
+                        if (Routes.tabs.any { it == target }) openTab(target)
+                        else navController.navigate(target)
+                    }
+                )
+            }
             composable(Routes.SETTINGS) {
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
