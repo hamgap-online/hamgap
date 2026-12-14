@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.takeOrElse
 import androidx.compose.ui.res.stringResource
@@ -26,9 +27,11 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import online.hamgap.app.R
@@ -38,17 +41,24 @@ val VerifiedBlue = Color(0xFF1D9BF0)
 
 private const val BADGE = "verified_badge"
 
-/** بالا بردن تیک کنار نام لاتین، به نسبت اندازه‌ی فونت (حدود ۱۶ درصد). */
-private const val LATIN_LIFT_RATIO = 0.10f
+/** بالا بردن تیک کنار نام چپ‌به‌راست، به نسبت اندازه‌ی فونت (حدود ۱۰ درصد). */
+private const val LTR_LIFT_RATIO = 0.10f
 
 /**
- * آیا نام با حرف لاتین شروع می‌شود؟ در فونت وزیرمتن، جعبه‌ی خط برای فارسی
- * پایین‌تر از حروف بزرگ لاتین می‌نشیند؛ برای همین تیکی که برای فارسی دقیقاً
- * وسط است، کنار نام انگلیسی کمی پایین دیده می‌شود.
+ * آیا این حرف از خط‌های راست‌به‌چپ است؟ (عربی، فارسی، دری، پشتو، اردو و عبری)
+ *
+ * فقط همین بازه‌ها را راست‌به‌چپ می‌شماریم؛ لاتین، سیریلیک، چینی و بقیه چپ‌به‌راست‌اند،
+ * پس نام روسی یا انگلیسی هر دو یک‌جور رفتار می‌گیرند.
  */
-private fun String.isLatinName(): Boolean {
-    val first = firstOrNull { it.isLetter() } ?: return false
-    return first in 'A'..'Z' || first in 'a'..'z'
+private fun Char.isRtlLetter(): Boolean =
+    this in '\u0590'..'\u05FF' || this in '\u0600'..'\u06FF' ||
+        this in '\u0750'..'\u077F' || this in '\u08A0'..'\u08FF' ||
+        this in '\uFB50'..'\uFDFF' || this in '\uFE70'..'\uFEFF'
+
+/** آیا نام با خط راست‌به‌چپ شروع می‌شود؟ نامی که حرف ندارد راست‌به‌چپ حساب می‌شود. */
+private fun String.isRtlName(): Boolean {
+    val first = firstOrNull { it.isLetter() } ?: return true
+    return first.isRtlLetter()
 }
 
 /**
@@ -87,11 +97,18 @@ fun VerifiedName(
     maxLines: Int = 1,
     overflow: TextOverflow = TextOverflow.Ellipsis
 ) {
+    // جهت پایه‌ی متن را صریح با جهت چیدمان یکی می‌کنیم تا جای تیک و جای علامت‌هایی
+    // مثل «@» قطعی باشد و به حدس‌های دوجهته‌ی متن وابسته نماند.
+    val layoutRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val baseStyle = style.copy(
+        textDirection = if (layoutRtl) TextDirection.Rtl else TextDirection.Ltr
+    )
+
     if (!verified) {
         Text(
             text = text,
             modifier = modifier,
-            style = style,
+            style = baseStyle,
             color = color,
             fontWeight = fontWeight,
             textAlign = textAlign,
@@ -101,22 +118,32 @@ fun VerifiedName(
         return
     }
 
-    // نام لاتین: تیک را کمی بالا می‌بریم تا وسط حروف بزرگ و کوچک بنشیند (حدود ۱۶ درصد اندازه‌ی فونت).
-    val latin = remember(text) { text.isLatinName() }
+    val nameRtl = remember(text) { text.isRtlName() }
+    // تیک همیشه آخرِ نام می‌نشیند، نه اول آن: کنار نام لاتین سمت راست نام، کنار نام
+    // فارسی سمت چپ نام. وقتی خط نام با جهت پایه‌ی متن یکی نیست، برای رسیدن به همین
+    // نتیجه تیک را پیش از نام می‌گذاریم، چون در متن راست‌به‌چپ اولین چیز سمت راست
+    // می‌نشیند.
+    val badgeFirst = nameRtl != layoutRtl
+    val ltrName = !nameRtl
     val density = LocalDensity.current
     val fontSize = style.fontSize.takeOrElse { 16.sp }
-    val lift = with(density) { (fontSize.toPx() * LATIN_LIFT_RATIO).toDp() }
-    val annotated = remember(text) {
+    val lift = with(density) { (fontSize.toPx() * LTR_LIFT_RATIO).toDp() }
+    val annotated = remember(text, badgeFirst) {
         buildAnnotatedString {
-            append(text)
-            appendInlineContent(BADGE, "\u2714")
+            if (badgeFirst) {
+                appendInlineContent(BADGE, "\u2714")
+                append(text)
+            } else {
+                append(text)
+                appendInlineContent(BADGE, "\u2714")
+            }
         }
     }
 
     Text(
         text = annotated,
         modifier = modifier,
-        style = style,
+        style = baseStyle,
         color = color,
         fontWeight = fontWeight,
         textAlign = textAlign,
@@ -142,7 +169,7 @@ fun VerifiedName(
                         modifier = Modifier
                             .fillMaxHeight()
                             .aspectRatio(1f)
-                            .offset(y = if (latin) -lift else 0.dp)
+                            .offset(y = if (ltrName) -lift else 0.dp)
                     )
                 }
             }
