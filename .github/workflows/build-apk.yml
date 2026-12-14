@@ -14,7 +14,7 @@ concurrency:
 
 env:
   RELEASE_REPO: hamgap-online/hamgap-releases
-  RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+  RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
 jobs:
   apk:
@@ -79,7 +79,6 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write("code=" + str(code) + "\n")
               out.write("name=" + name + "\n")
-              out.write("tag=v" + name + "\n")
           PY
 
       - name: Upload APK artifact
@@ -90,20 +89,20 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # سند نسخه‌ی `latest.json` و فایل APK در مخزن عمومی انتشار گذاشته می‌شوند تا
-      # گوشی کاربر بتواند بدون ورود به گیت‌هاب دانلود کند.
+      # سند نسخه (`latest.json`) و خود APK در مخزن عمومی انتشار گذاشته می‌شوند تا گوشی
+      # کاربر بدون ورود به گیت‌هاب دانلود کند. مخزن انتشار همیشه یک کامیت دارد، پس
+      # تاریخچه‌اش با هر نسخه باد نمی‌کند.
       - name: Prepare release files
         env:
           VERSION_NAME: ${{ steps.version.outputs.name }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
-          TAG: ${{ steps.version.outputs.tag }}
         run: |
           set -e
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
           cp "$APK" hamgap.apk
           export SHA=$(sha256sum hamgap.apk | awk '{print $1}')
           export SIZE=$(stat -c%s hamgap.apk)
-          export APK_URL="https://github.com/${RELEASE_REPO}/releases/download/${TAG}/hamgap.apk"
+          export APK_URL="https://raw.githubusercontent.com/${RELEASE_REPO}/main/hamgap.apk?v=${VERSION_CODE}"
           python3 - <<'PY'
           import json, os, subprocess
           name = os.environ["VERSION_NAME"]
@@ -123,30 +122,25 @@ jobs:
           }
           with open("latest.json", "w", encoding="utf-8") as f:
               json.dump(data, f, ensure_ascii=False, indent=2)
-          with open("release-notes.txt", "w", encoding="utf-8") as f:
-              f.write(notes or ("نسخه " + name))
           PY
           cat latest.json
 
       - name: Publish to public release repo
-        if: env.RELEASE_TOKEN != '' && github.ref == 'refs/heads/main'
+        if: env.RELEASE_DEPLOY_KEY != '' && github.ref == 'refs/heads/main'
         env:
           VERSION_NAME: ${{ steps.version.outputs.name }}
-          TAG: ${{ steps.version.outputs.tag }}
         run: |
           set -e
-          git clone --depth 1 "https://x-access-token:${RELEASE_TOKEN}@github.com/${RELEASE_REPO}.git" rel
-          cp latest.json rel/latest.json
+          mkdir -p ~/.ssh
+          printf '%s\n' "$RELEASE_DEPLOY_KEY" > ~/.ssh/release_key
+          chmod 600 ~/.ssh/release_key
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/release_key -o IdentitiesOnly=yes"
+          git clone --depth 1 "git@github.com:${RELEASE_REPO}.git" rel
+          cp hamgap.apk latest.json rel/
           cd rel
           git config user.name "hamgap-bot"
           git config user.email "bot@hamgap.online"
-          git add latest.json
-          git diff --cached --quiet || git commit -m "release ${VERSION_NAME}"
-          git push
-          cd ..
-          GH_TOKEN="$RELEASE_TOKEN" gh release create "$TAG" hamgap.apk \
-            --repo "$RELEASE_REPO" \
-            --title "هم‌گپ ${VERSION_NAME}" \
-            --notes-file release-notes.txt \
-            || GH_TOKEN="$RELEASE_TOKEN" gh release upload "$TAG" hamgap.apk \
-            --repo "$RELEASE_REPO" --clobber
+          git add -A
+          git commit -m "release ${VERSION_NAME}" || true
+          git push --force origin HEAD:main

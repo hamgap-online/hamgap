@@ -9,3 +9,6 @@
 .cxx
 local.properties
 app/build
+
+# کلید امضا فقط در سکرت گیت‌هاب می‌ماند، نه در مخزن
+ci/*.p12
