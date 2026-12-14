@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.profile
 
+import android.content.Intent
 import online.hamgap.app.ui.components.VerifiedName
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -44,14 +44,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +62,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import online.hamgap.app.R
 import online.hamgap.app.ui.components.Avatar
 
@@ -75,6 +79,12 @@ fun ProfileScreen(
 
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+
+    var showQr by remember { mutableStateOf(false) }
+    val shareTitle = stringResource(R.string.share_profile)
+    val copiedText = stringResource(R.string.username_copied)
 
 
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -103,12 +113,43 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(top = 20.dp, bottom = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // دو گزینه‌ی بالای صفحه مثل تلگرام: کد QR سمت چپ، سه‌نقطه سمت راست.
+            ProfileTopBar(
+                onShowQr = { showQr = true },
+                onShareProfile = {
+                    val text = profileShareText(
+                        name = profile?.displayName.orEmpty(),
+                        username = profile?.username.orEmpty(),
+                        phone = viewModel.phone
+                    )
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    context.startActivity(Intent.createChooser(send, shareTitle))
+                },
+                onCopyUsername = {
+                    val handle = profile?.username.orEmpty()
+                    if (handle.isNotBlank()) {
+                        clipboard.setText(AnnotatedString("@" + handle))
+                        scope.launch { snackbar.showSnackbar(copiedText) }
+                    }
+                },
+                onEditInfo = onEditInfo,
+                onOpenSettings = onOpenSettings,
+                canCopyUsername = !profile?.username.isNullOrBlank()
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             // عکس دایره‌ای پروفایل؛ لمس آن عکس را عوض می‌کند.
             val avatarSize = 108.dp
             Box(
@@ -185,9 +226,19 @@ fun ProfileScreen(
                 viewModel.phone
             }
             val usernameText = profile?.username.orEmpty()
-            ProfileInfoCard(
-                phone = phoneText,
-                username = if (usernameText.isBlank()) "" else "@" + usernameText
+                ProfileInfoCard(
+                    phone = phoneText,
+                    username = if (usernameText.isBlank()) "" else "@" + usernameText
+                )
+            }
+        }
+
+        if (showQr) {
+            ProfileQrDialog(
+                name = displayName,
+                username = profile?.username.orEmpty(),
+                phone = viewModel.phone,
+                onDismiss = { showQr = false }
             )
         }
     }

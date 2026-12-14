@@ -173,4 +173,11 @@
     <string name="onboarding_username_help">۵ تا ۲۴ نویسه؛ فقط a–z، ۰–۹ و _</string>
     <string name="onboarding_start">ورود به هم‌گپ</string>
     <string name="onboarding_required">نام و نام کاربری اجباری است</string>
+    <!-- کد QR و منوی بالای صفحه‌ی پروفایل -->
+    <string name="my_qr_code">کد QR من</string>
+    <string name="more">بیشتر</string>
+    <string name="share_profile">اشتراک‌گذاری پروفایل</string>
+    <string name="copy_username">کپی نام کاربری</string>
+    <string name="username_copied">نام کاربری کپی شد</string>
+    <string name="qr_hint">این کد را با دوربین هر گوشی اسکن کن تا پروفایل به دفترچه تلفن اضافه شود.</string>
 </resources>

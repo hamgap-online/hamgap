@@ -94,5 +94,8 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.coroutines.play.services)
 
+    // ساخت کد QR پروفایل؛ فقط بخش رمزگذاری، بدون دوربین.
+    implementation(libs.zxing.core)
+
     debugImplementation(libs.androidx.ui.tooling)
 }
