@@ -1,6 +1,9 @@
 package online.hamgap.app.ui.auth
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,62 +18,80 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import online.hamgap.app.R
 
+private val FieldBg @Composable get() = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+
 /**
- * ورود و ثبت‌نام با شماره موبایل: کد از واتساپ می‌آید، پس نه پیامک لازم است و نه هزینه‌ای
- * دارد. ثبت‌نام جدا از ورود نیست: هر شماره‌ی تازه در اولین تأیید کد ساخته می‌شود. وقتی کد
- * تأیید شد، خودِ AuthGateViewModel صفحه بعد را باز می‌کند.
+ * ورود و ثبت‌نام با شماره موبایل، با چیدمانی مثل پیام‌رسان‌های معروف: یک کادر گرد که
+ * سمت چپ پرچم و کد کشور دارد و بعد شماره، دکمه‌ی «بعدی»، و بعد از ارسال کد، شش خانه‌ی
+ * جدا برای کد. ثبت‌نام از ورود جدا نیست: هر شماره‌ی تازه در اولین تأیید کد ساخته می‌شود و
+ * بعد از تأیید خودِ AuthGateViewModel صفحه بعد را باز می‌کند.
  */
 @Composable
 fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
-    val info by viewModel.info.collectAsStateWithLifecycle()
     val codeStep by viewModel.codeStep.collectAsStateWithLifecycle()
     val wait by viewModel.wait.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
 
-    var countryCode by rememberSaveable { mutableStateOf("93") }
+    var countryIso by rememberSaveable { mutableStateOf(DefaultCountry.iso) }
     var number by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val country = Countries.firstOrNull { it.iso == countryIso } ?: DefaultCountry
 
     // هر بار که این صفحه از نو باز می‌شود (مثلاً بلافاصله بعد از خروج از حساب) فرم خالی
-    // است و مستقیم روی قدم شماره می‌ایستد. چرخاندن گوشی این پرچم را از دست نمی‌دهد، پس
-    // کد نیمه‌نوشته با چرخش پاک نمی‌شود.
+    // است و روی قدم شماره می‌ایستد. چرخاندن گوشی این پرچم را از دست نمی‌دهد.
     var primed by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!primed) {
@@ -81,7 +102,11 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
 
     val send = {
         focus.clearFocus()
-        viewModel.sendCode(countryCode, number)
+        viewModel.sendCode(country.dial, number)
+    }
+    val verify = { entered: String ->
+        focus.clearFocus()
+        viewModel.verify(entered)
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -91,11 +116,11 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.Center,
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // بالای صفحه خالی می‌ماند تا لوگو و متن‌ها وسط بالا بنشینند.
+            Spacer(Modifier.weight(0.9f))
             Box(
                 modifier = Modifier
                     .size(84.dp)
@@ -103,80 +128,67 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Outlined.Phone,
+                    Icons.Outlined.ChatBubbleOutline,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(42.dp)
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
             Text(
-                text = stringResource(R.string.phone_login_title),
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.phone_login_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = stringResource(
+                    if (codeStep) R.string.otp_title else R.string.phone_title
+                ),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(28.dp))
-
-            if (!codeStep) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedTextField(
-                        value = countryCode,
-                        onValueChange = { typed ->
-                            countryCode = typed.filter { it in '0'..'9' }.take(4)
-                        },
-                        label = { Text(stringResource(R.string.country_code)) },
-                        singleLine = true,
-                        enabled = !busy,
-                        shape = RoundedCornerShape(16.dp),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Next
-                        ),
-                        keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
-                        modifier = Modifier.width(104.dp)
-                    )
-                    OutlinedTextField(
-                        value = number,
-                        onValueChange = { typed ->
-                            number = typed.filter { it in '0'..'9' }.take(14)
-                        },
-                        label = { Text(stringResource(R.string.phone_number)) },
-                        singleLine = true,
-                        enabled = !busy,
-                        shape = RoundedCornerShape(16.dp),
-                        supportingText = { Text(stringResource(R.string.phone_hint)) },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Phone,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { send() }),
-                        modifier = Modifier.weight(1f)
+            Spacer(Modifier.height(12.dp))
+            if (codeStep) {
+                Text(
+                    text = stringResource(R.string.otp_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(6.dp))
+                // شماره همیشه چپ‌به‌راست و با رنگ تأکید، مثل نمونه.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = "+" + country.dial + " " + groupDigits(number),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             } else {
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { typed -> code = typed.filter { it in '0'..'9' }.take(6) },
-                    label = { Text(stringResource(R.string.code_label)) },
-                    singleLine = true,
+                Text(
+                    text = stringResource(R.string.phone_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            if (!codeStep) {
+                PhoneField(
+                    country = country,
+                    number = number,
                     enabled = !busy,
-                    shape = RoundedCornerShape(16.dp),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { viewModel.verify(code) }),
-                    modifier = Modifier.fillMaxWidth()
+                    onPickCountry = { picking = true },
+                    onNumber = { number = it },
+                    onDone = { if (number.isNotBlank()) send() }
+                )
+            } else {
+                OtpBoxes(
+                    code = code,
+                    enabled = !busy,
+                    isError = error != null,
+                    onCode = { typed ->
+                        code = typed
+                        if (typed.length == OTP_LENGTH) verify(typed)
+                    }
                 )
             }
 
@@ -186,57 +198,66 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                     text = message,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            info?.let { message ->
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = message,
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
-            Button(
-                onClick = {
-                    focus.clearFocus()
-                    if (codeStep) viewModel.verify(code) else send()
-                },
-                enabled = !busy,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-            ) {
-                if (busy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text(
-                        text = stringResource(
-                            if (codeStep) R.string.verify_code else R.string.send_code
-                        ),
-                        style = MaterialTheme.typography.titleSmall
-                    )
+            Spacer(Modifier.height(16.dp))
+
+            if (!codeStep) {
+                Button(
+                    onClick = { send() },
+                    enabled = number.length >= 6 && !busy,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.next),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
                 }
-            }
-
-            if (codeStep) {
-                if (wait > 0) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.resend_in, wait),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    TextButton(onClick = { send() }, enabled = !busy) {
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    text = stringResource(R.string.phone_terms),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(28.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else if (wait > 0) {
+                        Text(
+                            text = stringResource(R.string.resend_in, wait),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (!busy && wait == 0) {
+                    TextButton(onClick = { code = ""; send() }) {
                         Text(stringResource(R.string.resend_code))
                     }
                 }
@@ -251,13 +272,236 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                 }
             }
 
-            Text(
-                text = stringResource(R.string.phone_beta_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
+            Spacer(Modifier.weight(if (codeStep) 2.4f else 1.2f))
+        }
+    }
+
+    if (picking) {
+        CountryPickerSheet(
+            selected = country,
+            onPick = {
+                countryIso = it.iso
+                picking = false
+            },
+            onDismiss = { picking = false }
+        )
+    }
+}
+
+/**
+ * کادر شماره: پرچم و فلش لیست و «+کد» سمت چپ، شماره سمت راستِ آن. کل کادر چپ‌به‌راست
+ * چیده می‌شود تا هم‌شکل نمونه باشد، حتی وقتی بقیه‌ی صفحه راست‌به‌چپ است.
+ */
+@Composable
+private fun PhoneField(
+    country: Country,
+    number: String,
+    enabled: Boolean,
+    onPickCountry: () -> Unit,
+    onNumber: (String) -> Unit,
+    onDone: () -> Unit
+) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(58.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(FieldBg),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .clickable(enabled = enabled, onClick = onPickCountry)
+                    .padding(start = 14.dp, end = 8.dp)
+                    .height(58.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = country.flag, fontSize = 24.sp)
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    Icons.Outlined.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.country_code),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(26.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
             )
+            Text(
+                text = "+" + country.dial,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(start = 14.dp, end = 10.dp)
+            )
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (number.isEmpty()) {
+                    Text(
+                        text = "--- --- ---",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                    )
+                }
+                BasicTextField(
+                    value = number,
+                    onValueChange = { typed ->
+                        // صفر اول را همان‌جا می‌اندازیم، مثل «بدون صفر اول» در نسخه‌ی قبل.
+                        val digits = typed.filter { it in '0'..'9' }.take(14)
+                        onNumber(if (digits.startsWith("0")) digits.trimStart('0') else digits)
+                    },
+                    enabled = enabled,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.titleMedium.copy(
+                        color = MaterialTheme.colorScheme.onBackground
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Phone,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { onDone() }),
+                    visualTransformation = PhoneGroupTransformation,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                )
+            }
+        }
+    }
+}
+
+/** شش خانه‌ی گرد برای کد؛ یک فیلد نامرئی ورودی را می‌گیرد تا چسباندن و کدِ خودکار کار کند. */
+@Composable
+private fun OtpBoxes(
+    code: String,
+    enabled: Boolean,
+    isError: Boolean,
+    onCode: (String) -> Unit
+) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        BasicTextField(
+            value = code,
+            onValueChange = { typed -> onCode(typed.filter { it in '0'..'9' }.take(OTP_LENGTH)) },
+            enabled = enabled,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.NumberPassword,
+                imeAction = ImeAction.Done
+            ),
+            modifier = Modifier.focusRequester(focusRequester),
+            decorationBox = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                ) {
+                    repeat(OTP_LENGTH) { index ->
+                        val char = code.getOrNull(index)
+                        val active = enabled && index == code.length.coerceAtMost(OTP_LENGTH - 1)
+                        val border = when {
+                            isError -> MaterialTheme.colorScheme.error
+                            active -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(62.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(FieldBg)
+                                .border(
+                                    BorderStroke(if (active) 1.5.dp else 1.dp, border),
+                                    RoundedCornerShape(14.dp)
+                                )
+                                .clickable(enabled = enabled) { focusRequester.requestFocus() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = char?.toString().orEmpty(),
+                                style = TextStyle(
+                                    fontSize = 24.sp,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CountryPickerSheet(
+    selected: Country,
+    onPick: (Country) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val q = query.trim().removePrefix("+")
+    val shown = remember(q) {
+        if (q.isEmpty()) Countries
+        else Countries.filter { it.name.contains(q) || it.dial.startsWith(q) || it.iso.equals(q, true) }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+            Text(
+                text = stringResource(R.string.pick_country),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text(stringResource(R.string.search_country)) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+            LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                items(shown, key = { it.iso }) { c ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onPick(c) }
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(text = c.flag, fontSize = 24.sp)
+                        Spacer(Modifier.width(14.dp))
+                        Text(
+                            text = c.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (c.iso == selected.iso) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Text(
+                                text = "+" + c.dial,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

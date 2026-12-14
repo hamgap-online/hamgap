@@ -6,18 +6,20 @@
     <string name="display_name">نام نمایشی</string>
 
     <!-- ورود و ثبت‌نام با شماره موبایل -->
-    <string name="phone_login_title">ورود با شماره موبایل</string>
-    <string name="phone_login_subtitle">کد تأیید را در واتساپ برایت می‌فرستیم. حساب تازه با همین کد ساخته می‌شود.</string>
     <string name="country_code">کد کشور</string>
+    <string name="phone_title">شماره تلفن خود را وارد کنید</string>
+    <string name="phone_subtitle">لطفاً پس از بررسی کد کشور، شماره تلفن خود را وارد کنید.</string>
+    <string name="next">بعدی</string>
+    <string name="phone_terms">ورود و ادامه به معنی موافقت با حریم خصوصی و قوانین هم‌گپ است.</string>
+    <string name="otp_title">کد فعال‌سازی در واتساپ ارسال شد</string>
+    <string name="otp_subtitle">کد فعال‌سازی ارسال‌شده به واتساپ این شماره را وارد کنید:</string>
+    <string name="pick_country">انتخاب کشور</string>
+    <string name="search_country">جست‌وجوی کشور یا کد</string>
     <string name="phone_number">شماره موبایل</string>
     <string name="phone_hint">بدون صفر اول</string>
-    <string name="send_code">ارسال کد</string>
-    <string name="code_label">کد ۶ رقمی</string>
-    <string name="verify_code">تأیید و ورود</string>
     <string name="resend_code">ارسال دوباره کد</string>
-    <string name="resend_in">ارسال دوباره تا %1$d ثانیه</string>
+    <string name="resend_in">%1$d ثانیه تا ارسال کد جدید</string>
     <string name="change_number">تغییر شماره</string>
-    <string name="phone_beta_note">کد تأیید به واتساپ همین شماره می‌آید. اگر نیامد، چند لحظه بعد دوباره بزن.</string>
 
     <string name="chats">گفت‌وگوها</string>
     <string name="new_chat">گفت‌وگوی تازه</string>
