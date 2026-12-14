@@ -146,4 +146,27 @@
     <string name="invite_empty_title">هنوز مخاطبی وجود ندارد</string>
     <string name="invite_empty_hint">هم‌گپ را برای دوستانت بفرست تا اینجا دیده شوند.</string>
     <string name="verified_account">حساب تأییدشده</string>
+
+    <!-- ثبت‌نام با تأیید ایمیل و تکمیل پروفایل در اولین ورود -->
+    <string name="signup_verify_hint">به این ایمیل یک لینک تأیید می‌فرستیم. بعد از زدن لینک، نام و نام کاربری‌ات را می‌پرسیم و بعد وارد می‌شوی.</string>
+    <string name="verify_title">ایمیلت را تأیید کن</string>
+    <string name="verify_body">لینک تأیید را به این نشانی فرستادیم:</string>
+    <string name="verify_body_after">روی لینک بزن تا حسابت فعال شود. اگر ایمیل را نمی‌بینی، پوشه‌ی اسپم را هم ببین.</string>
+    <string name="verify_check">تأیید کردم</string>
+    <string name="verify_checking">در حال بررسی…</string>
+    <string name="verify_resend">ارسال دوباره لینک</string>
+    <string name="verify_resent">لینک تازه فرستاده شد</string>
+    <string name="verify_wait">ارسال دوباره تا %1$d ثانیه</string>
+    <string name="verify_not_yet">هنوز تأیید نشده. لینک را باز کن و دوباره امتحان کن.</string>
+    <string name="verify_wrong_email">ایمیل اشتباه است؟ خارج شو</string>
+
+    <string name="onboarding_title">پروفایلت را کامل کن</string>
+    <string name="onboarding_subtitle">این اطلاعات به بقیه نشان داده می‌شود. نام و نام کاربری اجباری است.</string>
+    <string name="onboarding_first_name">نام</string>
+    <string name="onboarding_last_name">نام خانوادگی (اختیاری)</string>
+    <string name="onboarding_username">نام کاربری</string>
+    <string name="onboarding_username_help">۵ تا ۲۴ نویسه؛ فقط a–z، ۰–۹ و _</string>
+    <string name="onboarding_email">ایمیل تأییدشده</string>
+    <string name="onboarding_start">ورود به هم‌گپ</string>
+    <string name="onboarding_required">نام و نام کاربری اجباری است</string>
 </resources>

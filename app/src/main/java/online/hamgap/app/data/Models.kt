@@ -16,8 +16,14 @@ data class UserProfile(
     val lastSeen: Date? = null,
     val hideLastSeen: Boolean = false,
     /** تیک آبی؛ فقط از اپ مدیریت تنظیم می‌شود. */
-    val verified: Boolean = false
+    val verified: Boolean = false,
+    /** True until the confirmation link mailed at sign up is clicked. */
+    val pendingVerification: Boolean = false
 ) {
+    /** A name and a @username are required before the app opens for the first time. */
+    val needsOnboarding: Boolean
+        get() = displayName.isBlank() || username.isBlank()
+
     /** Online means the heartbeat was seen in the last three minutes. */
     val isOnline: Boolean
         get() = !hideLastSeen && lastSeen != null &&
@@ -84,7 +90,8 @@ fun DocumentSnapshot.toUserProfile(): UserProfile = UserProfile(
     photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() },
     lastSeen = getTimestamp("lastSeen")?.toDate(),
     hideLastSeen = getBoolean("hideLastSeen") ?: false,
-    verified = getBoolean("verified") ?: false
+    verified = getBoolean("verified") ?: false,
+    pendingVerification = getBoolean("pendingVerification") ?: false
 )
 
 fun DocumentSnapshot.toChatSummary(): ChatSummary = ChatSummary(

@@ -21,7 +21,7 @@ class AuthViewModel : ViewModel() {
     private val _info = MutableStateFlow<String?>(null)
     val info: StateFlow<String?> = _info.asStateFlow()
 
-    fun submit(signUp: Boolean, email: String, password: String, displayName: String) {
+    fun submit(signUp: Boolean, email: String, password: String) {
         if (_busy.value) return
         _info.value = null
         val address = email.trim()
@@ -34,10 +34,6 @@ class AuthViewModel : ViewModel() {
                 _error.value = "ایمیل درست نیست"
                 return
             }
-            signUp && displayName.isBlank() -> {
-                _error.value = "یک نام نمایشی بنویس"
-                return
-            }
             signUp && password.length < 6 -> {
                 _error.value = "رمز باید حداقل ۶ کاراکتر باشد"
                 return
@@ -47,7 +43,7 @@ class AuthViewModel : ViewModel() {
             _busy.value = true
             _error.value = null
             val result = if (signUp) {
-                authRepository.signUp(address, password, displayName)
+                authRepository.signUp(address, password)
             } else {
                 authRepository.signIn(address, password)
             }

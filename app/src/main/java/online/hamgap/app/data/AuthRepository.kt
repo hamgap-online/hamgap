@@ -17,6 +17,9 @@ class AuthRepository(
     val currentUid: String? get() = auth.currentUser?.uid
     val currentUser: FirebaseUser? get() = auth.currentUser
 
+    /** What Firebase Auth last told us about the address. Refreshed by [refreshVerification]. */
+    val isEmailVerified: Boolean get() = auth.currentUser?.isEmailVerified == true
+
     val authState: Flow<String?> = callbackFlow {
         val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser?.uid) }
         auth.addAuthStateListener(listener)
@@ -28,20 +31,53 @@ class AuthRepository(
         ensureProfile().getOrThrow()
     }
 
-    suspend fun signUp(email: String, password: String, displayName: String): Result<Unit> = runCatching {
-        val name = displayName.trim().ifBlank { email.substringBefore("@") }
-        val created = auth.createUserWithEmailAndPassword(email.trim(), password).await()
+    /**
+     * Creates the account, then mails the confirmation link. The profile document stays empty
+     * of a name and a handle on purpose: the first entry after the address is confirmed is the
+     * page that asks for them.
+     */
+    suspend fun signUp(email: String, password: String): Result<Unit> = runCatching {
+        val address = email.trim()
+        val created = auth.createUserWithEmailAndPassword(address, password).await()
         val user = created.user ?: error("حساب ساخته نشد")
         firestore.collection(USERS).document(user.uid).set(
             mapOf(
-                "displayName" to name,
-                "displayNameLower" to name.lowercase(),
-                "username" to usernameFor(email, user.uid),
-                "emailHash" to emailHash(email),
+                "emailHash" to emailHash(address),
+                "pendingVerification" to true,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "lastSeen" to FieldValue.serverTimestamp()
-            )
+            ),
+            SetOptions.merge()
         ).await()
+        // A failed mail must not undo the account: the confirmation screen can resend it.
+        runCatching { user.sendEmailVerification().await() }
+    }
+
+    /** Sends the confirmation link again. */
+    suspend fun sendVerificationEmail(): Result<Unit> = runCatching {
+        val user = auth.currentUser ?: error("حساب پیدا نشد")
+        require(!user.isEmailVerified) { "ایمیل قبلاً تأیید شده است" }
+        user.sendEmailVerification().await()
+    }
+
+    /**
+     * Asks the server whether the link was clicked, instead of trusting the cached flag.
+     * A confirmed address clears the pending mark so the app stops asking.
+     */
+    suspend fun refreshVerification(): Result<Boolean> = runCatching {
+        val user = auth.currentUser ?: return@runCatching false
+        user.reload().await()
+        val verified = user.isEmailVerified
+        if (verified) clearPendingVerification()
+        verified
+    }
+
+    private suspend fun clearPendingVerification() {
+        val uid = auth.currentUser?.uid ?: return
+        runCatching {
+            firestore.collection(USERS).document(uid)
+                .set(mapOf("pendingVerification" to false), SetOptions.merge()).await()
+        }
     }
 
     /** Sends the password reset mail. The address never has to exist in Firestore. */
@@ -52,30 +88,19 @@ class AuthRepository(
     }
 
     /**
-     * Makes sure the profile document exists and can be found by search. Accounts created by
-     * older builds may be missing displayNameLower, so it is backfilled here.
+     * Keeps the profile document findable without inventing a name for anybody. A missing
+     * document is created, an address confirmed in the meantime is un-marked, and the public
+     * email hash is kept fresh. displayName and username are only written by the person
+     * themselves: the app no longer fills them in from the address.
      */
     suspend fun ensureProfile(): Result<Unit> = runCatching {
         val user = auth.currentUser ?: return@runCatching
         val ref = firestore.collection(USERS).document(user.uid)
         val snapshot = ref.get().await()
-        val name = snapshot.getString("displayName")?.takeIf { it.isNotBlank() }
-            ?: user.email?.substringBefore("@")
-            ?: "کاربر"
+        val patch = mutableMapOf<String, Any>()
         // The profile document is readable by every signed in user, so the email lives in
         // Firebase Auth only. Older accounts get the field scrubbed here.
-        val patch = mutableMapOf<String, Any>(
-            "displayName" to name,
-            "email" to FieldValue.delete()
-        )
-        if (snapshot.getString("displayNameLower").isNullOrBlank()) {
-            patch["displayNameLower"] = name.lowercase()
-        }
-        // The handle is public like the name. Older accounts never had one, so it is
-        // created here the first time they open the app.
-        if (snapshot.getString("username").isNullOrBlank()) {
-            patch["username"] = usernameFor(user.email, user.uid)
-        }
+        if (snapshot.contains("email")) patch["email"] = FieldValue.delete()
         // Only a hash of the address is public, so people can be found by the exact email
         // without the address itself ever being readable.
         val hash = emailHash(user.email)
@@ -84,8 +109,19 @@ class AuthRepository(
         }
         if (!snapshot.exists()) {
             patch["createdAt"] = FieldValue.serverTimestamp()
+            patch["lastSeen"] = FieldValue.serverTimestamp()
+            patch["pendingVerification"] = !user.isEmailVerified
+        } else {
+            // Accounts from older builds keep working even when their search key went missing.
+            val name = snapshot.getString("displayName").orEmpty()
+            if (name.isNotBlank() && snapshot.getString("displayNameLower").isNullOrBlank()) {
+                patch["displayNameLower"] = name.lowercase()
+            }
+            if (user.isEmailVerified && snapshot.getBoolean("pendingVerification") == true) {
+                patch["pendingVerification"] = false
+            }
         }
-        ref.set(patch, SetOptions.merge()).await()
+        if (patch.isNotEmpty()) ref.set(patch, SetOptions.merge()).await()
     }
 
     /** Renames the account. displayNameLower is written too so search keeps finding it. */
@@ -133,6 +169,42 @@ class AuthRepository(
                 "displayName" to full,
                 "displayNameLower" to full.lowercase(),
                 "lastName" to last
+            ),
+            SetOptions.merge()
+        ).await()
+    }
+
+    /**
+     * The first page after the address is confirmed: a name and a handle are required, the
+     * family name is optional. Nothing else in the app is reachable before this succeeds.
+     */
+    suspend fun completeOnboarding(
+        rawFirstName: String,
+        rawLastName: String,
+        rawUsername: String
+    ): Result<Unit> = runCatching {
+        val user = auth.currentUser ?: error("حساب پیدا نشد")
+        val first = rawFirstName.trim()
+        val last = rawLastName.trim()
+        val username = rawUsername.trim().removePrefix("@").lowercase()
+        require(first.isNotBlank()) { "نام نمی‌تواند خالی باشد" }
+        require(first.length <= NAME_MAX) { "نام حداکثر ۴۰ نویسه باشد" }
+        require(USERNAME_REGEX.matches(username)) {
+            "نام کاربری باید ۵ تا ۲۴ نویسه و فقط a-z، ۰-۹ و _ باشد"
+        }
+        val users = firestore.collection(USERS)
+        val taken = users.whereEqualTo("username", username).limit(2).get().await()
+            .documents.any { it.id != user.uid }
+        require(!taken) { "این نام کاربری قبلاً گرفته شده" }
+        val full = if (last.isBlank()) first else "$first $last"
+        users.document(user.uid).set(
+            mapOf(
+                "displayName" to full,
+                "displayNameLower" to full.lowercase(),
+                "lastName" to last,
+                "username" to username,
+                "onboarded" to true,
+                "lastSeen" to FieldValue.serverTimestamp()
             ),
             SetOptions.merge()
         ).await()

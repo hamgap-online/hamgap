@@ -6,10 +6,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -17,18 +21,25 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.flowOf
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
+import online.hamgap.app.ui.auth.AuthGateViewModel
+import online.hamgap.app.ui.auth.GateState
 import online.hamgap.app.ui.auth.LoginScreen
+import online.hamgap.app.ui.auth.OnboardingScreen
+import online.hamgap.app.ui.auth.VerifyEmailScreen
 import online.hamgap.app.ui.chat.ChatScreen
 import online.hamgap.app.ui.chats.ChatListScreen
 import online.hamgap.app.ui.components.HamgapBottomBar
@@ -41,18 +52,27 @@ import online.hamgap.app.ui.profile.UsernameScreen
 import online.hamgap.app.ui.search.NewChatScreen
 import online.hamgap.app.ui.settings.SettingsScreen
 
+/**
+ * The four doors of the app, in order: the login form, the "confirm your mail" page, the
+ * first entry form that asks for a name and a @username, and finally the chats.
+ */
 @Composable
-fun HamgapRoot() {
-    val authRepository = ServiceLocator.authRepository
-    val uid by authRepository.authState
-        .collectAsStateWithLifecycle(initialValue = authRepository.currentUid)
-
-    val current = uid
-    if (current == null) {
-        LoginScreen()
-    } else {
-        // A new account gets a fresh navigation stack and fresh ViewModels.
-        key(current) { MainNav(current) }
+fun HamgapRoot(gate: AuthGateViewModel = viewModel()) {
+    val state by gate.state.collectAsStateWithLifecycle()
+    when (val current = state) {
+        is GateState.SignedOut -> LoginScreen()
+        is GateState.VerifyEmail -> VerifyEmailScreen()
+        is GateState.Onboarding -> OnboardingScreen()
+        is GateState.Ready -> // A new account gets a fresh navigation stack and fresh ViewModels.
+            key(current.uid) { MainNav(current.uid) }
+        is GateState.Loading -> Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(strokeWidth = 2.5.dp)
+        }
     }
 }
 

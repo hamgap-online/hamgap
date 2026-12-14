@@ -60,14 +60,13 @@ fun LoginScreen(viewModel: AuthViewModel = viewModel()) {
     val focus = LocalFocusManager.current
 
     var signUp by rememberSaveable { mutableStateOf(false) }
-    var displayName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
 
     val submit = {
         focus.clearFocus()
-        viewModel.submit(signUp, email, password, displayName)
+        viewModel.submit(signUp, email, password)
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -109,20 +108,6 @@ fun LoginScreen(viewModel: AuthViewModel = viewModel()) {
             )
             Spacer(Modifier.height(28.dp))
 
-            if (signUp) {
-                OutlinedTextField(
-                    value = displayName,
-                    onValueChange = { displayName = it },
-                    label = { Text(stringResource(R.string.display_name)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(12.dp))
-            }
-
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
@@ -162,6 +147,16 @@ fun LoginScreen(viewModel: AuthViewModel = viewModel()) {
                 keyboardActions = KeyboardActions(onDone = { submit() }),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            if (signUp) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.signup_verify_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             error?.let { message ->
                 Spacer(Modifier.height(10.dp))
