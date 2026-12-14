@@ -252,7 +252,7 @@ class AuthRepository(
     /** The account address to show: the number for phone accounts, the email otherwise. */
     val currentContact: String get() = auth.currentUser?.let { user ->
         phoneOf(user.email).ifEmpty { user.email.orEmpty() }
-    }
+    }.orEmpty()
 
     /**
      * Signs in the number that just passed the WhatsApp code, opening the account on the first
