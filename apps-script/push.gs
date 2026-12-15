@@ -2,10 +2,16 @@
 // مقابل پوش FCM می‌فرستد. هیچ سروری و هیچ پلن پولی لازم نیست؛ همین اسکریپت کافی است.
 //
 // پیش‌نیازها (یک‌بار): Project Settings → Script properties
-//   SA_EMAIL        → client_email از فایل JSON حساب سرویس
-//   SA_PRIVATE_KEY  → private_key از همان فایل (با \n ها همان‌طور که هست)
+//   SA_JSON         → کل محتوای فایل JSON حساب سرویس (ساده‌ترین و مطمئن‌ترین راه)
 //   PUSH_SECRET     → یک واژه‌ی طولانی و تصادفی، همان که در PushConfig.kt می‌آید
 //   PROJECT_ID      → اختیاری؛ پیش‌فرض همان شناسه‌ی پروژه‌ی Firebase است
+//
+// راه قدیمی هم کار می‌کند: SA_EMAIL و SA_PRIVATE_KEY به‌جای SA_JSON. اگر کلید را
+// دستی می‌چسبانی باید با پنج خط تیره BEGIN PRIVATE KEY شروع شود و خط‌هایش نشکسته
+// باشد؛ وگرنه همان SA_JSON را بگذار.
+//
+// آزمایش بی‌دردسر: در ویرایشگر همین اسکریپت تابع testServiceAccount را یک‌بار اجرا
+// کن؛ اگر «حساب سرویس درست است» را در Execution log دیدی، دسترسی‌ها اوکی است.
 //
 // بعد از هر تغییر: Deploy → Manage deployments → ویرایش → New version → Deploy.
 // آدرس /exec همان می‌ماند، پس لازم نیست چیزی در اپ عوض شود.
@@ -107,7 +113,11 @@ function deviceTokens(uid) {
     headers: { Authorization: 'Bearer ' + adminToken() },
     muteHttpExceptions: true
   });
-  if (res.getResponseCode() !== 200) return [];
+  if (res.getResponseCode() !== 200) {
+    // سکوت نکن: بدون این، «هیچ اعلانی نرفت» بی‌دلیل به نظر می‌رسد.
+    throw new Error('خواندن توکن‌های گوشی ناموفق بود (' + res.getResponseCode() + '): ' +
+      res.getContentText());
+  }
   var body = JSON.parse(res.getContentText());
   return (body.documents || [])
     .map(function (doc) { return String(plain(doc.fields || {}).token || ''); })
@@ -147,9 +157,11 @@ function adminToken() {
   var hit = cache.get('sa_access_token');
   if (hit) return hit;
 
-  var email = prop('SA_EMAIL');
-  var key = (prop('SA_PRIVATE_KEY') || '').replace(/\\n/g, '\n');
-  if (!email || !key) throw new Error('SA_EMAIL یا SA_PRIVATE_KEY تنظیم نشده');
+  var account = serviceAccount();
+  var email = account.client_email;
+  var key = pemKey(account.private_key);
+  if (!email) throw new Error('SA_JSON (یا SA_EMAIL) تنظیم نشده');
+  if (!key) throw new Error('کلید خصوصی حساب سرویس خالی است');
 
   var now = Math.floor(Date.now() / 1000);
   var header = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
@@ -162,9 +174,14 @@ function adminToken() {
     exp: now + 3600
   }));
   var unsigned = header + '.' + claims;
-  var signature = Utilities.base64EncodeWebSafe(
-    Utilities.computeRsaSha256Signature(unsigned, key)
-  ).replace(/=+$/, '');
+  var signature;
+  try {
+    signature = Utilities.base64EncodeWebSafe(
+      Utilities.computeRsaSha256Signature(unsigned, key)
+    ).replace(/=+$/, '');
+  } catch (err) {
+    throw new Error('کلید خصوصی حساب سرویس معتبر نیست (SA_JSON را کامل بگذار): ' + err);
+  }
 
   var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', {
     method: 'post',
@@ -213,8 +230,70 @@ function b64url(text) {
   return Utilities.base64EncodeWebSafe(text).replace(/=+$/, '');
 }
 
+/**
+ * حساب سرویس.
+ *
+ * راه اصلی SA_JSON است: کل فایل JSON را همان‌طور که از Firebase دانلود شده بچسبان؛
+ * JSON.parse خودش \n ها را به خط تازه تبدیل می‌کند و دیگر هیچ شکستنی نمی‌ماند.
+ */
+function serviceAccount() {
+  var raw = prop('SA_JSON');
+  if (raw) {
+    var parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      throw new Error('SA_JSON یک JSON معتبر نیست: ' + err);
+    }
+    if (!parsed.private_key) throw new Error('SA_JSON کلید private_key ندارد');
+    return parsed;
+  }
+  return {
+    client_email: prop('SA_EMAIL'),
+    private_key: prop('SA_PRIVATE_KEY'),
+    project_id: prop('PROJECT_ID')
+  };
+}
+
+/** هر شکلی از کلید را به PEM درست تبدیل می‌کند: با گیومه، با \n نوشتاری، یا فقط بدنه. */
+function pemKey(raw) {
+  var key = String(raw || '').trim();
+  if (!key) return '';
+  if (key.charAt(0) === '{') {
+    try {
+      key = String(JSON.parse(key).private_key || '');
+    } catch (err) {
+      // نه JSON بود، همان‌طور ادامه می‌دهیم.
+    }
+  }
+  key = key.replace(/^"+|"+$/g, '').replace(/\\n/g, '\n').trim();
+  if (key.indexOf('-----BEGIN') !== -1) return key;
+  // بدنه‌ی خالی بدون سرصفحه: سرصفحه‌ی PKCS#8 را خودمان می‌گذاریم.
+  var body = key.replace(/\s+/g, '');
+  if (!body) return '';
+  var wrapped = body.match(/.{1,64}/g) || [];
+  return '-----BEGIN PRIVATE KEY-----\n' + wrapped.join('\n') +
+    '\n-----END PRIVATE KEY-----\n';
+}
+
+/** آزمایش یک‌کلیکی از داخل ویرایشگر: فقط دسترسی حساب سرویس را بررسی می‌کند. */
+function testServiceAccount() {
+  try {
+    var token = adminToken();
+    Logger.log('حساب سرویس درست است. طول توکن: ' + token.length);
+  } catch (err) {
+    Logger.log('خطا: ' + err);
+  }
+}
+
 function projectId() {
-  return prop('PROJECT_ID') || DEFAULT_PROJECT_ID;
+  var fromJson = '';
+  try {
+    fromJson = serviceAccount().project_id || '';
+  } catch (err) {
+    fromJson = '';
+  }
+  return prop('PROJECT_ID') || fromJson || DEFAULT_PROJECT_ID;
 }
 
 function prop(name) {

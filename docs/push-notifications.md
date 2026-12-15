@@ -16,20 +16,23 @@ FCM رایگان است و Cloud Functions یا پلن Blaze لازم نیست؛
 
 ### ۱. کلید حساب سرویس
 Firebase Console → ⚙ Project settings → **Service accounts** → **Generate new private
-key**. یک فایل JSON دانلود می‌شود؛ دو مقدارش لازم است: `client_email` و `private_key`.
+key**. یک فایل JSON دانلود می‌شود. **کل محتوای همان فایل** را در مرحله‌ی بعد می‌چسبانی؛
+لازم نیست چیزی را از آن جدا کنی.
 
 ### ۲. اسکریپت اعلان
 1. [script.google.com](https://script.google.com) → **New project**.
 2. محتوای `apps-script/push.gs` را داخلش بچسبان.
-3. **Project Settings** → **Script properties** → چهار مقدار اضافه کن:
+3. **Project Settings** → **Script properties** → این دو مقدار را اضافه کن:
 
-   `SA_EMAIL` = `client_email` از فایل JSON
-
-   `SA_PRIVATE_KEY` = `private_key` از همان فایل (با `\n` ها، همان‌طور که هست)
+   `SA_JSON` = کل محتوای فایل JSON حساب سرویس (همان‌طور که دانلود شده)
 
    `PUSH_SECRET` = یک واژه‌ی طولانی و تصادفی
 
    `PROJECT_ID` = `hamgap-bc35b` (اختیاری)
+
+   > اگر قبلاً `SA_EMAIL` و `SA_PRIVATE_KEY` را جدا گذاشته بودی و اعلان نمی‌آمد،
+   > علتش معمولاً همین است: `private_key` وقتی دستی چسبانده شود خراب می‌شود و اسکریپت
+   > با خطای `Invalid argument: key` رد می‌شود. `SA_JSON` این مشکل را ندارد.
 
 4. **Deploy** → **New deployment** → نوع **Web app** → Execute as: **Me** →
    Who has access: **Anyone** → **Deploy** و آدرس تمام‌شده به `/exec` را کپی کن.
@@ -54,6 +57,8 @@ const val SECRET = "همان PUSH_SECRET"
 - گفت‌وگوی بی‌صدا شده (`mute_chat`) اعلان نمی‌گیرد.
 - اگر کاربر گوشی را عوض کند یا اپ را پاک کند، توکن سوخته با اولین ارسال از پروفایل
   پاک می‌شود.
-- برای دیدن خطاها: Apps Script → **Executions**.
+- برای دیدن خطاها: Apps Script → **Executions**، یا در ویرایشگر تابع
+  `testServiceAccount` را یک‌بار اجرا کن؛ اگر «حساب سرویس درست است» را دیدی، دسترسی‌ها
+  اوکی است و مشکل جای دیگری است.
 - کلید حساب سرویس فقط در Script properties می‌ماند و هیچ‌وقت داخل اپ نمی‌رود؛ آن‌جا
   فقط آدرس اسکریپت و کلید مشترک است.
