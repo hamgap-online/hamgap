@@ -13,9 +13,8 @@ import kotlinx.coroutines.flow.combine
  * مینی‌اپلیکیشن‌ها و کارت‌های «محبوب‌ترین‌ها». هر تغییری در پنل مدیریت، بدون
  * بستن اپ روی گوشی می‌نشیند.
  *
- * اگر مجموعه‌ای خالی باشد یا خواندنش اجازه نداشته باشد (مثلاً قوانین Firestore
- * هنوز منتشر نشده)، فهرست پیش‌فرض همان بخش نشان داده می‌شود؛ پس تب کشف هرگز
- * خطا یا صفحه‌ی خالی نشان نمی‌دهد.
+ * محتوای پیش‌فرض وجود ندارد: اگر مجموعه‌ای خالی باشد یا خواندنش ممکن نباشد،
+ * چیزی نشان داده نمی‌شود.
  */
 class DiscoverRepository(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
@@ -26,8 +25,8 @@ class DiscoverRepository(
         observeItems()
     ) { banners, items ->
         DiscoverContent(
-            banners = banners.ifEmpty { DiscoverDefaults.banners },
-            items = items.ifEmpty { DiscoverDefaults.items }
+            banners = banners,
+            items = items
         )
     }
 
@@ -35,7 +34,7 @@ class DiscoverRepository(
         val registration = firestore.collection(BANNERS)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    // خواندن نشد: پیش‌فرض‌ها نشان داده می‌شوند.
+                    // خواندن نشد: چیزی نشان داده نمی‌شود.
                     trySend(emptyList())
                     return@addSnapshotListener
                 }

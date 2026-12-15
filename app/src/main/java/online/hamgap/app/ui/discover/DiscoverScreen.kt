@@ -94,7 +94,7 @@ import online.hamgap.app.util.fa
  * تب کشف: کارت تبلیغاتی، مینی‌اپلیکیشن‌های دسته‌بندی‌شده و بخش «محبوب‌ترین‌ها».
  *
  * محتوا از پنل مدیریت هم‌گپ می‌آید (بنرها و آیتم‌های Firestore)؛ تا وقتی چیزی آن‌جا
- * ساخته نشده، فهرست پیش‌فرض خود اپ نشان داده می‌شود. هر کارت یا آیکن یا به یک بخش
+ * ساخته نشده، چیزی نشان داده نمی‌شود. هر کارت یا آیکن یا به یک بخش
  * داخلی اپ می‌رود یا لینکش را در مرورگر داخلی خود اپ باز می‌کند.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -189,7 +189,9 @@ fun DiscoverScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (state.searchActive) {
+                if (state.loading) {
+                    // تا اولین پاسخ Firestore نرسیده چیزی نشان داده نمی‌شود.
+                } else if (state.searchActive) {
                     searchSection(
                         state = state,
                         onOpen = { item -> openTarget(item.target, item.isExternal, item.name) }
@@ -277,8 +279,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.contentSections(
         item(key = "banner") {
             BannerPager(banners = state.banners, onOpen = onOpenBanner)
         }
-    } else {
-        insetItem(key = "banner") { DiscoverHeroCard(onClick = onInvite) }
     }
 
     if (state.groups.isNotEmpty()) {
@@ -549,56 +549,6 @@ private fun BannerCard(banner: DiscoverBanner, onClick: () -> Unit) {
                     color = Color.White.copy(alpha = 0.88f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-/** کارت خوش‌آمد؛ وقتی مدیر هنوز بنری نساخته، جای بنر را پر می‌کند. */
-@Composable
-private fun DiscoverHeroCard(onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(172.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.secondary
-                    )
-                )
-            )
-            .clickable(onClick = onClick)
-            .padding(20.dp)
-    ) {
-        Column(
-            modifier = Modifier.align(Alignment.CenterStart),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.discover_hero_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-            Text(
-                text = stringResource(R.string.discover_hero_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.9f)
-            )
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color.White
-            ) {
-                Text(
-                    text = stringResource(R.string.discover_hero_action),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
                 )
             }
         }

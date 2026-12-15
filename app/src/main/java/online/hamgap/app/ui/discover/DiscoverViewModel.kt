@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.DiscoverBanner
@@ -46,11 +48,21 @@ class DiscoverViewModel : ViewModel() {
     private val query = MutableStateFlow("")
     private val searchOpen = MutableStateFlow(false)
 
+    /** null یعنی هنوز اولین پاسخ Firestore نیامده. */
     private val content = repository.observeContent()
+        .map<DiscoverContent, DiscoverContent?> { it }
         .catch { emit(DiscoverContent()) }
+        .onStart { emit(null) }
 
     val state: StateFlow<DiscoverUiState> =
         combine(content, query, searchOpen) { content, query, searchOpen ->
+            if (content == null) {
+                return@combine DiscoverUiState(
+                    loading = true,
+                    query = query,
+                    searchOpen = searchOpen
+                )
+            }
             val items = filter(content.items, query)
             DiscoverUiState(
                 loading = false,
