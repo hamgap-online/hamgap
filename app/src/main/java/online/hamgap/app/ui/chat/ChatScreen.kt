@@ -100,6 +100,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -109,6 +110,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.launch
 import online.hamgap.app.R
+import online.hamgap.app.notify.Notify
 import online.hamgap.app.ui.chat.composer.MessageComposer
 import online.hamgap.app.ui.components.Avatar
 import online.hamgap.app.ui.components.EmptyState
@@ -128,6 +130,12 @@ fun ChatScreen(
         factory = ChatViewModel.factory(chatId, peerUid)
     )
 ) {
+    // تا وقتی این گفت‌وگو باز است اعلانش نشان داده نمی‌شود.
+    DisposableEffect(chatId) {
+        Notify.openChat(chatId)
+        onDispose { Notify.openChat(null) }
+    }
+
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val peer by viewModel.peer.collectAsStateWithLifecycle()
     val presence by viewModel.presence.collectAsStateWithLifecycle()

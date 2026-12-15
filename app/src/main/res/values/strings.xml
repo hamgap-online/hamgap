@@ -228,6 +228,10 @@
     <string name="update_install_failed">نصب به‌روزرسانی انجام نشد</string>
     <string name="update_mandatory_title">به‌روزرسانی اجباری</string>
     <string name="update_mandatory_body">این نسخه خیلی قدیمی شده است. برای ادامه‌ی استفاده، هم‌گپ را به‌روزرسانی کن.</string>
+    <!-- اعلان‌ها -->
+    <string name="notifications_title">اعلان‌ها</string>
+    <string name="notifications_hint">اعلان پیام‌های تازه و اطلاعیه‌های مدیریت. اگر گوشی اجازه نداده باشد، با روشن‌کردن این کلید دوباره پرسیده می‌شود.</string>
+
     <!-- پیام عمومی مدیریت (اطلاعیه) -->
     <string name="announcements">اطلاعیه‌ها</string>
     <string name="announcements_hint">پیام‌های عمومی مدیریت</string>

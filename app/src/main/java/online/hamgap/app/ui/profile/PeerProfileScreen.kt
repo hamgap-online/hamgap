@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import online.hamgap.app.R
+import online.hamgap.app.ServiceLocator
 import online.hamgap.app.ui.components.Avatar
 import online.hamgap.app.ui.components.ProfileActionTile
 import online.hamgap.app.ui.components.ProfileInfoCard
@@ -243,6 +244,8 @@ fun PeerProfileScreen(
                         val next = !muted
                         muted = next
                         writePeerMuted(context, peerUid, next)
+                        // روی سند گفت‌وگو هم نوشته می‌شود تا پل اعلان برای من چیزی نفرستد.
+                        ServiceLocator.chatRepository.setMutedByPeer(peerUid, next)
                         scope.launch {
                             snackbar.showSnackbar(
                                 context.getString(

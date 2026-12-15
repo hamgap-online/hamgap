@@ -5,6 +5,7 @@ import online.hamgap.app.data.AuthRepository
 import online.hamgap.app.data.ChatRepository
 import online.hamgap.app.data.DiscoverRepository
 import online.hamgap.app.data.UserRepository
+import online.hamgap.app.notify.Notify
 
 /** Single place that creates the Firebase backed repositories. */
 object ServiceLocator {
@@ -18,6 +19,8 @@ object ServiceLocator {
 
     /** Signs out and drops every in-memory trace of the account. */
     fun signOut() {
+        // این گوشی دیگر نباید اعلان حساب قبلی را بگیرد.
+        Notify.logout()
         userRepository.clearCache()
         chatRepository.reset()
         authRepository.signOut()

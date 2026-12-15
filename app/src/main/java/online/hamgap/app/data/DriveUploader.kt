@@ -18,16 +18,13 @@ class UploadedFile(val url: String, val imageUrl: String?)
  */
 object DriveUploader {
 
-    private const val ENDPOINT =
-        "https://script.google.com/macros/s/AKfycbz0Ozg3Tue_CMeYAWCd2isCJFsoryj3t0Osb-sTWxg9FR5DA14Oiil1SamWQngrKhvw/exec"
-
-    // Shared secret of the bridge. Rotate it in the script and here together.
-    private const val SECRET = "HG-7xP9mQ2vL8kR4wN6zT1aB5cY3uF0jD8"
+    private const val ENDPOINT = Bridge.ENDPOINT
+    private const val SECRET = Bridge.SECRET
 
     private const val DRIVE_DOWNLOAD = "https://drive.google.com/uc?export=download&id="
     private const val IMAGE_CDN = "https://lh3.googleusercontent.com/d/"
 
-    fun isConfigured(): Boolean = ENDPOINT.startsWith("https://")
+    fun isConfigured(): Boolean = Bridge.isConfigured
 
     /** Sends the bytes with their real name and type so Drive keeps the extension. */
     fun upload(bytes: ByteArray, name: String, mime: String): Result<UploadedFile> = runCatching {
