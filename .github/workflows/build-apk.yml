@@ -107,10 +107,16 @@ jobs:
           import json, os, subprocess
           name = os.environ["VERSION_NAME"]
           code = int(os.environ["VERSION_CODE"])
-          notes = subprocess.run(
-              ["git", "log", "-1", "--pretty=%B"],
-              capture_output=True, text=True
-          ).stdout.strip()
+          # متن پنجره‌ی آپدیت از RELEASE_NOTES.md می‌آید تا برای کاربر نوشته شود؛
+          # اگر آن فایل خالی بود، پیام کامیت جایش را می‌گیرد.
+          notes = ""
+          if os.path.exists("RELEASE_NOTES.md"):
+              notes = open("RELEASE_NOTES.md", encoding="utf-8").read().strip()
+          if not notes:
+              notes = subprocess.run(
+                  ["git", "log", "-1", "--pretty=%B"],
+                  capture_output=True, text=True
+              ).stdout.strip()
           data = {
               "versionCode": code,
               "versionName": name,
