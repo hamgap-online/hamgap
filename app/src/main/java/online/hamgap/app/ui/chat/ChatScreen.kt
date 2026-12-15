@@ -53,6 +53,8 @@ import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.PhoneInTalk
+import androidx.compose.material.icons.outlined.PhoneMissed
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -122,6 +124,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.launch
 import online.hamgap.app.R
+import online.hamgap.app.data.Message
 import online.hamgap.app.ui.call.CallController
 import online.hamgap.app.ui.chat.composer.MessageComposer
 import online.hamgap.app.ui.components.Avatar
@@ -280,6 +283,15 @@ fun ChatScreen(
                                                     context.getString(R.string.copied)
                                                 )
                                             }
+                                        },
+                                        // ردیف تماس بی‌پاسخ با یک ضربه دوباره زنگ می‌زند.
+                                        onCallBack = {
+                                            CallController.call(
+                                                chatId = chatId,
+                                                peerUid = peerUid,
+                                                peerName = title,
+                                                myName = myName
+                                            )
                                         }
                                     )
                                 }
@@ -541,7 +553,8 @@ private fun MessageBubble(
     row: MsgRow,
     onOpenImage: (String) -> Unit,
     onOpenFile: (String) -> Unit,
-    onCopy: (String) -> Unit
+    onCopy: (String) -> Unit,
+    onCallBack: () -> Unit
 ) {
     val message = row.message
     val colors = LocalChatColors.current
@@ -568,6 +581,11 @@ private fun MessageBubble(
     }
     val textColor = if (mine) colors.onBubbleMine else colors.onBubbleOther
     val metaColor = textColor.copy(alpha = 0.7f)
+
+    if (message.isCall) {
+        CallLogRow(row = row, onCallBack = onCallBack)
+        return
+    }
 
     Row(
         modifier = Modifier
@@ -625,6 +643,72 @@ private fun MessageBubble(
             }
         }
     }
+}
+
+/**
+ * ردیف تماس، مثل واتساپ: وسط گفت‌وگو، بدون حباب، با آیکن و مدت تماس.
+ *
+ * یک ردیف برای هر تماس؛ طرف مقابل همان ردیف را می‌بیند و اگر تماس را از دست داده
+ * باشد متن «برای تماس دوباره بزن» با یک ضربه دوباره زنگ می‌زند.
+ */
+@Composable
+private fun CallLogRow(row: MsgRow, onCallBack: () -> Unit) {
+    val message = row.message
+    val colors = LocalChatColors.current
+    val answered = message.callStatus == Message.CALL_ANSWERED
+    val missed = !answered && !row.mine
+    val accent = if (missed) MaterialTheme.colorScheme.error else colors.onBubbleOther
+
+    val label = when {
+        answered -> "تماس صوتی · " + callDuration(message.durationMs)
+        missed -> "تماس صوتی بی‌پاسخ · برای تماس دوباره بزن"
+        else -> "تماس صوتی بی‌پاسخ"
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = colors.bubbleOther.copy(alpha = 0.75f),
+            modifier = Modifier.clickable(enabled = !answered, onClick = onCallBack)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (answered) Icons.Outlined.PhoneInTalk else Icons.Outlined.PhoneMissed,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = accent
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = message.createdAt.formatMessageTime(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onBubbleOther.copy(alpha = 0.6f)
+                )
+            }
+        }
+    }
+}
+
+/** مدت تماس به شکل کوتاه: «۴۰ ثانیه» یا «۲:۰۵». */
+private fun callDuration(ms: Long): String {
+    val total = (ms / 1000).coerceAtLeast(0)
+    val minutes = total / 60
+    val seconds = total % 60
+    return if (minutes > 0) "%d:%02d".format(minutes, seconds) else "$total ثانیه"
 }
 
 @Composable

@@ -59,6 +59,8 @@ data class Message(
     /** Voice notes: length in milliseconds and a short list of bar heights (0..100). */
     val durationMs: Long = 0L,
     val waveform: List<Int> = emptyList(),
+    /** پیام تماس: answered / no_answer / declined. خالی یعنی پیام معمولی است. */
+    val callStatus: String = "",
     val createdAt: Date? = null,
     val pending: Boolean = false
 ) {
@@ -75,11 +77,21 @@ data class Message(
     val isFile: Boolean
         get() = type == TYPE_FILE && !fileUrl.isNullOrBlank() && !isVoice
 
+    /** یک ردیف تماس در گفت‌وگو؛ مثل واتساپ وسط چت می‌نشیند. */
+    val isCall: Boolean
+        get() = type == TYPE_CALL
+
     companion object {
         const val TYPE_TEXT = "text"
         const val TYPE_IMAGE = "image"
         const val TYPE_FILE = "file"
         const val TYPE_VOICE = "voice"
+        const val TYPE_CALL = "call"
+
+        /** وضعیت‌های تماس که در پیام ذخیره می‌شوند. */
+        const val CALL_ANSWERED = "answered"
+        const val CALL_NO_ANSWER = "no_answer"
+        const val CALL_DECLINED = "declined"
     }
 }
 
@@ -125,6 +137,7 @@ fun DocumentSnapshot.toMessage(): Message = Message(
     fileSize = getLong("fileSize") ?: 0L,
     mime = getString("mime").orEmpty(),
     durationMs = getLong("durationMs") ?: 0L,
+    callStatus = getString("callStatus").orEmpty(),
     waveform = (get("waveform") as? List<*>)
         ?.mapNotNull { (it as? Number)?.toInt() }
         .orEmpty(),
