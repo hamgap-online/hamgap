@@ -41,14 +41,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import online.hamgap.app.R
 import online.hamgap.app.data.Announcement
-import online.hamgap.app.util.fa
 import online.hamgap.app.util.formatChatTime
 import java.util.Date
 
 /**
  * صفحه‌ی «اطلاعیه‌ها»: پیام‌های عمومی مدیریت هم‌گپ.
  *
- * هر اطلاعیه یک کارت است با عنوان، متن، زمان و شمار گوشی‌هایی که پیام را گرفتند.
+ * هر اطلاعیه یک کارت است با عنوان، متن و زمان انتشار.
  * اگر اطلاعیه لینک داشته باشد، دکمه‌اش همان لینک را در مرورگر داخلی اپ باز می‌کند.
  */
 @Composable
@@ -182,18 +181,9 @@ private fun AnnouncementCard(
     }
 }
 
-/** «۱۲ دقیقه پیش · برای ۳۴ گوشی» یا «در حال ارسال…». */
-@Composable
-private fun metaLine(announcement: Announcement): String {
-    val when_ = announcement.createdAt?.let { Date(it).formatChatTime() }.orEmpty()
-    val count = announcement.sentCount
-    val delivery = when {
-        !announcement.delivered -> stringResource(R.string.announcements_pending)
-        count != null -> stringResource(R.string.announcements_devices, count.fa())
-        else -> ""
-    }
-    return listOf(when_, delivery).filter { it.isNotBlank() }.joinToString(" · ")
-}
+/** «۱۲ دقیقه پیش»؛ اگر مهر سرور نرسیده باشد رشته‌ی خالی. */
+private fun metaLine(announcement: Announcement): String =
+    announcement.createdAt?.let { Date(it).formatChatTime() }.orEmpty()
 
 @Composable
 private fun EmptyAnnouncements(error: String?) {

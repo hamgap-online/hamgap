@@ -10,13 +10,12 @@ import kotlinx.coroutines.flow.callbackFlow
 /**
  * پیام عمومی مدیریت هم‌گپ (اطلاعیه).
  *
- * مدیر از اپ مدیریت (`hamgap-admin`) یک پیام عمومی می‌نویسد؛ آن پیام هم به‌صورت پوش
- * روی گوشی همه می‌آید و هم در همین مجموعه می‌ماند تا بعداً از صفحه‌ی «اطلاعیه‌ها»
- * خوانده شود. نوشتن این مجموعه فقط از اپ مدیریت ممکن است، چون قاعده‌ی `isAdmin()`
- * در `firestore.rules` جلوی بقیه را می‌گیرد.
+ * مدیر از اپ مدیریت (`hamgap-admin`) یک پیام عمومی می‌نویسد و آن پیام در همین مجموعه
+ * می‌ماند تا از صفحه‌ی «اطلاعیه‌ها» خوانده شود. نوشتن این مجموعه فقط از اپ مدیریت
+ * ممکن است، چون قاعده‌ی `isAdmin()` در `firestore.rules` جلوی بقیه را می‌گیرد.
  *
  * ```
- * broadcasts/{id}   title, body, link, createdBy, createdAt, sentAt, sentCount, failCount
+ * broadcasts/{id}   title, body, link, createdBy, createdAt
  * ```
  */
 data class Announcement(
@@ -25,11 +24,7 @@ data class Announcement(
     val body: String,
     val link: String,
     /** زمان ساخت، به میلی‌ثانیه؛ `null` یعنی سند تازه ساخته شده و مهر سرور نرسیده. */
-    val createdAt: Long?,
-    /** چند گوشی پیام را گرفت؛ `null` یعنی عددش ثبت نشده. */
-    val sentCount: Int?,
-    /** پوش برای همه رفته است (`sentAt` دارد). */
-    val delivered: Boolean
+    val createdAt: Long?
 )
 
 class AnnouncementRepository(
@@ -68,7 +63,5 @@ private fun DocumentSnapshot.toAnnouncement(): Announcement = Announcement(
     title = getString("title").orEmpty(),
     body = getString("body").orEmpty(),
     link = getString("link").orEmpty(),
-    createdAt = getTimestamp("createdAt")?.toDate()?.time,
-    sentCount = getLong("sentCount")?.toInt(),
-    delivered = getTimestamp("sentAt") != null
+    createdAt = getTimestamp("createdAt")?.toDate()?.time
 )

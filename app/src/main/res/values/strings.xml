@@ -228,24 +228,10 @@
     <string name="update_install_failed">نصب به‌روزرسانی انجام نشد</string>
     <string name="update_mandatory_title">به‌روزرسانی اجباری</string>
     <string name="update_mandatory_body">این نسخه خیلی قدیمی شده است. برای ادامه‌ی استفاده، هم‌گپ را به‌روزرسانی کن.</string>
-    <!-- اعلان‌ها -->
-    <string name="notifications_title">اعلان‌ها</string>
-    <string name="notifications_hint">برای هر پیام تازه اعلان بیاید. اگر گوشی اجازه نداده باشد، از تنظیمات اندروید برای هم‌گپ اجازه‌ی اعلان را روشن کن.</string>
-    <string name="notification_channel_messages">پیام‌ها</string>
-    <string name="notification_channel_messages_desc">اعلان پیام‌های تازه‌ی هم‌گپ</string>
-    <string name="notification_new_message">پیام تازه</string>
-    <string name="notification_summary">%1$d گفت‌وگوی بی‌خوانده</string>
-
     <!-- پیام عمومی مدیریت (اطلاعیه) -->
-    <string name="notification_channel_announcements">اطلاعیه‌ها</string>
-    <string name="notification_channel_announcements_desc">پیام‌های عمومی مدیریت هم‌گپ</string>
-    <string name="notification_broadcast_title">اطلاعیه‌ی هم‌گپ</string>
-    <string name="notification_broadcast_body">پیام تازه از مدیریت هم‌گپ</string>
     <string name="announcements">اطلاعیه‌ها</string>
     <string name="announcements_hint">پیام‌های عمومی مدیریت</string>
     <string name="announcements_empty">هنوز اطلاعیه‌ای منتشر نشده است.</string>
     <string name="announcements_error">اطلاعیه‌ها خوانده نشد</string>
-    <string name="announcements_pending">در حال ارسال…</string>
-    <string name="announcements_devices">برای %1$s گوشی</string>
     <string name="announcements_open_link">باز کردن لینک</string>
 </resources>

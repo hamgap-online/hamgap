@@ -100,7 +100,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -110,7 +109,6 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.launch
 import online.hamgap.app.R
-import online.hamgap.app.push.NotificationCenter
 import online.hamgap.app.ui.chat.composer.MessageComposer
 import online.hamgap.app.ui.components.Avatar
 import online.hamgap.app.ui.components.EmptyState
@@ -148,15 +146,6 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val chatColors = LocalChatColors.current
-
-    // تا وقتی این گفت‌وگو باز است برای پیام‌هایش اعلان نمی‌آید و اعلان قبلی‌اش پاک می‌شود.
-    DisposableEffect(chatId) {
-        NotificationCenter.openChatId = chatId
-        NotificationCenter.cancel(context, chatId)
-        onDispose {
-            if (NotificationCenter.openChatId == chatId) NotificationCenter.openChatId = null
-        }
-    }
 
     // محوشدگی فقط در نوار پایینِ فیلد ورودی: از لبه‌ی پایین صفحه (شامل نوار ناوبری)
     // تا کمی بالاتر از لبه‌ی پایین فیلد، با شروع بسیار ملایم و بدون خط مرزی.

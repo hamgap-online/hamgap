@@ -4,8 +4,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- اعلان پیام‌های تازه (اندروید ۱۳ به بالا از کاربر اجازه می‌گیرد) -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
     <!-- نصب نسخه‌ی تازه از داخل خود اپ (آپدیتر داخلی) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -30,22 +28,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- پیام‌های داده‌ای FCM همین‌جا می‌رسند و خود اپ اعلان را می‌سازد. -->
-        <service
-            android:name=".push.HamgapMessagingService"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.google.firebase.MESSAGING_EVENT" />
-            </intent-filter>
-        </service>
-
-        <meta-data
-            android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_notification" />
-        <meta-data
-            android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="messages" />
 
         <!-- نتیجه‌ی نصب نسخه‌ی تازه از PackageInstaller -->
         <receiver
