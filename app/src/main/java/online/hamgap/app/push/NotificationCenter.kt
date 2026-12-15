@@ -28,6 +28,9 @@ import online.hamgap.app.util.readPeerMuted
 object NotificationCenter {
 
     const val CHANNEL_MESSAGES = "messages"
+
+    /** اعلان‌های عمومی مدیر؛ از پیام‌ها جدا است تا کاربر بتواند جدا خاموشش کند. */
+    const val CHANNEL_ANNOUNCEMENTS = "announcements"
     const val EXTRA_CHAT_ID = "push_chat_id"
     const val EXTRA_PEER_UID = "push_peer_uid"
 
@@ -35,6 +38,7 @@ object NotificationCenter {
     private const val SUMMARY_ID = 1
     private const val HISTORY_LIMIT = 6
     private const val HISTORY_WINDOW_MS = 30 * 60 * 1000L
+    private const val ANNOUNCEMENT_LIMIT = 40
 
     /** گفت‌وگویی که همین حالا روی صفحه باز است. */
     @Volatile
@@ -49,21 +53,39 @@ object NotificationCenter {
     private val history = HashMap<String, MutableList<Entry>>()
     private val shownMessage = HashMap<String, String>()
 
-    /** کانال اعلان؛ اندروید ۸ به بالا باید یک‌بار ساخته شود. */
+    /**
+     * کانال‌های اعلان؛ اندروید ۸ به بالا باید یک‌بار ساخته شوند.
+     *
+     * هر کانال جدا ساخته می‌شود: کانال اعلان عمومی بعداً اضافه شد و نباید به‌خاطر
+     * وجود کانال پیام‌ها ساخته‌نشده بماند.
+     */
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(CHANNEL_MESSAGES) != null) return
-        val channel = NotificationChannel(
-            CHANNEL_MESSAGES,
-            context.getString(R.string.notification_channel_messages),
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = context.getString(R.string.notification_channel_messages_desc)
-            enableVibration(true)
-            setShowBadge(true)
+        if (manager.getNotificationChannel(CHANNEL_MESSAGES) == null) {
+            val channel = NotificationChannel(
+                CHANNEL_MESSAGES,
+                context.getString(R.string.notification_channel_messages),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = context.getString(R.string.notification_channel_messages_desc)
+                enableVibration(true)
+                setShowBadge(true)
+            }
+            manager.createNotificationChannel(channel)
         }
-        manager.createNotificationChannel(channel)
+        if (manager.getNotificationChannel(CHANNEL_ANNOUNCEMENTS) == null) {
+            val channel = NotificationChannel(
+                CHANNEL_ANNOUNCEMENTS,
+                context.getString(R.string.notification_channel_announcements),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = context.getString(R.string.notification_channel_announcements_desc)
+                enableVibration(true)
+                setShowBadge(true)
+            }
+            manager.createNotificationChannel(channel)
+        }
     }
 
     fun show(
@@ -116,6 +138,59 @@ object NotificationCenter {
 
         post(context, chatId.hashCode(), notification)
         post(context, SUMMARY_ID, summary(context))
+    }
+
+    /**
+     * اعلان عمومی مدیر: یک اعلان مستقل که با زدن روی آن خود اپ باز می‌شود.
+     *
+     * اگر اعلان‌ها در تنظیمات خاموش باشد، این هم نمی‌آید. تکرار یک اعلان (مثلاً رسیدن
+     * دوباره از شبکه‌ی اطمینان) با شناسه‌اش شناخته و دوباره نشان داده نمی‌شود.
+     */
+    fun showAnnouncement(
+        context: Context,
+        announcementId: String,
+        title: String,
+        body: String
+    ) {
+        ensureChannel(context)
+        if (!readNotificationsEnabled(context)) return
+        if (title.isBlank() && body.isBlank()) return
+
+        val id = announcementId.ifBlank { (title + body).hashCode().toString() }
+        if (announcementIds.putIfAbsent(id, true) != null) return
+        trimAnnouncements()
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            id.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_ANNOUNCEMENTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title.ifBlank { context.getString(R.string.notification_announcement) })
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setWhen(System.currentTimeMillis())
+            .setShowWhen(true)
+            .setContentIntent(pending)
+            .build()
+
+        post(context, id.hashCode(), notification)
+    }
+
+    /** اعلان‌های دیده‌شده‌ی همین اجرا؛ برای جلوگیری از تکرار و بی‌نهایت‌شدن حافظه. */
+    private val announcementIds = HashMap<String, Boolean>()
+
+    private fun trimAnnouncements() {
+        if (announcementIds.size <= ANNOUNCEMENT_LIMIT) return
+        announcementIds.keys.take(announcementIds.size - ANNOUNCEMENT_LIMIT)
+            .forEach { announcementIds.remove(it) }
     }
 
     /** اعلان‌های یک گفت‌وگو را پاک می‌کند؛ وقتی همان گفت‌وگو باز شد صدا زده می‌شود. */
