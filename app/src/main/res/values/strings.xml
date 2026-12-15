@@ -235,4 +235,7 @@
     <string name="notification_channel_messages_desc">اعلان پیام‌های تازه‌ی هم‌گپ</string>
     <string name="notification_new_message">پیام تازه</string>
     <string name="notification_summary">%1$d گفت‌وگوی بی‌خوانده</string>
+    <string name="notification_channel_announcements">اعلان‌های مدیریت</string>
+    <string name="notification_channel_announcements_desc">خبر و اعلان عمومی هم‌گپ</string>
+    <string name="notification_announcement">اعلان هم‌گپ</string>
 </resources>
