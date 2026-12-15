@@ -14,7 +14,7 @@
  * (همان deployment، تا آدرس /exec عوض نشود).
  **************************************************/
 
-var SECRET = 'HG-7xP9mQ2vL8kR4wN6zT1aB5cY3uF0jD8';
+var SECRET = 'HG-×××';
 
 var FOLDER_NAME = 'Hamgap Photos';
 
