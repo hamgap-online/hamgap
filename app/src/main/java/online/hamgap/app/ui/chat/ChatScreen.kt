@@ -69,7 +69,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.delay
+import online.hamgap.app.util.VoicePlayer
+import online.hamgap.app.util.VoiceWave
+import online.hamgap.app.util.toPersianDigits
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -468,6 +481,17 @@ fun ChatScreen(
     }
 
     viewerUrl?.let { ImageViewer(url = it, onDismiss = { viewerUrl = null }) }
+
+    DisposableEffect(Unit) {
+        onDispose { VoicePlayer.stop() }
+    }
+    val playbackError = VoicePlayer.failed
+    LaunchedEffect(playbackError) {
+        if (playbackError != null) {
+            snackbarHostState.showSnackbar(playbackError)
+            VoicePlayer.clearFailure()
+        }
+    }
 }
 
 @Composable
@@ -532,6 +556,8 @@ private fun MessageBubble(
     ) {
         if (message.isImage) {
             ImageBubble(row, shape, onOpenImage)
+        } else if (message.isVoice) {
+            VoiceBubble(row, shape, onOpenFile)
         } else if (message.isFile) {
             FileBubble(row, shape, onOpenFile)
         } else {
@@ -697,6 +723,172 @@ private fun FileBubble(row: MsgRow, shape: RoundedCornerShape, onOpen: (String) 
             }
         }
     }
+}
+
+
+/** Telegram-style voice card: round play button, waveform you can tap to seek, time and ticks. */
+@Composable
+private fun VoiceBubble(row: MsgRow, shape: RoundedCornerShape, onOpenExternal: (String) -> Unit) {
+    val message = row.message
+    val colors = LocalChatColors.current
+    val mine = row.mine
+    val textColor = if (mine) colors.onBubbleMine else colors.onBubbleOther
+    val metaColor = textColor.copy(alpha = 0.7f)
+    val url = message.fileUrl.orEmpty()
+    val id = message.id
+
+    val active = VoicePlayer.isActive(id)
+    val isPlaying = active && VoicePlayer.playing
+    val isLoading = active && VoicePlayer.loading
+    val bars = remember(message.id, message.waveform) {
+        if (message.waveform.size >= 8) message.waveform
+        else VoiceWave.placeholder(message.id.hashCode().let { kotlin.math.abs(it % 97) })
+    }
+
+    var elapsedMs by remember { mutableStateOf(0L) }
+    LaunchedEffect(active, isPlaying) {
+        if (!active) {
+            elapsedMs = 0L
+            return@LaunchedEffect
+        }
+        while (true) {
+            elapsedMs = VoicePlayer.tick()
+            delay(100)
+        }
+    }
+    val progress = if (active) VoicePlayer.progress else 0f
+    val totalMs = message.durationMs
+    val label = when {
+        active && (isPlaying || elapsedMs > 0) -> elapsedMs.voiceClock()
+        totalMs > 0 -> totalMs.voiceClock()
+        else -> "۰۰:۰۰"
+    }
+
+    val background = if (mine) {
+        Modifier.background(Brush.linearGradient(listOf(colors.bubbleMineStart, colors.bubbleMineEnd)))
+    } else {
+        Modifier.background(colors.bubbleOther)
+    }
+
+    Column(
+        modifier = Modifier
+            .width(250.dp)
+            .clip(shape)
+            .then(background)
+            .padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 5.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(textColor.copy(alpha = if (mine) 0.22f else 0.14f))
+                    .clickable {
+                        if (url.isBlank()) onOpenExternal(url)
+                        else VoicePlayer.toggle(id, url, totalMs)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = textColor
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        tint = textColor,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                WaveBars(
+                    bars = bars,
+                    progress = progress,
+                    playedColor = textColor,
+                    idleColor = textColor.copy(alpha = 0.38f),
+                    onSeek = { fraction ->
+                        if (active) VoicePlayer.seekTo(fraction)
+                        else if (url.isNotBlank()) VoicePlayer.toggle(id, url, totalMs)
+                    }
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 54.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = metaColor
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = message.createdAt.formatMessageTime(),
+                style = MaterialTheme.typography.labelSmall,
+                color = metaColor
+            )
+            if (mine) {
+                Spacer(Modifier.width(4.dp))
+                StatusIcon(row.status, metaColor, colors.tickSeen)
+            }
+        }
+    }
+}
+
+/** Bars drawn on a canvas; the played part is filled, a tap or drag moves the position. */
+@Composable
+private fun WaveBars(
+    bars: List<Int>,
+    progress: Float,
+    playedColor: Color,
+    idleColor: Color,
+    onSeek: (Float) -> Unit
+) {
+    val seek by rememberUpdatedState(onSeek)
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    seek((offset.x / size.width).coerceIn(0f, 1f))
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures { change, _ ->
+                    seek((change.position.x / size.width).coerceIn(0f, 1f))
+                }
+            }
+    ) {
+        val count = bars.size
+        if (count == 0) return@Canvas
+        val slot = size.width / count
+        val barWidth = (slot * 0.56f).coerceAtLeast(2f)
+        val maxHeight = size.height
+        bars.forEachIndexed { index, value ->
+            val h = (maxHeight * value / 100f).coerceIn(4.dp.toPx(), maxHeight)
+            val x = slot * index + (slot - barWidth) / 2f
+            val played = (index + 0.5f) / count <= progress
+            drawRoundRect(
+                color = if (played) playedColor else idleColor,
+                topLeft = Offset(x, (maxHeight - h) / 2f),
+                size = Size(barWidth, h),
+                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
+            )
+        }
+    }
+}
+
+private fun Long.voiceClock(): String {
+    val total = (this / 1000L).coerceAtLeast(0L)
+    val text = "%02d:%02d".format(total / 60, total % 60)
+    return text.toPersianDigits()
 }
 
 /** Opens the Drive link in the browser (or whichever app claims it). */

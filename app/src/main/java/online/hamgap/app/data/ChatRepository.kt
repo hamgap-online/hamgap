@@ -185,6 +185,39 @@ class ChatRepository(
         )
     }
 
+    /** Sends a recorded voice note as a playable card: link, length and a small waveform. */
+    suspend fun sendVoice(
+        chatId: String,
+        peerUid: String,
+        peerName: String,
+        bytes: ByteArray,
+        fileName: String,
+        mime: String,
+        durationMs: Long,
+        waveform: List<Int>,
+        onFailure: (Throwable) -> Unit
+    ): Result<Unit> = runCatching {
+        require(bytes.isNotEmpty()) { "فایل خالی است" }
+        val uploaded = withContext(Dispatchers.IO) {
+            DriveUploader.upload(bytes, fileName, mime).getOrThrow()
+        }
+        sendMessage(
+            chatId, peerUid, peerName,
+            message = mapOf(
+                "type" to Message.TYPE_VOICE,
+                "text" to "",
+                "fileUrl" to uploaded.url,
+                "fileName" to fileName,
+                "fileSize" to bytes.size.toLong(),
+                "mime" to mime,
+                "durationMs" to durationMs,
+                "waveform" to waveform
+            ),
+            preview = "🎤 پیام صوتی",
+            onFailure = onFailure
+        )
+    }
+
     /** Sends any other attachment: a PDF, a zip, a voice note — the bridge keeps the name. */
     suspend fun sendFile(
         chatId: String,

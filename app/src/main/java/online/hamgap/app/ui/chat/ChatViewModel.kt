@@ -24,6 +24,7 @@ import online.hamgap.app.data.Errors
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
 import online.hamgap.app.util.FilePicker
+import online.hamgap.app.util.VoiceWave
 import online.hamgap.app.util.ImageCompressor
 import online.hamgap.app.util.lastSeenLabel
 import java.io.File
@@ -185,8 +186,12 @@ class ChatViewModel(
                 }
                 val name = "voice-" + System.currentTimeMillis() + ".m4a"
                 val peerName = peer.value?.displayName.orEmpty()
-                chatRepository.sendFile(
-                    chatId, peerUid, peerName, bytes, name, "audio/mp4"
+                val info = withContext(Dispatchers.Default) {
+                    VoiceWave.analyze(file, 0L)
+                }
+                chatRepository.sendVoice(
+                    chatId, peerUid, peerName, bytes, name, "audio/mp4",
+                    info.durationMs, info.waveform
                 ) { failure -> _error.value = Errors.firestore(failure) }
                     .exceptionOrNull()?.let {
                         _error.value = it.message ?: Errors.firestore(it)

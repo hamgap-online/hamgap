@@ -56,19 +56,30 @@ data class Message(
     val fileName: String = "",
     val fileSize: Long = 0L,
     val mime: String = "",
+    /** Voice notes: length in milliseconds and a short list of bar heights (0..100). */
+    val durationMs: Long = 0L,
+    val waveform: List<Int> = emptyList(),
     val createdAt: Date? = null,
     val pending: Boolean = false
 ) {
     val isImage: Boolean
         get() = type == TYPE_IMAGE && !imageUrl.isNullOrBlank()
 
+    /** A recorded voice note, new (type=voice) or an older one sent as an m4a file. */
+    val isVoice: Boolean
+        get() = !fileUrl.isNullOrBlank() && (
+            type == TYPE_VOICE ||
+                (type == TYPE_FILE && (mime.startsWith("audio/") || fileName.startsWith("voice-")))
+            )
+
     val isFile: Boolean
-        get() = type == TYPE_FILE && !fileUrl.isNullOrBlank()
+        get() = type == TYPE_FILE && !fileUrl.isNullOrBlank() && !isVoice
 
     companion object {
         const val TYPE_TEXT = "text"
         const val TYPE_IMAGE = "image"
         const val TYPE_FILE = "file"
+        const val TYPE_VOICE = "voice"
     }
 }
 
@@ -113,6 +124,10 @@ fun DocumentSnapshot.toMessage(): Message = Message(
     fileName = getString("fileName").orEmpty(),
     fileSize = getLong("fileSize") ?: 0L,
     mime = getString("mime").orEmpty(),
+    durationMs = getLong("durationMs") ?: 0L,
+    waveform = (get("waveform") as? List<*>)
+        ?.mapNotNull { (it as? Number)?.toInt() }
+        .orEmpty(),
     createdAt = getTimestamp("createdAt")?.toDate(),
     pending = metadata.hasPendingWrites()
 )
