@@ -14,25 +14,8 @@
  * (همان deployment، تا آدرس /exec عوض نشود).
  **************************************************/
 
-/**
- * رمز مشترک این پل.
- *
- * جای «×××» رمز خودت را بگذار: فقط حروف و ارقام لاتین، حداقل ۲۰ نویسه.
- * همین رمز را در پنل مدیریت، برای همین حساب، در فیلد «رمز مشترک» بگذار.
- *
- * تا وقتی این خط همان HG-××× بماند، پل هیچ آپلودی را قبول نمی‌کند؛ این‌طور
- * یک دیپلوی فراموش‌شده پل باز و بی‌رمز نمی‌شود.
- */
 var SECRET = 'HG-×××';
 
-/**
- * نام پوشه‌ی درایو. اختیاری است:
- * - اگر در پنل مدیریت برای حساب نام پوشه بگذاری، همان استفاده می‌شود و این مقدار
- *   کنار گذاشته می‌شود.
- * - اگر هیچ‌جا نامی نباشد، همین «Hamgap Photos» به کار می‌رود.
- * - اگر پوشه وجود نداشته باشد، خودکار ساخته می‌شود؛ نام اشتباه هم خطا نمی‌دهد،
- *   فقط فایل‌ها در پوشه‌ی تازه‌ای با همان نام اشتباه ذخیره می‌شوند.
- */
 var FOLDER_NAME = 'Hamgap Photos';
 
 // نسخه‌ی پل؛ پنل مدیریت آن را در جواب تست اتصال نشان می‌دهد.
@@ -51,13 +34,6 @@ function doPost(e) {
     var body = JSON.parse(e.postData.contents);
 
     // Authentication
-    if (!secretReady()) {
-      return json({
-        ok: false,
-        error: 'secret not set'
-      });
-    }
-
     if (body.secret !== SECRET) {
       return json({
         ok: false,
@@ -158,13 +134,6 @@ function doGet(e) {
   var params = (e && e.parameter) || {};
   var secret = params.secret || '';
 
-  if (!secretReady()) {
-    return json({
-      ok: false,
-      error: 'secret not set'
-    });
-  }
-
   if (secret && secret !== SECRET) {
     return json({
       ok: false,
@@ -192,25 +161,6 @@ function doGet(e) {
     storageUsed: info.storageUsed,
     storageLimit: info.storageLimit
   });
-}
-
-/**
- * رمز واقعی گذاشته شده یا هنوز همان جای‌نگهدار (HG-××× / HG-xxx) است.
- * پل تا رمز عوض نشود هیچ کاری نمی‌کند.
- */
-function secretReady() {
-  if (typeof SECRET !== 'string') {
-    return false;
-  }
-  var value = SECRET.trim();
-  if (value.length < 8) {
-    return false;
-  }
-  // «×» نشانه‌ی جای‌نگهدار است، نه رمز.
-  if (value.indexOf('×') !== -1) {
-    return false;
-  }
-  return value.toLowerCase() !== 'hg-xxx';
 }
 
 /** ایمیل حسابی که این اسکریپت با آن اجرا می‌شود (صاحب همان درایو). */
