@@ -228,4 +228,20 @@
     <string name="update_install_failed">نصب به‌روزرسانی انجام نشد</string>
     <string name="update_mandatory_title">به‌روزرسانی اجباری</string>
     <string name="update_mandatory_body">این نسخه خیلی قدیمی شده است. برای ادامه‌ی استفاده، هم‌گپ را به‌روزرسانی کن.</string>
+    <string name="call_voice_only">فعلاً فقط تماس صوتی است؛ ویدیو بعداً اضافه می‌شود</string>
+    <string name="call_incoming">تماس صوتی ورودی…</string>
+    <string name="call_accept">پاسخ</string>
+    <string name="call_decline">رد کردن</string>
+    <string name="call_end">پایان تماس</string>
+    <string name="call_mute">قطع صدا</string>
+    <string name="call_unmute">وصل صدا</string>
+    <string name="call_speaker">بلندگو</string>
+    <string name="call_connecting">در حال برقراری صدا…</string>
+    <string name="call_ringing">در حال تماس…</string>
+    <string name="call_waiting_answer">در انتظار پاسخ…</string>
+    <string name="call_declined">تماس رد شد</string>
+    <string name="call_no_answer">پاسخی داده نشد</string>
+    <string name="call_failed">تماس ممکن نشد</string>
+    <string name="call_ended">تماس پایان یافت</string>
+    <string name="call_mic_needed">برای تماس، اجازه‌ی میکروفون لازم است</string>
 </resources>

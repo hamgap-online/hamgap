@@ -57,6 +57,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import online.hamgap.app.R
+import online.hamgap.app.ServiceLocator
+import online.hamgap.app.ui.call.CallController
 import online.hamgap.app.ui.components.Avatar
 import online.hamgap.app.ui.components.ProfileActionTile
 import online.hamgap.app.ui.components.ProfileInfoCard
@@ -94,8 +96,31 @@ fun PeerProfileScreen(
     var muted by remember(peerUid) { mutableStateOf(readPeerMuted(context, peerUid)) }
 
     val muteLabel = stringResource(if (muted) R.string.unmute_chat else R.string.mute_chat)
-    val callNotReady = stringResource(R.string.call_not_ready)
     val videoNotReady = stringResource(R.string.video_not_ready)
+    val callFailed = stringResource(R.string.call_failed)
+
+    // تماس صوتی: اول گفت‌وگوی مستقیم باز (یا ساخته) می‌شود تا سند تماس مجاز باشد،
+    // بعد زنگ زده می‌شود. ویدیو فعلاً فعال نیست.
+    val startVoiceCall: () -> Unit = {
+        val target = peer
+        if (target == null) {
+            scope.launch { snackbar.showSnackbar(callFailed) }
+        } else {
+            scope.launch {
+                val chatId = ServiceLocator.chatRepository.openDirectChat(target)
+                    .getOrElse {
+                        snackbar.showSnackbar(it.message ?: callFailed)
+                        return@launch
+                    }
+                CallController.call(
+                    chatId = chatId,
+                    peerUid = target.uid,
+                    peerName = target.displayName.ifBlank { "کاربر" },
+                    myName = ""
+                )
+            }
+        }
+    }
 
     val displayName = peer?.displayName?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.unknown_user)
@@ -257,7 +282,7 @@ fun PeerProfileScreen(
                 ProfileActionTile(
                     icon = Icons.Outlined.Phone,
                     label = stringResource(R.string.call_action),
-                    onClick = { scope.launch { snackbar.showSnackbar(callNotReady) } },
+                    onClick = startVoiceCall,
                     labelStyle = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.weight(1f)
                 )
