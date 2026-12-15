@@ -193,6 +193,16 @@ fun ChatScreen(
     }
     val showJumpDown by remember { derivedStateOf { listState.firstVisibleItemIndex > 4 } }
 
+    // پیام‌های صوتی همین گفت‌وگو یک‌بار در پس‌زمینه ذخیره می‌شوند تا پخش بعدی
+    // بدون اینترنت و بدون دانلود دوباره کار کند.
+    val voiceNotes = remember(ui.rows) {
+        ui.rows.filterIsInstance<MsgRow>()
+            .filter { it.message.isVoice && !it.message.fileUrl.isNullOrBlank() }
+            .map { Triple(it.message.id, it.message.fileUrl.orEmpty(), it.message.fileName) }
+            .take(30)
+    }
+    LaunchedEffect(voiceNotes) { VoicePlayer.prefetch(voiceNotes) }
+
     val title = peer?.displayName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.chat)
 
     // هدر شناور بالای چت، مثل فیلد پیام: با فاصله از لبه‌ی بالای گوشی و محوشدگی ملایم بالای آن.
@@ -785,7 +795,7 @@ private fun VoiceBubble(row: MsgRow, shape: RoundedCornerShape, onOpenExternal: 
                     .background(textColor.copy(alpha = if (mine) 0.22f else 0.14f))
                     .clickable {
                         if (url.isBlank()) onOpenExternal(url)
-                        else VoicePlayer.toggle(id, url, totalMs)
+                        else VoicePlayer.toggle(id, url, totalMs, message.fileName)
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -813,7 +823,7 @@ private fun VoiceBubble(row: MsgRow, shape: RoundedCornerShape, onOpenExternal: 
                     idleColor = textColor.copy(alpha = 0.38f),
                     onSeek = { fraction ->
                         if (active) VoicePlayer.seekTo(fraction)
-                        else if (url.isNotBlank()) VoicePlayer.toggle(id, url, totalMs)
+                        else if (url.isNotBlank()) VoicePlayer.toggle(id, url, totalMs, message.fileName)
                     }
                 )
             }

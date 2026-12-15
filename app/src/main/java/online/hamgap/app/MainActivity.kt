@@ -31,11 +31,14 @@ import online.hamgap.app.ui.theme.LocalThemeModeSetter
 import online.hamgap.app.ui.theme.ThemeMode
 import online.hamgap.app.ui.theme.readThemeMode
 import online.hamgap.app.ui.theme.writeThemeMode
+import online.hamgap.app.util.VoicePlayer
 import online.hamgap.app.util.readHideLastSeen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // کش پیام‌های صوتی: هر ویس یک‌بار دانلود و روی گوشی نگه داشته می‌شود.
+        VoicePlayer.init(this)
 
         // Presence heartbeat: "online" is a lastSeen stamp younger than three minutes, refreshed
         // every two minutes while the app is on screen.
