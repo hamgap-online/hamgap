@@ -16,7 +16,7 @@
 
 var SECRET = 'HG-×××';
 
-var FOLDER_NAME = 'Hamgap Photos';
+var FOLDER_NAME = 'HG-CLOUD';
 
 // نسخه‌ی پل؛ پنل مدیریت آن را در جواب تست اتصال نشان می‌دهد.
 var VERSION = '2';
