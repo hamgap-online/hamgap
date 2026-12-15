@@ -127,7 +127,10 @@ function broadcast(body) {
   var idToken = String(body.idToken || '');
   var uid = uidOf(idToken);
   if (!uid) return json({ ok: false, error: 'unauthorized' });
-  if (!isAdminUid(uid)) return json({ ok: false, error: 'not-admin' });
+  // توکن با خود Firestore بررسی می‌شود: خواندن سند مدیر با توکن کاربر فقط وقتی جواب
+  // می‌دهد که توکن واقعی و امضاشده باشد و همین کاربر مدیر باشد. خواندن ادعای sub
+  // به‌تنهایی کافی نیست، چون هر کسی می‌تواند یک JWT جعلی بسازد.
+  if (!isAdmin(idToken, uid)) return json({ ok: false, error: 'not-admin' });
 
   var title = String(body.title || '').trim();
   var text = String(body.body || '').trim();
@@ -224,13 +227,10 @@ function listUsers(pageToken, pageSize) {
   };
 }
 
-function isAdminUid(uid) {
-  if (!uid) return false;
-  var res = UrlFetchApp.fetch(fsBase() + 'admins/' + uid, {
-    headers: { Authorization: 'Bearer ' + adminToken() },
-    muteHttpExceptions: true
-  });
-  return res.getResponseCode() === 200;
+function isAdmin(idToken, uid) {
+  if (!idToken || !uid) return false;
+  // با توکن خود کاربر خوانده می‌شود تا Firestore امضایش را بررسی کند.
+  return fsGet('admins/' + uid, idToken) !== null;
 }
 
 /** اعلان فرستاده‌شده در `announcements` می‌ماند تا پنل مدیریت تاریخچه داشته باشد. */
@@ -258,6 +258,9 @@ function saveAnnouncement(id, data) {
 function sendAnnouncement(token, data) {
   var title = String(data.title || '') || 'هم‌گپ';
   var text = String(data.body || '');
+  var note = { title: title };
+  // بدنه‌ی خالی را FCM دوست ندارد؛ اگر متنی نیست فقط عنوان می‌رود.
+  if (text) note.body = text;
   var res = UrlFetchApp.fetch(
     'https://fcm.googleapis.com/v1/projects/' + projectId() + '/messages:send',
     {
@@ -267,7 +270,7 @@ function sendAnnouncement(token, data) {
       payload: JSON.stringify({
         message: {
           token: token,
-          notification: { title: title, body: text },
+          notification: note,
           data: {
             type: 'broadcast',
             announcementId: String(data.announcementId || ''),
