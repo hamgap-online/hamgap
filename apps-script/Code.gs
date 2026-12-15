@@ -2,8 +2,14 @@
  * HAMGAP FILE STORAGE API
  * Google Drive + Hamgap
  *
- * نسخه‌ی مستقر (deployment) همین است. مقدار SECRET باید دقیقاً با
- * DriveUploader.SECRET در اپ یکی باشد، وگرنه هر آپلود «unauthorized» می‌گیرد.
+ * نسخه‌ی چندحسابی: همین اسکریپت را در هر حساب گوگل جدا دیپلوی کن، آدرس /exec و
+ * رمز مشترک همان حساب را در پنل مدیریت (بخش «حساب‌های ذخیره‌سازی») ثبت کن و
+ * هرکدام را که خواستی فعال کن. فایل‌های تازه در همان حساب فعال ذخیره می‌شوند و
+ * فایل‌های قبلی در حساب قبلی می‌مانند.
+ *
+ * مقدار SECRET هر حساب باید دقیقاً با رمزی که در پنل مدیریت برای همان حساب
+ * گذاشته می‌شود یکی باشد، وگرنه هر آپلود «unauthorized» می‌گیرد.
+ *
  * بعد از هر تغییر: Deploy → Manage deployments → ویرایش → New version → Deploy
  * (همان deployment، تا آدرس /exec عوض نشود).
  **************************************************/
@@ -11,6 +17,9 @@
 var SECRET = 'HG-7xP9mQ2vL8kR4wN6zT1aB5cY3uF0jD8';
 
 var FOLDER_NAME = 'Hamgap Photos';
+
+// نسخه‌ی پل؛ پنل مدیریت آن را در جواب تست اتصال نشان می‌دهد.
+var VERSION = '2';
 
 function doPost(e) {
   try {
@@ -32,6 +41,21 @@ function doPost(e) {
       });
     }
 
+    // تست اتصال از راه POST (اختیاری؛ doGet هم همین را جواب می‌دهد)
+    if (body.action === 'ping') {
+      var info = accountInfo();
+      return json({
+        ok: true,
+        service: 'hamgap-files',
+        status: 'running',
+        version: VERSION,
+        account: info.account,
+        folder: info.folder,
+        storageUsed: info.storageUsed,
+        storageLimit: info.storageLimit
+      });
+    }
+
     // Validate file data
     if (!body.data) {
       return json({
@@ -48,7 +72,7 @@ function doPost(e) {
       });
     }
 
-    var folder = getFolder();
+    var folder = getFolder(body.folder);
 
     var bytes = Utilities.base64Decode(body.data);
 
@@ -81,6 +105,8 @@ function doPost(e) {
       id: id,
       name: file.getName(),
       mime: mime,
+      account: accountEmail(),
+      folder: folder.getName(),
       url: 'https://drive.google.com/uc?export=download&id=' + id,
       imageUrl: mime.indexOf('image/') === 0
         ? 'https://lh3.googleusercontent.com/d/' + id + '=w1200'
@@ -97,25 +123,96 @@ function doPost(e) {
   }
 }
 
-// Health check
-function doGet() {
+/**
+ * Health check.
+ *
+ * بدون secret فقط می‌گوید سرویس بالاست (مثل نسخه‌های قبلی). با secret همان
+ * اطلاعاتی را می‌دهد که پنل مدیریت برای «تست اتصال» لازم دارد: کدام حساب، کدام
+ * پوشه و چقدر از فضا پر شده است.
+ */
+function doGet(e) {
+  var params = (e && e.parameter) || {};
+  var secret = params.secret || '';
+
+  if (secret && secret !== SECRET) {
+    return json({
+      ok: false,
+      error: 'unauthorized'
+    });
+  }
+
+  if (!secret) {
+    return json({
+      ok: true,
+      service: 'hamgap-files',
+      status: 'running'
+    });
+  }
+
+  var info = accountInfo();
+
   return json({
     ok: true,
     service: 'hamgap-files',
-    status: 'running'
+    status: 'running',
+    version: VERSION,
+    account: info.account,
+    folder: info.folder,
+    storageUsed: info.storageUsed,
+    storageLimit: info.storageLimit
   });
 }
 
+/** ایمیل حسابی که این اسکریپت با آن اجرا می‌شود (صاحب همان درایو). */
+function accountEmail() {
+  try {
+    return Session.getEffectiveUser().getEmail()
+      || Session.getActiveUser().getEmail()
+      || '';
+  } catch (err) {
+    return '';
+  }
+}
+
+/** اطلاعات حساب برای تست اتصال: ایمیل، نام پوشه و فضای مصرفی. */
+function accountInfo() {
+  var used = -1;
+  var limit = -1;
+
+  try {
+    used = DriveApp.getStorageUsed();
+    limit = DriveApp.getStorageLimit();
+  } catch (err) {
+    used = -1;
+    limit = -1;
+  }
+
+  return {
+    account: accountEmail(),
+    folder: getFolder('').getName(),
+    storageUsed: used,
+    storageLimit: limit
+  };
+}
+
 // Get or create folder
-function getFolder() {
+function getFolder(name) {
+
+  var folderName = String(
+    name || FOLDER_NAME
+  ).replace(/[\\/:*?"<>|]/g, '_');
+
+  if (!folderName) {
+    folderName = FOLDER_NAME;
+  }
 
   var folders = DriveApp.getFoldersByName(
-    FOLDER_NAME
+    folderName
   );
 
   return folders.hasNext()
     ? folders.next()
-    : DriveApp.createFolder(FOLDER_NAME);
+    : DriveApp.createFolder(folderName);
 
 }
 

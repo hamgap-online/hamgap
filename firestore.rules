@@ -44,6 +44,19 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // حساب‌های ذخیره‌سازی (Google Drive). فهرست کامل حساب‌ها فقط برای مدیر است؛
+    // اپ پیام‌رسان هیچ‌وقت این مجموعه را نمی‌خواند.
+    match /storage_accounts/{accountId} {
+      allow read, write: if isAdmin();
+    }
+
+    // تنها حسابی که آپلودهای تازه به آن می‌روند. هر کاربر واردشده فقط همین یک سند
+    // را می‌خواند (آدرس و رمز پل)، و تنها مدیر می‌تواند حساب فعال را عوض کند.
+    match /storage_config/{docId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
     // Profiles. Readable by any signed in user so people can be found by name.
     // The owner edits everything about their profile except "verified": the blue tick is
     // only given or taken by an admin, and only that one field can be touched.

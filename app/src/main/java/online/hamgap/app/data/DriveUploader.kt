@@ -10,19 +10,25 @@ import java.net.URL
 class UploadedFile(val url: String, val imageUrl: String?)
 
 /**
- * Uploads a photo or any other file to the owner's Google Drive through a tiny Apps Script
+ * Uploads a photo or any other file to Google Drive through a tiny Apps Script
  * bridge (apps-script/Code.gs). Only the returned public link is kept in Firestore.
+ *
+ * مقصد آپلود دیگر در کد نیست: مدیر در پنل مدیریت چند حساب Drive ثبت می‌کند و یکی
+ * را فعال می‌کند. آدرس و رمز حساب فعال از `storage_config/active` خوانده می‌شود
+ * ([StorageConfig]) و اگر چیزی تنظیم نشده باشد، همین پل پیش‌فرض پایین استفاده
+ * می‌شود؛ پس اپ هرگز به‌خاطر تنظیم نبودن پنل از کار نمی‌افتد.
  *
  * Apps Script answers a POST with a 302 to an echo URL, so the redirect is followed
  * manually with a GET; a plain redirect handler would drop the request body.
  */
 object DriveUploader {
 
-    private const val ENDPOINT =
+    // پل پیش‌فرض اپ. با فعال کردن یک حساب در پنل مدیریت، این مقدار کنار گذاشته می‌شود.
+    private const val DEFAULT_ENDPOINT =
         "https://script.google.com/macros/s/AKfycbwEtpGKXLsoJSYQFuxe7ln9NsoKNNoyKmnMIoBRziYO4rZZfbJcZ0fhHbENrzm29NRUlg/exec"
 
-    // Shared secret of the bridge. Rotate it in the script and here together.
-    private const val SECRET = "HG-7xP9mQ2vL8kR4wN6zT1aB5cY3uF0jD8"
+    // Shared secret of the default bridge. Rotate it in the script and here together.
+    private const val DEFAULT_SECRET = "HG-7xP9mQ2vL8kR4wN6zT1aB5cY3uF0jD8"
 
     /** The bridge refuses a base64 body over 8 MB, so a real file can be at most ~6 MB. */
     const val MAX_BYTES = 6L * 1024 * 1024
@@ -31,21 +37,57 @@ object DriveUploader {
     private const val DRIVE_DOWNLOAD = "https://drive.google.com/uc?export=download&id="
     private const val IMAGE_CDN = "https://lh3.googleusercontent.com/d/"
 
-    fun isConfigured(): Boolean = ENDPOINT.startsWith("https://")
+    fun isConfigured(): Boolean = DEFAULT_ENDPOINT.startsWith("https://")
+
+    /** نام حسابی که فایل‌های تازه در آن ذخیره می‌شوند؛ برای نمایش در خطاها. */
+    suspend fun activeAccountName(): String =
+        StorageConfig.current()?.name?.takeIf { it.isNotBlank() } ?: "حساب پیش‌فرض"
 
     /** Sends the bytes with their real name and type so Drive keeps the extension. */
-    fun upload(bytes: ByteArray, name: String, mime: String): Result<UploadedFile> = runCatching {
-        check(isConfigured()) { "فضای فایل هنوز وصل نشده است" }
-        if (bytes.size > MAX_BYTES) error(TOO_LARGE)
+    suspend fun upload(bytes: ByteArray, name: String, mime: String): Result<UploadedFile> =
+        runCatching {
+            check(isConfigured()) { "فضای فایل هنوز وصل نشده است" }
+            if (bytes.size > MAX_BYTES) error(TOO_LARGE)
+
+            val target = target(force = false)
+            try {
+                send(target, bytes, name, mime)
+            } catch (denied: BridgeUnauthorized) {
+                // رمز حساب عوض شده است؛ یک‌بار مقدار تازه را از Firestore بخوان.
+                StorageConfig.forget()
+                send(target(force = true), bytes, name, mime)
+            }
+        }
+
+    /** حساب فعال، یا پل پیش‌فرض وقتی مدیری حسابی را فعال نکرده است. */
+    private suspend fun target(force: Boolean): StorageTarget {
+        val active = StorageConfig.current(force)
+        return active ?: StorageTarget(
+            accountId = "",
+            name = "حساب پیش‌فرض",
+            email = "",
+            endpoint = DEFAULT_ENDPOINT,
+            secret = DEFAULT_SECRET,
+            folder = ""
+        )
+    }
+
+    private fun send(
+        target: StorageTarget,
+        bytes: ByteArray,
+        name: String,
+        mime: String
+    ): UploadedFile {
         val payload = JSONObject()
-            .put("secret", SECRET)
+            .put("secret", target.secret)
             .put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))
             .put("name", name)
             .put("mime", mime)
+            .apply { if (target.folder.isNotBlank()) put("folder", target.folder) }
             .toString()
             .toByteArray()
 
-        var target = URL(ENDPOINT)
+        var hopUrl = URL(target.endpoint)
         var body: ByteArray? = payload
         var response: String? = null
         var code = 0
@@ -53,7 +95,7 @@ object DriveUploader {
 
         while (hops < 5) {
             hops++
-            val connection = (target.openConnection() as HttpURLConnection).apply {
+            val connection = (hopUrl.openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = 20_000
                 readTimeout = 120_000
@@ -71,7 +113,7 @@ object DriveUploader {
                 if (code in 300..399) {
                     val location = connection.getHeaderField("Location")
                         ?: error("پاسخ سرور ناقص بود")
-                    target = URL(location)
+                    hopUrl = URL(location)
                     body = null
                     continue
                 }
@@ -87,14 +129,12 @@ object DriveUploader {
         val json = JSONObject(response ?: error("پاسخ خالی بود"))
         if (!json.optBoolean("ok")) {
             val reason = json.optString("error")
-            error(
-                when {
-                    reason == "unauthorized" -> "پل فایل اجازه نداد (رمز مشترک یکی نیست)"
-                    reason == "file too large" -> TOO_LARGE
-                    reason.isBlank() -> "سرور فایل را قبول نکرد"
-                    else -> reason
-                }
-            )
+            when {
+                reason == "unauthorized" -> throw BridgeUnauthorized()
+                reason == "file too large" -> error(TOO_LARGE)
+                reason.isBlank() -> error("سرور فایل را قبول نکرد")
+                else -> error(reason)
+            }
         }
 
         val id = json.optString("id").takeIf { it.isNotBlank() }
@@ -106,7 +146,7 @@ object DriveUploader {
         val image = json.optString("imageUrl").takeIf { it.isNotBlank() }
             ?: id?.let { IMAGE_CDN + it + "=w1200" }
 
-        UploadedFile(url = url, imageUrl = image)
+        return UploadedFile(url = url, imageUrl = image)
     }
 
     /** lh3 links point at the image CDN; the id inside them also works as a download link. */
@@ -117,4 +157,7 @@ object DriveUploader {
         val id = link.substring(at + marker.length).substringBefore('=').substringBefore('/')
         return if (id.isBlank()) link else DRIVE_DOWNLOAD + id
     }
+
+    /** رمز مشترک پل با رمز ذخیره‌شده در پنل یکی نیست. */
+    private class BridgeUnauthorized : Exception("unauthorized")
 }
