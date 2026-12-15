@@ -35,10 +35,15 @@ import kotlinx.coroutines.flow.flowOf
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import online.hamgap.app.ui.auth.AuthGateViewModel
 import online.hamgap.app.ui.auth.GateState
 import online.hamgap.app.ui.auth.OnboardingScreen
 import online.hamgap.app.ui.auth.PhoneLoginScreen
+import online.hamgap.app.ui.call.CallController
+import online.hamgap.app.ui.call.CallScreen
+import online.hamgap.app.ui.call.IncomingCallScreen
 import online.hamgap.app.ui.chat.ChatScreen
 import online.hamgap.app.ui.chats.ChatListScreen
 import online.hamgap.app.ui.components.HamgapBottomBar
@@ -84,11 +89,25 @@ private fun MainNav(uid: String) {
     val route = backStackEntry?.destination?.route
     val isTab = route != null && Routes.tabs.any { it == route }
     val imeVisible = WindowInsets.isImeVisible
-    val showBar = (route == null || isTab) && !imeVisible
+    // در تماس، نوار تب زیر صفحه‌ی تماس پنهان می‌شود تا دکمه‌های سیستم تماس دیده شوند.
+    val showBar = (route == null || isTab) && !imeVisible &&
+        CallController.active == null && CallController.incoming == null
 
     val profileFlow = remember(uid) { ServiceLocator.userRepository.observeProfile(uid) }
     val myProfile by profileFlow.collectAsStateWithLifecycle(initialValue = null as UserProfile?)
     val myName = myProfile?.displayName.orEmpty()
+
+    // تماس صوتی: شنونده‌ی زنگ‌های ورودی و نمایش صفحه‌ی تماس روی هر صفحه‌ای که کاربر باشد.
+    LaunchedEffect(uid) { CallController.watch(uid) }
+    val activeCall = CallController.active
+    val incomingCall = CallController.incoming
+    val callNotice = CallController.notice
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(callNotice) {
+        val text = callNotice ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(text)
+        CallController.clearNotice()
+    }
 
     LaunchedEffect(myName) {
         if (myName.isNotBlank()) ServiceLocator.chatRepository.updateCachedName(uid, myName)
@@ -115,7 +134,8 @@ private fun MainNav(uid: String) {
     // زیرش رد شوند و لبه‌ی بریده‌شده‌ای بالای نوار نماند.
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize()) {
             NavHost(
@@ -210,6 +230,7 @@ private fun MainNav(uid: String) {
                     ChatScreen(
                         chatId = entry.arguments?.getString("chatId").orEmpty(),
                         peerUid = entry.arguments?.getString("peerUid").orEmpty(),
+                        myName = myName,
                         onBack = { navController.popBackStack() },
                         // لمس کارت بالای گفت‌وگو پروفایل همان کاربر را باز می‌کند.
                         onOpenProfile = {
@@ -236,6 +257,20 @@ private fun MainNav(uid: String) {
                         onMessage = { navController.popBackStack() }
                     )
                 }
+            }
+
+            // صفحه‌ی تماس و زنگ ورودی روی همه‌ی صفحه‌ها می‌نشینند تا تماس از دست نرود.
+            activeCall?.let { call ->
+                BackHandler(enabled = true) { }
+                CallScreen(call = call, onEnd = { CallController.hangUp() })
+            }
+            incomingCall?.let { invite ->
+                BackHandler(enabled = true) { CallController.decline() }
+                IncomingCallScreen(
+                    invite = invite,
+                    onAccept = { CallController.accept() },
+                    onDecline = { CallController.decline() }
+                )
             }
 
             if (showBar) {

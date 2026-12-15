@@ -102,6 +102,43 @@ service cloud.firestore {
         allow read: if signedIn() && uid() == userId;
         allow create, update, delete: if isMember(chatId);
       }
+
+      // تماس صوتی: یک سند کوتاه‌عمر که می‌گوید «الان کی به کی زنگ زده و در کدام
+      // اتاق». زنگ‌زننده می‌نویسدش، زنگ‌خورده فقط «پاسخ/رد» را روی همان سند
+      // می‌گذارد و هر دو طرف با یک شنونده خبردار می‌شوند؛ با قطع تماس پاک می‌شود.
+      // پس همیشه حداکثر یک سند «current» وجود دارد و کوئری‌ای هم لازم نیست.
+      match /incoming_call/{docId} {
+        allow read: if signedIn()
+          && (uid() == userId || resource.data.callerId == uid());
+        allow create: if signedIn()
+          && docId == 'current'
+          && request.resource.data.callerId == uid()
+          && request.resource.data.calleeId == userId
+          && request.resource.data.chatId is string
+          && request.resource.data.chatId.size() > 0
+          && request.resource.data.chatId.size() <= 200
+          && request.resource.data.room is string
+          && request.resource.data.room.size() >= 8
+          && request.resource.data.room.size() <= 64
+          && request.resource.data.status == 'ringing'
+          && request.resource.data.video == false
+          && request.resource.data.callerName is string
+          && request.resource.data.callerName.size() <= 120
+          && request.resource.data.calleeName is string
+          && request.resource.data.calleeName.size() <= 120
+          && isMember(request.resource.data.chatId);
+        // پاسخ دادن یا رد کردن زنگ: فقط وضعیت و زمان پاسخ عوض می‌شود و دو طرف
+        // تماس هیچ‌وقت جابه‌جا نمی‌شوند.
+        allow update: if signedIn()
+          && docId == 'current'
+          && (uid() == userId || resource.data.callerId == uid())
+          && request.resource.data.callerId == resource.data.callerId
+          && request.resource.data.calleeId == resource.data.calleeId
+          && request.resource.data.diff(resource.data)
+               .affectedKeys().hasOnly(['status', 'answeredAt']);
+        allow delete: if signedIn()
+          && (uid() == userId || resource.data.callerId == uid());
+      }
     }
 
     // ------------------------------------------------------------------

@@ -122,6 +122,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.launch
 import online.hamgap.app.R
+import online.hamgap.app.ui.call.CallController
 import online.hamgap.app.ui.chat.composer.MessageComposer
 import online.hamgap.app.ui.components.Avatar
 import online.hamgap.app.ui.components.EmptyState
@@ -134,6 +135,7 @@ import online.hamgap.app.util.formatMessageTime
 fun ChatScreen(
     chatId: String,
     peerUid: String,
+    myName: String = "",
     onBack: () -> Unit,
     onOpenProfile: () -> Unit = {},
     viewModel: ChatViewModel = viewModel(
@@ -406,10 +408,19 @@ fun ChatScreen(
                             modifier = Modifier.fillMaxHeight(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(onClick = {}) {
+                            IconButton(
+                                onClick = {
+                                    CallController.call(
+                                        chatId = chatId,
+                                        peerUid = peerUid,
+                                        peerName = title,
+                                        myName = myName
+                                    )
+                                }
+                            ) {
                                 Icon(
                                     Icons.Outlined.Phone,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.call_action),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
