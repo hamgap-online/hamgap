@@ -26,16 +26,22 @@ function doPost(e) {
       return json({ ok: false, error: 'unauthorized' });
     }
 
+    // پیام عمومی مدیریت مسیر جدا دارد: ارسال به همه‌ی گوشی‌ها.
+    if (String(body.action || '') === 'broadcast') {
+      return json(sendBroadcastNow(body));
+    }
+
     var idToken = String(body.idToken || '');
     var chatId = String(body.chatId || '');
     var messageId = String(body.messageId || '');
     if (!idToken || !chatId) return json({ ok: false, error: 'missing' });
 
     // یک پیام فقط یک‌بار پوش می‌شود، حتی اگر اپ چند بار زنگ بزند.
-    if (messageId) {
-      var cache = CacheService.getScriptCache();
-      if (cache.get('pushed_' + messageId)) return json({ ok: true, skipped: 'already' });
-      cache.put('pushed_' + messageId, '1', 21600);
+    // مهر «فرستاده شد» بعد از بررسی‌ها زده می‌شود؛ وگرنه پیامی که همین حالا رد شود
+    // برای همیشه از پولر هم پنهان می‌ماند.
+    var cache = CacheService.getScriptCache();
+    if (messageId && cache.get('pushed_' + messageId)) {
+      return json({ ok: true, skipped: 'already' });
     }
 
     // خواندن سند گفت‌وگو با توکن خود کاربر: اگر عضو نباشد، قوانین Firestore رد می‌کنند.
@@ -54,6 +60,7 @@ function doPost(e) {
 
     var senderName = displayName(uid, idToken) || 'هم‌گپ';
     var text = String(chat.lastText || '');
+    if (messageId) cache.put('pushed_' + messageId, '1', 21600);
     if (!text) text = 'پیام تازه';
 
     var sent = 0;
@@ -134,7 +141,10 @@ function deleteDevice(uid, token) {
 
 // ---------- FCM ----------
 
-function sendPush(token, data) {
+function sendPush(token, data, ttl) {
+  var android = { priority: 'high' };
+  // پیام عمومی می‌تواند یک روز در صف بماند تا گوشی خاموش هم آن را بگیرد.
+  if (ttl) android.ttl = ttl;
   var res = UrlFetchApp.fetch(
     'https://fcm.googleapis.com/v1/projects/' + projectId() + '/messages:send',
     {
@@ -142,7 +152,7 @@ function sendPush(token, data) {
       contentType: 'application/json',
       headers: { Authorization: 'Bearer ' + adminToken() },
       payload: JSON.stringify({
-        message: { token: token, data: data, android: { priority: 'high' } }
+        message: { token: token, data: data, android: android }
       }),
       muteHttpExceptions: true
     }
@@ -304,4 +314,346 @@ function json(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+// =====================================================================
+// پیام عمومی مدیریت (اطلاعیه) + پولر پشتیبان
+// =====================================================================
+//
+// دو چیز این‌جا هست:
+//   ۱) پیام عمومی: مدیر از اپ مدیریت یک سند در `broadcasts` می‌نویسد؛ اپ مدیریت
+//      همین لحظه این اسکریپت را صدا می‌زند (action=broadcast) تا پوش فوری برود.
+//   ۲) پولر: یک تریگر یک‌دقیقه‌ای (`pollAll`) هم پیام‌های تازه‌ای را که پوش فوری‌شان
+//      از دست رفته پوش می‌کند و هم پیام عمومی‌ای را که ارسالش نیمه‌کاره مانده.
+//      بدون این، اگر گوشی فرستنده همان لحظه بسته شود، آن پیام هیچ اعلانی نمی‌گرفت.
+
+var BROADCASTS = 'broadcasts';
+
+/** درخواست فوری از اپ مدیریت: فقط مدیر اجازه دارد. */
+function sendBroadcastNow(body) {
+  var idToken = String(body.idToken || '');
+  var broadcastId = String(body.broadcastId || '');
+  if (!idToken || !broadcastId) return { ok: false, error: 'missing' };
+  var uid = uidOf(idToken);
+  if (!uid) return { ok: false, error: 'no-user' };
+  // سند مدیر با توکن خودش خوانده می‌شود؛ قوانین Firestore به غیرمدیر اجازه نمی‌دهد.
+  if (!fsGet('admins/' + uid, idToken)) return { ok: false, error: 'not-admin' };
+  return deliverBroadcast(broadcastId);
+}
+
+/**
+ * یک اطلاعیه را برای همه‌ی گوشی‌ها می‌فرستد و سندش را مهر می‌زند.
+ *
+ * اگر سند `sentAt` داشته باشد دوباره فرستاده نمی‌شود، پس درخواست فوری اپ مدیریت و
+ * پولر می‌توانند هر دو صدایش بزنند بدون اینکه کاربر دو اعلان بگیرد.
+ */
+function deliverBroadcast(broadcastId) {
+  var cache = CacheService.getScriptCache();
+  var lock = 'bcast_lock_' + broadcastId;
+  if (cache.get(lock)) return { ok: true, skipped: 'busy' };
+
+  var doc = fsGetDocument(BROADCASTS + '/' + encodeURIComponent(broadcastId));
+  if (!doc) return { ok: false, error: 'not-found' };
+  var data = plain(doc.fields || {});
+  if (data.sentAt) return { ok: true, skipped: 'already' };
+
+  cache.put(lock, '1', 120);
+
+  var title = String(data.title || 'هم‌گپ');
+  var text = String(data.body || '');
+  var link = String(data.link || '');
+
+  var sent = 0;
+  var failed = 0;
+  var removed = 0;
+  allDevices().forEach(function (device) {
+    var result = sendPush(device.token, {
+      type: 'broadcast',
+      broadcastId: broadcastId,
+      title: title,
+      body: text,
+      link: link
+    }, '86400s');
+    if (result.code === 200) {
+      sent++;
+    } else {
+      failed++;
+      if (result.code === 404 || result.code === 400) {
+        // توکن سوخته (اپ پاک شده یا گوشی عوض شده).
+        deleteDocName(device.name);
+        removed++;
+      }
+    }
+  });
+
+  markBroadcastSent(broadcastId, sent, failed);
+  cache.remove(lock);
+  return { ok: true, sent: sent, failed: failed, removed: removed };
+}
+
+/** شمار گوشی‌ها و مهر زمان ارسال را روی سند اطلاعیه می‌گذارد. */
+function markBroadcastSent(broadcastId, sent, failed) {
+  var url = fsBase() + BROADCASTS + '/' + encodeURIComponent(broadcastId) +
+    '?updateMask.fieldPaths=sentAt' +
+    '&updateMask.fieldPaths=sentCount' +
+    '&updateMask.fieldPaths=failCount';
+  UrlFetchApp.fetch(url, {
+    method: 'patch',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + adminToken() },
+    payload: JSON.stringify({
+      fields: {
+        sentAt: { timestampValue: new Date().toISOString() },
+        sentCount: { integerValue: String(sent) },
+        failCount: { integerValue: String(failed) }
+      }
+    }),
+    muteHttpExceptions: true
+  });
+}
+
+/** همه‌ی توکن‌های گوشی همه‌ی کاربران، صفحه‌به‌صفحه (هر صفحه ۳۰۰ سند). */
+function allDevices() {
+  var devices = [];
+  var offset = 0;
+  while (true) {
+    var rows = runQuery({
+      from: [{ collectionId: 'devices', allDescendants: true }],
+      offset: offset,
+      limit: 300
+    });
+    if (!rows.length) break;
+    rows.forEach(function (row) {
+      var fields = plain(row.document.fields || {});
+      var token = String(fields.token || '');
+      if (token) devices.push({ token: token, name: row.document.name });
+    });
+    if (rows.length < 300) break;
+    offset += rows.length;
+    if (offset > 20000) break;
+  }
+  return devices;
+}
+
+// ---------- پولر پشتیبان ----------
+
+/** تریگر یک‌دقیقه‌ای این را صدا می‌زند: اول پیام‌ها، بعد اطلاعیه‌های در صف. */
+function pollAll() {
+  try {
+    pollMessages();
+  } catch (err) {
+    Logger.log('pollMessages: ' + err);
+  }
+  try {
+    pollBroadcasts();
+  } catch (err) {
+    Logger.log('pollBroadcasts: ' + err);
+  }
+}
+
+/**
+ * پیام‌های تازه‌ای که پوش فوری‌شان نرفته را می‌فرستد.
+ *
+ * نشانگر زمان آخرین بررسی در Script properties می‌ماند، پس هر اجرا فقط پیام‌های
+ * تازه را می‌خواند (نه کل مجموعه). پیامی که پوش فوری‌اش رفته با همان کلید کش
+ * رد می‌شود و دوباره اعلان نمی‌گیرد.
+ */
+function pollMessages() {
+  var last = Number(prop('LAST_MESSAGE_MS') || 0);
+  var now = Date.now();
+  if (!last) {
+    // اولین اجرا: از همین حالا شروع کن تا پیام‌های قدیمی یک‌جا نریزند.
+    setProp('LAST_MESSAGE_MS', now);
+    return;
+  }
+
+  var rows = runQuery({
+    from: [{ collectionId: 'messages', allDescendants: true }],
+    where: {
+      fieldFilter: {
+        field: { fieldPath: 'createdAt' },
+        op: 'GREATER_THAN_OR_EQUAL',
+        value: { timestampValue: new Date(last).toISOString() }
+      }
+    },
+    orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'ASCENDING' }],
+    limit: 20
+  });
+
+  var cache = CacheService.getScriptCache();
+  var newest = last;
+  rows.forEach(function (row) {
+    var fields = plain(row.document.fields || {});
+    var createdAt = fields.createdAt ? Date.parse(fields.createdAt) : 0;
+    if (createdAt > newest) newest = createdAt;
+    // قدیمی‌تر از نیم ساعت را پوش نکن؛ بعد از یک وقفه‌ی طولانی سیل اعلان راه نیفتد.
+    if (!createdAt || now - createdAt > 30 * 60 * 1000) return;
+
+    var messageId = String(row.document.name.split('/').pop());
+    if (cache.get('pushed_' + messageId)) return;
+
+    var parts = row.document.name.split('/');
+    var chatId = parts[parts.length - 3];
+    var senderId = String(fields.senderId || '');
+    if (!chatId || !senderId) return;
+
+    var chatDoc = fsGetDocument('chats/' + encodeURIComponent(chatId));
+    if (!chatDoc) return;
+    var chat = plain(chatDoc.fields || {});
+    var members = (chat.memberIds || []).filter(function (m) { return m && m !== senderId; });
+    if (!members.length) return;
+
+    var senderName = cachedName(senderId);
+    var text = previewOf(fields);
+    var delivered = false;
+    members.forEach(function (memberUid) {
+      var tokens = [];
+      try {
+        tokens = deviceTokens(memberUid);
+      } catch (err) {
+        // یک کاربر خراب نباید بقیه‌ی پیام‌ها را بخواباند.
+        Logger.log('deviceTokens(' + memberUid + '): ' + err);
+      }
+      tokens.forEach(function (token) {
+        var result = sendPush(token, {
+          chatId: chatId,
+          peerUid: senderId,
+          senderName: senderName,
+          text: text,
+          messageId: messageId
+        });
+        if (result.code === 200) delivered = true;
+        if (result.code === 404 || result.code === 400) deleteDevice(memberUid, token);
+      });
+    });
+    // مهر تکرارپذیری فقط وقتی زده می‌شود که واقعاً چیزی فرستاده باشیم.
+    if (delivered) cache.put('pushed_' + messageId, '1', 21600);
+  });
+
+  if (newest > last) setProp('LAST_MESSAGE_MS', newest);
+}
+
+/** اطلاعیه‌هایی که سندشان هست ولی پوششان نرفته را می‌فرستد. */
+function pollBroadcasts() {
+  var last = Number(prop('LAST_BROADCAST_MS') || 0);
+  if (!last) {
+    setProp('LAST_BROADCAST_MS', Date.now());
+    return;
+  }
+
+  var rows = runQuery({
+    from: [{ collectionId: BROADCASTS }],
+    where: {
+      fieldFilter: {
+        field: { fieldPath: 'createdAt' },
+        op: 'GREATER_THAN_OR_EQUAL',
+        value: { timestampValue: new Date(last).toISOString() }
+      }
+    },
+    orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'ASCENDING' }],
+    limit: 10
+  });
+
+  var newest = last;
+  rows.forEach(function (row) {
+    var fields = plain(row.document.fields || {});
+    var createdAt = fields.createdAt ? Date.parse(fields.createdAt) : 0;
+    if (createdAt > newest) newest = createdAt;
+    if (fields.sentAt) return;
+    try {
+      deliverBroadcast(String(row.document.name.split('/').pop()));
+    } catch (err) {
+      Logger.log('deliverBroadcast: ' + err);
+    }
+  });
+
+  if (newest > last) setProp('LAST_BROADCAST_MS', newest);
+}
+
+/**
+ * نصب یک‌باره‌ی تریگر یک‌دقیقه‌ای.
+ *
+ * در ویرایشگر اسکریپت یک‌بار اجرایش کن (اولین بار اجازه می‌خواهد). بعد از آن
+ * pollAll هر دقیقه خودش اجرا می‌شود.
+ */
+function installTriggers() {
+  ScriptApp.getProjectTriggers().forEach(function (trigger) {
+    if (trigger.getHandlerFunction() === 'pollAll') ScriptApp.deleteTrigger(trigger);
+  });
+  ScriptApp.newTrigger('pollAll').timeBased().everyMinutes(1).create();
+  Logger.log('تریگر یک‌دقیقه‌ای نصب شد.');
+}
+
+/** آزمایش دستی پولر از داخل ویرایشگر. */
+function testPoll() {
+  pollAll();
+  Logger.log('آخرین پیام: ' + prop('LAST_MESSAGE_MS') +
+    ' | آخرین اطلاعیه: ' + prop('LAST_BROADCAST_MS'));
+}
+
+// ---------- کمک‌های تازه ----------
+
+/** یک پرس‌وجوی Firestore با دسترسی سرور. */
+function runQuery(query) {
+  var res = UrlFetchApp.fetch(fsBase() + ':runQuery', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + adminToken() },
+    payload: JSON.stringify({ structuredQuery: query }),
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) {
+    throw new Error('runQuery ' + res.getResponseCode() + ': ' + res.getContentText());
+  }
+  return JSON.parse(res.getContentText()).filter(function (row) {
+    return row && row.document;
+  });
+}
+
+/** خواندن یک سند با دسترسی سرور (بدون توکن کاربر). */
+function fsGetDocument(path) {
+  var res = UrlFetchApp.fetch(fsBase() + path, {
+    headers: { Authorization: 'Bearer ' + adminToken() },
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) return null;
+  return JSON.parse(res.getContentText());
+}
+
+/** حذف سند با نام کامل منابع (همان چیزی که runQuery برمی‌گرداند). */
+function deleteDocName(name) {
+  if (!name) return;
+  UrlFetchApp.fetch('https://firestore.googleapis.com/v1/' + name, {
+    method: 'delete',
+    headers: { Authorization: 'Bearer ' + adminToken() },
+    muteHttpExceptions: true
+  });
+}
+
+/** نام نمایشی فرستنده، یک ساعت کش می‌شود تا هر پیام یک خواندن اضافه نبرد. */
+function cachedName(uid) {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('name_' + uid);
+  if (hit) return hit;
+  var doc = fsGetDocument('users/' + encodeURIComponent(uid));
+  var name = doc ? String(plain(doc.fields || {}).displayName || '') : '';
+  if (!name) name = 'هم‌گپ';
+  cache.put('name_' + uid, name, 3600);
+  return name;
+}
+
+/** پیش‌نمایش پیام برای اعلان، بر اساس نوعش. */
+function previewOf(fields) {
+  var type = String(fields.type || 'text');
+  if (type === 'text') return String(fields.text || '') || 'پیام تازه';
+  if (type === 'image') return '📷 عکس';
+  var mime = String(fields.mime || '');
+  var fileName = String(fields.fileName || '');
+  if (mime.indexOf('audio') === 0) return '🎤 پیام صوتی';
+  if (fileName) return '📎 ' + fileName;
+  return '📎 فایل';
+}
+
+function setProp(name, value) {
+  PropertiesService.getScriptProperties().setProperty(name, String(value));
 }

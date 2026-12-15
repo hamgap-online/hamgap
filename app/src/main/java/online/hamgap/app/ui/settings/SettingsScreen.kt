@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.AddAPhoto
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.Info
@@ -104,6 +105,7 @@ private val Grey = Color(0xFF64748B)
 fun SettingsScreen(
     onBack: () -> Unit,
     onEditInfo: () -> Unit = {},
+    onAnnouncements: () -> Unit = {},
     profileViewModel: ProfileViewModel = viewModel(),
     updateViewModel: UpdateViewModel = viewModel()
 ) {
@@ -315,6 +317,15 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_privacy),
                     subtitle = stringResource(R.string.settings_privacy_hint),
                     onClick = { privacyDialog = true }
+                )
+                Divider()
+                // پیام‌های عمومی مدیریت؛ همان‌هایی که به‌صورت اعلان هم می‌آیند.
+                SettingsTile(
+                    icon = Icons.Outlined.Campaign,
+                    tint = Purple,
+                    title = stringResource(R.string.announcements),
+                    subtitle = stringResource(R.string.announcements_hint),
+                    onClick = onAnnouncements
                 )
                 Divider()
                 SettingsTile(

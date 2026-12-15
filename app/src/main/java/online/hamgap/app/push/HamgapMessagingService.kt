@@ -17,6 +17,17 @@ class HamgapMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val data = message.data
+        // پیام عمومی مدیریت مسیر جدا دارد: گفت‌وگو ندارد و اعلانش در کانال اطلاعیه‌ها می‌نشیند.
+        if (data["type"] == "broadcast") {
+            NotificationCenter.showBroadcast(
+                context = this,
+                broadcastId = data["broadcastId"].orEmpty(),
+                title = data["title"].orEmpty(),
+                body = data["body"].orEmpty(),
+                link = data["link"].orEmpty()
+            )
+            return
+        }
         val chatId = data["chatId"].orEmpty()
         if (chatId.isBlank()) return
         NotificationCenter.show(

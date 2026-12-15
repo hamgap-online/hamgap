@@ -1,5 +1,6 @@
 package online.hamgap.app
 
+import online.hamgap.app.data.AnnouncementRepository
 import online.hamgap.app.data.AuthRepository
 import online.hamgap.app.data.ChatRepository
 import online.hamgap.app.data.DiscoverRepository
@@ -12,6 +13,9 @@ object ServiceLocator {
     val userRepository: UserRepository by lazy { UserRepository() }
     val chatRepository: ChatRepository by lazy { ChatRepository() }
     val discoverRepository: DiscoverRepository by lazy { DiscoverRepository() }
+
+    /** پیام‌های عمومی مدیریت (اطلاعیه‌ها) که در صفحه‌ی اطلاعیه‌ها خوانده می‌شوند. */
+    val announcementRepository: AnnouncementRepository by lazy { AnnouncementRepository() }
 
     /** Signs out and drops every in-memory trace of the account. */
     fun signOut() {

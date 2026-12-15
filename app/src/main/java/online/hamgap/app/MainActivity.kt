@@ -130,17 +130,24 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    /** اعلان یک گفت‌وگو را باز می‌کند؛ بقیه‌ی مسیر را Compose می‌رود. */
+    /** اعلان یک گفت‌وگو یا یک اطلاعیه را باز می‌کند؛ بقیه‌ی مسیر را Compose می‌رود. */
     private fun handlePushIntent(intent: Intent?) {
-        val chatId = intent?.getStringExtra(NotificationCenter.EXTRA_CHAT_ID).orEmpty()
+        if (intent == null) return
+        // اعلان پیام عمومی مدیریت: صفحه‌ی اطلاعیه‌ها باز می‌شود.
+        if (intent.getStringExtra(NotificationCenter.EXTRA_ANNOUNCEMENTS) != null) {
+            PushRouter.requestAnnouncements()
+            intent.removeExtra(NotificationCenter.EXTRA_ANNOUNCEMENTS)
+            return
+        }
+        val chatId = intent.getStringExtra(NotificationCenter.EXTRA_CHAT_ID).orEmpty()
         if (chatId.isBlank()) return
         PushRouter.request(
             chatId = chatId,
-            peerUid = intent?.getStringExtra(NotificationCenter.EXTRA_PEER_UID).orEmpty()
+            peerUid = intent.getStringExtra(NotificationCenter.EXTRA_PEER_UID).orEmpty()
         )
         // Extra را برمی‌داریم تا با بازسازی اکتیویتی دوباره اجرا نشود.
-        intent?.removeExtra(NotificationCenter.EXTRA_CHAT_ID)
-        intent?.removeExtra(NotificationCenter.EXTRA_PEER_UID)
+        intent.removeExtra(NotificationCenter.EXTRA_CHAT_ID)
+        intent.removeExtra(NotificationCenter.EXTRA_PEER_UID)
     }
 
     private companion object {

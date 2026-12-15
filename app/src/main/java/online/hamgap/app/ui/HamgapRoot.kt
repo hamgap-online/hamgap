@@ -44,6 +44,7 @@ import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
 import online.hamgap.app.ui.auth.AuthGateViewModel
 import online.hamgap.app.ui.auth.GateState
+import online.hamgap.app.ui.announcements.AnnouncementsScreen
 import online.hamgap.app.ui.auth.OnboardingScreen
 import online.hamgap.app.ui.auth.PhoneLoginScreen
 import online.hamgap.app.ui.chat.ChatScreen
@@ -121,6 +122,14 @@ private fun MainNav(uid: String) {
         navController.navigate(target) { launchSingleTop = true }
     }
 
+    // کاربر روی اعلان یک «اطلاعیه» زده و باید صفحه‌ی اطلاعیه‌ها باز شود.
+    val pendingAnnouncements by PushRouter.announcements.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingAnnouncements) {
+        if (!pendingAnnouncements) return@LaunchedEffect
+        PushRouter.consumeAnnouncements()
+        navController.navigate(Routes.ANNOUNCEMENTS) { launchSingleTop = true }
+    }
+
     // Total unread messages for the badge on the chats tab.
     val chatsFlow = remember(uid) { ServiceLocator.chatRepository.observeChats() }
     val chats by chatsFlow.collectAsStateWithLifecycle(initialValue = ListState())
@@ -188,7 +197,16 @@ private fun MainNav(uid: String) {
                 composable(Routes.SETTINGS) {
                     SettingsScreen(
                         onBack = { navController.popBackStack() },
-                        onEditInfo = { navController.navigate(Routes.EDIT_INFO) }
+                        onEditInfo = { navController.navigate(Routes.EDIT_INFO) },
+                        onAnnouncements = { navController.navigate(Routes.ANNOUNCEMENTS) }
+                    )
+                }
+                composable(Routes.ANNOUNCEMENTS) {
+                    AnnouncementsScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenWeb = { url, title ->
+                            navController.navigate(Routes.miniApp(url, title))
+                        }
                     )
                 }
                 composable(Routes.PROFILE) {

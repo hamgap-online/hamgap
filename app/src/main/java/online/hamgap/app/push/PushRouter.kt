@@ -18,6 +18,18 @@ object PushRouter {
     private val _pending = MutableStateFlow<PushOpen?>(null)
     val pending: StateFlow<PushOpen?> = _pending.asStateFlow()
 
+    /** کاربر روی اعلان یک «اطلاعیه» زده و باید صفحه‌ی اطلاعیه‌ها باز شود. */
+    private val _announcements = MutableStateFlow(false)
+    val announcements: StateFlow<Boolean> = _announcements.asStateFlow()
+
+    fun requestAnnouncements() {
+        _announcements.value = true
+    }
+
+    fun consumeAnnouncements() {
+        _announcements.value = false
+    }
+
     fun request(chatId: String, peerUid: String) {
         if (chatId.isBlank()) return
         _pending.value = PushOpen(chatId, peerUid)

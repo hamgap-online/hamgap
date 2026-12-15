@@ -44,6 +44,14 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // پیام‌های عمومی مدیریت (اطلاعیه‌ها). هر کاربر واردشده می‌خواند تا صفحه‌ی
+    // اطلاعیه‌ها کار کند و فقط اپ مدیریت می‌نویسد. اسکریپت اعلان با دسترسی سرور
+    // بعد از ارسال، مهر `sentAt` و شمار گوشی‌ها را روی همین سند می‌گذارد.
+    match /broadcasts/{broadcastId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
     // Profiles. Readable by any signed in user so people can be found by name.
     // The owner edits everything about their profile except "verified": the blue tick is
     // only given or taken by an admin, and only that one field can be touched.

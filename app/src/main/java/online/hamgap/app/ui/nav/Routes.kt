@@ -26,6 +26,9 @@ object Routes {
     /** Pushed from the contacts tab: share the app with friends. */
     const val INVITE = "invite"
 
+    /** پیام‌های عمومی مدیریت؛ از تنظیمات یا از روی اعلان باز می‌شود. */
+    const val ANNOUNCEMENTS = "announcements"
+
     const val CHAT = "chat/{chatId}/{peerUid}"
 
     fun chat(chatId: String, peerUid: String) = "chat/$chatId/$peerUid"
