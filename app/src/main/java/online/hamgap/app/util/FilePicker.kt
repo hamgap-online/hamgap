@@ -18,9 +18,10 @@ class FileMeta(val name: String, val mime: String, val size: Long)
  */
 object FilePicker {
 
-    const val MAX_BYTES = 20L * 1024 * 1024
+    /** The Apps Script bridge caps the base64 body at 8 MB, so ~6 MB is the real ceiling. */
+    const val MAX_BYTES = 6L * 1024 * 1024
 
-    const val TOO_LARGE = "فایل بزرگ‌تر از ۲۰ مگابایت است"
+    const val TOO_LARGE = "فایل بزرگ‌تر از ۶ مگابایت است"
     const val READ_FAILED = "فایل خوانده نشد، یکی دیگر انتخاب کن"
 
     /** Name, type and size without touching the bytes, for the preview before sending. */

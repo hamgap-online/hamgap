@@ -19,10 +19,14 @@ class UploadedFile(val url: String, val imageUrl: String?)
 object DriveUploader {
 
     private const val ENDPOINT =
-        "https://script.google.com/macros/s/AKfycbz0Ozg3Tue_CMeYAWCd2isCJFsoryj3t0Osb-sTWxg9FR5DA14Oiil1SamWQngrKhvw/exec"
+        "https://script.google.com/macros/s/AKfycbwEtpGKXLsoJSYQFuxe7ln9NsoKNNoyKmnMIoBRziYO4rZZfbJcZ0fhHbENrzm29NRUlg/exec"
 
     // Shared secret of the bridge. Rotate it in the script and here together.
     private const val SECRET = "HG-7xP9mQ2vL8kR4wN6zT1aB5cY3uF0jD8"
+
+    /** The bridge refuses a base64 body over 8 MB, so a real file can be at most ~6 MB. */
+    const val MAX_BYTES = 6L * 1024 * 1024
+    const val TOO_LARGE = "فایل بزرگ‌تر از ۶ مگابایت است"
 
     private const val DRIVE_DOWNLOAD = "https://drive.google.com/uc?export=download&id="
     private const val IMAGE_CDN = "https://lh3.googleusercontent.com/d/"
@@ -32,6 +36,7 @@ object DriveUploader {
     /** Sends the bytes with their real name and type so Drive keeps the extension. */
     fun upload(bytes: ByteArray, name: String, mime: String): Result<UploadedFile> = runCatching {
         check(isConfigured()) { "فضای فایل هنوز وصل نشده است" }
+        if (bytes.size > MAX_BYTES) error(TOO_LARGE)
         val payload = JSONObject()
             .put("secret", SECRET)
             .put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))
@@ -81,7 +86,15 @@ object DriveUploader {
         if (code !in 200..299) error("آپلود فایل ناموفق بود ($code)")
         val json = JSONObject(response ?: error("پاسخ خالی بود"))
         if (!json.optBoolean("ok")) {
-            error(json.optString("error", "سرور فایل را قبول نکرد"))
+            val reason = json.optString("error")
+            error(
+                when {
+                    reason == "unauthorized" -> "پل فایل اجازه نداد (رمز مشترک یکی نیست)"
+                    reason == "file too large" -> TOO_LARGE
+                    reason.isBlank() -> "سرور فایل را قبول نکرد"
+                    else -> reason
+                }
+            )
         }
 
         val id = json.optString("id").takeIf { it.isNotBlank() }
