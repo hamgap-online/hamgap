@@ -1,10 +1,9 @@
 package online.hamgap.app.data
 
 /**
- * آدرس پل Apps Script و کلید مشترکش (`apps-script/Code.gs` و `notify.gs`).
+ * آدرس پل Apps Script و کلید مشترکش (`apps-script/Code.gs`).
  *
- * یک پل برای دو کار: آپلود فایل روی درایو و فرستادن اعلان با OneSignal. کلید OneSignal
- * فقط در Script properties می‌ماند، نه این‌جا.
+ * فقط یک کار: آپلود فایل روی درایو.
  */
 object Bridge {
     const val ENDPOINT =

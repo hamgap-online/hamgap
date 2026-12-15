@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
-import online.hamgap.app.notify.MessageNotifier
 
 /**
  * Data model
@@ -226,27 +225,6 @@ class ChatRepository(
             .addOnFailureListener { }
     }
 
-    /**
-     * بی‌صدا کردن گفت‌وگو برای من.
-     *
-     * روی سند مشترک گفت‌وگو نوشته می‌شود تا پل اعلان بداند برای من اعلان نفرستد؛
-     * طرف مقابل اعلانش را مثل قبل می‌گیرد.
-     */
-    fun setMuted(chatId: String, muted: Boolean) {
-        val uid = currentUid() ?: return
-        val value = if (muted) FieldValue.arrayUnion(uid) else FieldValue.arrayRemove(uid)
-        firestore.collection(CHATS).document(chatId)
-            .update("mutedBy", value)
-            .addOnFailureListener { }
-    }
-
-    /** بی‌صدا کردن گفت‌وگو با [peerUid]؛ شناسه‌ی گفت‌وگو از دو uid ساخته می‌شود. */
-    fun setMutedByPeer(peerUid: String, muted: Boolean) {
-        val uid = currentUid() ?: return
-        if (peerUid.isBlank() || peerUid == uid) return
-        setMuted(listOf(uid, peerUid).sorted().joinToString("_"), muted)
-    }
-
     /** Removes the row from my own list. The other person keeps their copy. */
     suspend fun deleteChatForMe(chatId: String): Result<Unit> = runCatching {
         val uid = currentUid() ?: error("وارد حساب نشده‌ای")
@@ -285,7 +263,6 @@ class ChatRepository(
         )
         // Not awaited on purpose: the local cache already has the message.
         batch.commit()
-            .addOnSuccessListener { MessageNotifier.notifyPeer(chatId, messageRef.id) }
             .addOnFailureListener(onFailure)
     }
 

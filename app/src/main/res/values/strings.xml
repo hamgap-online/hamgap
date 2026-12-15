@@ -204,10 +204,6 @@
     <string name="message_action">پیام</string>
     <string name="call_action">تماس</string>
     <string name="video_action">ویدیو</string>
-    <string name="mute_chat">بی‌صدا کردن</string>
-    <string name="unmute_chat">صدا روشن</string>
-    <string name="chat_muted">اعلان‌های این گفت‌وگو خاموش شد</string>
-    <string name="chat_unmuted">اعلان‌های این گفت‌وگو روشن شد</string>
     <string name="call_not_ready">تماس صوتی هنوز فعال نشده</string>
     <string name="video_not_ready">تماس ویدیویی هنوز فعال نشده</string>
     <string name="username_copied">نام کاربری کپی شد</string>
@@ -228,9 +224,6 @@
     <string name="update_install_failed">نصب به‌روزرسانی انجام نشد</string>
     <string name="update_mandatory_title">به‌روزرسانی اجباری</string>
     <string name="update_mandatory_body">این نسخه خیلی قدیمی شده است. برای ادامه‌ی استفاده، هم‌گپ را به‌روزرسانی کن.</string>
-    <!-- اعلان‌ها -->
-    <string name="notifications_title">اعلان‌ها</string>
-    <string name="notifications_hint">اعلان پیام‌های تازه و اطلاعیه‌های مدیریت. اگر گوشی اجازه نداده باشد، با روشن‌کردن این کلید دوباره پرسیده می‌شود.</string>
 
     <!-- پیام عمومی مدیریت (اطلاعیه) -->
     <string name="announcements">اطلاعیه‌ها</string>

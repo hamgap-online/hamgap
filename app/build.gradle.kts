@@ -127,7 +127,6 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
-    implementation(libs.onesignal)
 
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.coroutines.play.services)

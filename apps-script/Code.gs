@@ -1,9 +1,8 @@
-// پل هم‌گپ: دو کار از این اسکریپت انجام می‌شود.
+// پل هم‌گپ: آپلود فایل.
 //
-// ۱) آپلود فایل: اپ هر فایلی (عکس، PDF، زیپ، صدا و…) را می‌فرستد، اسکریپت آن را با نام
-//    و نوع واقعی در پوشه‌ی «Hamgap Photos» درایو ذخیره می‌کند و لینک عمومی‌اش را
-//    برمی‌گرداند. فقط لینک در Firestore می‌ماند، نه خود فایل.
-// ۲) اعلان: با `action: 'notify'` همین آدرس یک اعلان هم می‌فرستد (فایل `notify.gs`).
+// اپ هر فایلی (عکس، PDF، زیپ، صدا و…) را می‌فرستد، اسکریپت آن را با نام و نوع واقعی در
+// پوشه‌ی «Hamgap Photos» درایو ذخیره می‌کند و لینک عمومی‌اش را برمی‌گرداند. فقط لینک در
+// Firestore می‌ماند، نه خود فایل.
 //
 // بعد از هر تغییر: Deploy → Manage deployments → ویرایش → New version → Deploy.
 // آدرس /exec همان می‌ماند، پس لازم نیست چیزی در اپ عوض شود.
@@ -16,10 +15,6 @@ function doPost(e) {
     var body = JSON.parse(e.postData.contents);
     if (body.secret !== SECRET) {
       return json({ ok: false, error: 'unauthorized' });
-    }
-    // اعلان (OneSignal) مسیر جدا دارد و فایلش notify.gs است.
-    if (String(body.action || '') === 'notify') {
-      return json(handleNotify(body));
     }
     if (!body.data) {
       return json({ ok: false, error: 'no data' });

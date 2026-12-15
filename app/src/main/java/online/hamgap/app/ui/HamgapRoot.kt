@@ -46,7 +46,6 @@ import online.hamgap.app.ui.components.HamgapBottomBar
 import online.hamgap.app.ui.discover.DiscoverScreen
 import online.hamgap.app.ui.discover.MiniAppScreen
 import online.hamgap.app.ui.invite.InviteScreen
-import online.hamgap.app.notify.Notify
 import online.hamgap.app.ui.nav.Routes
 import online.hamgap.app.ui.profile.EditInfoScreen
 import online.hamgap.app.ui.profile.PeerProfileScreen
@@ -96,29 +95,6 @@ private fun MainNav(uid: String) {
 
     LaunchedEffect(myName) {
         if (myName.isNotBlank()) ServiceLocator.chatRepository.updateCachedName(uid, myName)
-    }
-
-    // اعلان‌ها: شناسه‌ی کاربر به OneSignal داده می‌شود و اجازه‌ی اعلان (اندروید ۱۳+) پرسیده می‌شود.
-    LaunchedEffect(uid) {
-        Notify.login(uid)
-        Notify.requestPermission()
-    }
-
-    // کاربر روی اعلان یک پیام زده و باید همان گفت‌وگو باز شود.
-    val pendingChat by Notify.chat.collectAsStateWithLifecycle()
-    LaunchedEffect(pendingChat) {
-        val open = pendingChat ?: return@LaunchedEffect
-        Notify.consumeChat()
-        val target = if (open.peerUid.isBlank()) Routes.CHATS else Routes.chat(open.chatId, open.peerUid)
-        navController.navigate(target) { launchSingleTop = true }
-    }
-
-    // کاربر روی اعلان یک اطلاعیه زده و باید صفحه‌ی اطلاعیه‌ها باز شود.
-    val pendingAnnouncements by Notify.announcements.collectAsStateWithLifecycle()
-    LaunchedEffect(pendingAnnouncements) {
-        if (!pendingAnnouncements) return@LaunchedEffect
-        Notify.consumeAnnouncements()
-        navController.navigate(Routes.ANNOUNCEMENTS) { launchSingleTop = true }
     }
 
     // Total unread messages for the badge on the chats tab.
