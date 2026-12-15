@@ -132,6 +132,7 @@ object DriveUploader {
             when {
                 reason == "unauthorized" -> throw BridgeUnauthorized()
                 reason == "file too large" -> error(TOO_LARGE)
+                reason == "secret not set" -> error("رمز پل در اسکریپت تنظیم نشده است")
                 reason.isBlank() -> error("سرور فایل را قبول نکرد")
                 else -> error(reason)
             }
