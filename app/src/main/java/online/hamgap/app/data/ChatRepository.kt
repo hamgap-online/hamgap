@@ -185,6 +185,39 @@ class ChatRepository(
         )
     }
 
+    /**
+     * ردیف تماس در گفت‌وگو، مثل واتساپ.
+     *
+     * فقط زنگ‌زننده این پیام را می‌نویسد، پس هر تماس یک ردیف دارد و دو نسخه نمی‌شود؛
+     * طرف مقابل همان ردیف را می‌بیند و بر اساس [status] و اینکه فرستنده کیست، متن
+     * «بی‌پاسخ» یا «برای تماس دوباره بزن» را می‌گیرد.
+     */
+    suspend fun sendCallLog(
+        chatId: String,
+        peerUid: String,
+        peerName: String,
+        status: String,
+        durationMs: Long,
+        onFailure: (Throwable) -> Unit
+    ): Result<Unit> = runCatching {
+        require(chatId.isNotBlank() && peerUid.isNotBlank()) { "گفت‌وگو پیدا نشد" }
+        val safeStatus = when (status) {
+            Message.CALL_ANSWERED, Message.CALL_DECLINED -> status
+            else -> Message.CALL_NO_ANSWER
+        }
+        sendMessage(
+            chatId, peerUid, peerName,
+            message = mapOf(
+                "type" to Message.TYPE_CALL,
+                "text" to "",
+                "callStatus" to safeStatus,
+                "durationMs" to durationMs.coerceIn(0L, MAX_CALL_MS)
+            ),
+            preview = CALL_PREVIEW,
+            onFailure = onFailure
+        )
+    }
+
     /** Sends a recorded voice note as a playable card: link, length and a small waveform. */
     suspend fun sendVoice(
         chatId: String,
@@ -358,5 +391,11 @@ class ChatRepository(
         const val CHATS = "chats"
         const val MESSAGES = "messages"
         const val MY_CHATS = "chats"
+
+        /** پیش‌نمایش ردیف تماس در فهرست گفت‌وگوها. */
+        const val CALL_PREVIEW = "📞 تماس صوتی"
+
+        /** سقف مدت تماس که در پیام ذخیره می‌شود (۲۴ ساعت)؛ قوانین هم همین را می‌پذیرند. */
+        const val MAX_CALL_MS = 86_400_000L
     }
 }

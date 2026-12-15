@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.CallInvite
+import online.hamgap.app.data.Message
 
 /**
  * تماس صوتی جاری و زنگ ورودی؛ یک نسخه برای کل اپ.
@@ -36,6 +37,12 @@ object CallController {
 
     private val repository = ServiceLocator.callRepository
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** لحظه‌ی وصل شدن صدا؛ مبنای مدت تماسی که در گفت‌وگو ثبت می‌شود. */
+    private var connectedAt = 0L
+
+    /** شناسه‌ی تماسی که ردیفش یک‌بار در چت نوشته شده، تا دو بار ثبت نشود. */
+    private var loggedCallId: String? = null
 
     private var myUid: String? = null
     private var incomingJob: Job? = null
@@ -75,6 +82,7 @@ object CallController {
                         val current = active
                         if (current != null && current.invite.callId == invite.callId) {
                             timeoutJob?.cancel()
+                            if (!current.connected) connectedAt = System.currentTimeMillis()
                             active = current.copy(connected = true)
                         }
                     }
@@ -95,6 +103,8 @@ object CallController {
                 notice = it.message ?: "تماس ممکن نشد"
                 return@launch
             }
+            connectedAt = 0L
+            loggedCallId = null
             active = ActiveCall(invite = invite, mine = true, connected = false)
             watchOutgoing(invite)
             startTimeout(invite)
@@ -120,6 +130,12 @@ object CallController {
     fun hangUp() {
         val current = active
         val ringing = incoming
+        if (current != null) {
+            logEnded(
+                current,
+                if (current.connected) Message.CALL_ANSWERED else Message.CALL_NO_ANSWER
+            )
+        }
         active = null
         incoming = null
         timeoutJob?.cancel()
@@ -132,6 +148,34 @@ object CallController {
         notice = null
     }
 
+    /**
+     * ردیف تماس را در گفت‌وگو می‌نویسد.
+     *
+     * فقط زنگ‌زننده می‌نویسد تا هر تماس یک ردیف داشته باشد؛ برای همین تماس‌های
+     * ورودی این‌جا هیچ چیزی ثبت نمی‌کنند و همان ردیف طرف مقابل را می‌بینند.
+     */
+    private fun logEnded(call: ActiveCall, status: String) {
+        if (!call.mine) return
+        if (loggedCallId == call.invite.callId) return
+        loggedCallId = call.invite.callId
+        val duration = if (status == Message.CALL_ANSWERED && connectedAt > 0) {
+            System.currentTimeMillis() - connectedAt
+        } else {
+            0L
+        }
+        val invite = call.invite
+        scope.launch {
+            ServiceLocator.chatRepository.sendCallLog(
+                chatId = invite.chatId,
+                peerUid = invite.calleeId,
+                peerName = invite.calleeName,
+                status = status,
+                durationMs = duration,
+                onFailure = { }
+            )
+        }
+    }
+
     /** وضعیت سند را دنبال می‌کند: پذیرفتن، رد شدن و پاک شدن. */
     private fun watchOutgoing(invite: CallInvite) {
         outgoingJob?.cancel()
@@ -140,18 +184,28 @@ object CallController {
                 if (active?.invite?.callId != invite.callId) return@collectLatest
                 when {
                     current == null -> {
-                        if (active?.connected != true) notice = "تماس برقرار نشد"
+                        val ended = active
+                        if (ended?.connected != true) notice = "تماس برقرار نشد"
                         active = null
                         timeoutJob?.cancel()
+                        if (ended != null) {
+                            logEnded(
+                                ended,
+                                if (ended.connected) Message.CALL_ANSWERED else Message.CALL_NO_ANSWER
+                            )
+                        }
                     }
                     current.status == CallInvite.STATUS_ACTIVE -> {
                         timeoutJob?.cancel()
+                        if (active?.connected != true) connectedAt = System.currentTimeMillis()
                         active = active?.copy(connected = true)
                     }
                     current.status == CallInvite.STATUS_DECLINED -> {
                         notice = "تماس رد شد"
+                        val ended = active
                         active = null
                         timeoutJob?.cancel()
+                        if (ended != null) logEnded(ended, Message.CALL_DECLINED)
                         repository.clear(invite.calleeId)
                     }
                 }
@@ -166,7 +220,9 @@ object CallController {
             delay(RING_TIMEOUT_MS)
             if (active?.invite?.callId == invite.callId && active?.connected != true) {
                 notice = "پاسخی داده نشد"
+                val ended = active
                 active = null
+                if (ended != null) logEnded(ended, Message.CALL_NO_ANSWER)
                 repository.clear(invite.calleeId)
             }
         }
