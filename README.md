@@ -150,8 +150,14 @@ apps-script/notify.gs       فرستادن اعلان پیام و اطلاعیه
 2. Application ID را در `notify/NotifyConfig.kt` بگذار.
 3. در Apps Script همان پروژه‌ی پل، دو Script Property اضافه کن:
    `ONESIGNAL_APP_ID` و `ONESIGNAL_KEY` (REST API Key). کلید را جای دیگری نگذار.
-4. Deploy → Manage deployments → ویرایش → New version → Deploy. آدرس /exec همان می‌ماند.
-5. برای آزمایش، تابع `testOneSignal` را در ویرایشگر اجرا کن.
+4. `SECRET` در `Code.gs` باید **دقیقاً** همان رشته‌ی `Bridge.SECRET` در اپ باشد
+   (`HG-7xP9mQ2vL8kR4wN6zT1aB5cY3uF0jD8`). اگر placeholder بماند، پل به هر درخواست
+   `unauthorized` می‌دهد: هم اعلان می‌خوابد و هم آپلود فایل.
+5. Deploy → Manage deployments → ویرایش → New version → Deploy. آدرس /exec همان می‌ماند.
+6. بار اول که تابعی با `UrlFetchApp` اجرا می‌شود، گوگل اجازه‌ی
+   `script.external_request` را می‌پرسد؛ تا این اجازه داده نشود اعلان با خطای دسترسی رد
+   می‌شود (اجازه بده، بعد دوباره Deploy کن).
+7. برای آزمایش، تابع `testOneSignal` را در ویرایشگر اجرا کن.
 
 هر گفت‌وگو یک گروه اعلان جدا دارد و اگر همان گفت‌وگو باز باشد اعلانش نشان داده نمی‌شود.
 گفت‌وگویی که کاربر بی‌صدا کرده (`mutedBy` روی سند گفت‌وگو) اعلان نمی‌گیرد.

@@ -78,13 +78,14 @@ function notifyMessage(body, idToken) {
         text: text
       },
       // همه‌ی پیام‌های یک گفت‌وگو زیر هم جمع می‌شوند، نه یک اعلان برای هر پیام.
+      // collapse_id عمداً نیست: اگر باشد، هر اعلان تازه جای قبلی را می‌گیرد و
+      // شمارنده‌ی «N پیام تازه» هیچ‌وقت بالا نمی‌رود.
       android_group: chatId,
-      collapse_id: chatId,
       android_group_message: {
         en: '$[notif_count] new messages',
         fa: '$[notif_count] پیام تازه'
       },
-      idempotency_key: messageId ? 'msg-' + messageId + '-' + memberUid : undefined,
+      idempotency_key: messageId ? idemKey('msg|' + messageId + '|' + memberUid) : undefined,
       ttl: 2419200,
       priority: 10
     });
@@ -134,7 +135,7 @@ function notifyBroadcast(body, idToken) {
       body: text,
       link: String(data.link || '')
     },
-    idempotency_key: 'bcast-' + broadcastId,
+    idempotency_key: idemKey('bcast|' + broadcastId),
     ttl: 86400
   });
 
@@ -165,6 +166,27 @@ function markBroadcastSent(broadcastId, idToken, sent, failed) {
     }),
     muteHttpExceptions: true
   });
+}
+
+/**
+ * کلید یکتای تکرارنشدنی به قالب UUID (نسخه ۴) از یک رشته.
+ *
+ * OneSignal کلید idempotency را فقط در قالب RFC 9562 UUID می‌پذیرد؛ شناسه‌ی پیام
+ * فایربیس چنین قالبی ندارد، پس با هش آن یک UUID ثابت می‌سازیم: همان پیام همیشه
+ * همان کلید را می‌دهد، پس تکرار درخواست اعلان دوباره فرستاده نمی‌شود.
+ */
+function idemKey(seed) {
+  var digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.MD5, String(seed), Utilities.Charset.UTF_8);
+  var hex = '';
+  for (var i = 0; i < digest.length; i++) {
+    var b = (digest[i] + 256) % 256;
+    hex += (b < 16 ? '0' : '') + b.toString(16);
+  }
+  // بیت‌های نسخه (۴) و variant را طبق RFC ست می‌کنیم.
+  hex = hex.slice(0, 12) + '4' + hex.slice(13, 16) + '8' + hex.slice(17);
+  return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) +
+    '-' + hex.slice(16, 20) + '-' + hex.slice(20, 32);
 }
 
 // ---------- OneSignal ----------
