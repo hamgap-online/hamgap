@@ -47,21 +47,21 @@ object ChatKind {
 }
 
 /**
- * قاعده‌ی لینک عمومی گروه و کانال، همان قاعده‌ی تلگرام: ۵ تا ۳۲ نویسه از حروف
- * کوچک انگلیسی، رقم و زیرخط. کاربر می‌تواند لینک کامل t.me/… را هم بچسباند؛
- * [normalize] پیشوندها را برمی‌دارد.
+ * قاعده‌ی لینک عمومی گروه و کانال: ۵ تا ۳۲ نویسه از حروف کوچک انگلیسی، رقم و
+ * زیرخط. لینک مال خود هم‌گپ است، نه تلگرام: کاربر می‌تواند لینک کامل
+ * `hamgap.online/…` را هم بچسباند؛ [normalize] پیشوندها را برمی‌دارد.
  */
 object ChatLinks {
     const val MIN = 5
     const val MAX = 32
-    const val PREFIX = "t.me/"
+    const val PREFIX = "hamgap.online/"
 
     private val ALLOWED = Regex("^[a-z0-9_]+$")
 
     fun normalize(raw: String): String {
         var value = raw.trim().lowercase()
         value = value.removePrefix("https://").removePrefix("http://")
-        value = value.removePrefix("www.").removePrefix("t.me/")
+        value = value.removePrefix("www.").removePrefix(PREFIX)
         return value.removePrefix("@")
     }
 

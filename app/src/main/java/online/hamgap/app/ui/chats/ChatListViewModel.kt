@@ -14,6 +14,9 @@ import kotlinx.coroutines.launch
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.ChatSummary
 import online.hamgap.app.data.ListState
+import online.hamgap.app.data.ChatInfo
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 
 /**
  * A chat row with the peer's live name, photo and presence already resolved.
@@ -40,6 +43,22 @@ class ChatListViewModel : ViewModel() {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
+    /**
+     * سند زنده‌ی هر گروه و کانال: تیک آبی و عکس از همین‌جا می‌آیند، چون مدیر آن‌ها را
+     * روی سند اصلی چت می‌نویسد نه روی ردیف فهرست هر عضو. هر چت فقط یک شنونده دارد.
+     */
+    private val manyInfo = MutableStateFlow<Map<String, ChatInfo>>(emptyMap())
+    private val manyWatchers = mutableMapOf<String, Job>()
+
+    private fun watchMany(chatId: String) {
+        if (chatId.isBlank() || manyWatchers.containsKey(chatId)) return
+        manyWatchers[chatId] = viewModelScope.launch {
+            chatRepository.observeChatInfo(chatId).collect { info ->
+                if (info != null) manyInfo.update { it + (chatId to info) }
+            }
+        }
+    }
+
     private val chats = chatRepository.observeChats()
         .stateIn(viewModelScope, SharingStarted.Eagerly, ListState())
 
@@ -52,8 +71,8 @@ class ChatListViewModel : ViewModel() {
     }
 
     val rows: StateFlow<ListState<ChatRowUi>> = combine(
-        chats, userRepository.profiles, _query, ticker
-    ) { state, profiles, query, _ ->
+        chats, userRepository.profiles, _query, ticker, manyInfo
+    ) { state, profiles, query, _, many ->
         val needle = query.trim()
         val items = state.items
             .map { chat ->
@@ -65,9 +84,9 @@ class ChatListViewModel : ViewModel() {
                         else -> profile?.displayName?.takeIf { it.isNotBlank() }
                             ?: chat.peerName.ifBlank { "گفت‌وگو" }
                     },
-                    photoUrl = if (chat.isMany) chat.photoUrl else profile?.photoUrl,
+                    photoUrl = if (chat.isMany) (many[chat.chatId]?.photoUrl ?: chat.photoUrl) else profile?.photoUrl,
                     online = if (chat.isMany) false else profile?.isOnline == true,
-                    verified = if (chat.isMany) false else profile?.verified == true,
+                    verified = if (chat.isMany) many[chat.chatId]?.verified == true else profile?.verified == true,
                     isMany = chat.isMany,
                     isChannel = chat.isChannel
                 )
@@ -81,6 +100,7 @@ class ChatListViewModel : ViewModel() {
             // فقط پروفایل مخاطب‌های دونفره را دنبال می‌کنیم؛ گروه و کانال شناسه‌ی طرف ندارد.
             chats.collect { state ->
                 state.items.filterNot { it.isMany }.forEach { userRepository.watch(it.peerUid) }
+                state.items.filter { it.isMany }.forEach { watchMany(it.chatId) }
             }
         }
     }

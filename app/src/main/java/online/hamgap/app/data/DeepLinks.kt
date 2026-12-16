@@ -3,7 +3,7 @@ package online.hamgap.app.data
 import android.net.Uri
 
 /**
- * لینک گروه و کانال، همان شکل تلگرام: `t.me/<link>`.
+ * لینک گروه و کانال با دامنه‌ی خود هم‌گپ: `hamgap.online/<link>`.
  *
  * دو راه برای رسیدن به اپ هست: طرح اختصاصی `hamgap://chat/<link>` که از هر جایی
  * باز می‌شود، و دامنه‌ی `https://hamgap.online/<link>` که وقتی کاربر روی لینک در
