@@ -164,12 +164,13 @@ class ChatRepository(
         jpeg: ByteArray,
         width: Int,
         height: Int,
+        onProgress: (Float) -> Unit = {},
         onFailure: (Throwable) -> Unit
     ): Result<Unit> = runCatching {
         require(jpeg.isNotEmpty()) { "عکس خالی است" }
         val name = "hamgap-" + System.currentTimeMillis() + ".jpg"
         val uploaded = withContext(Dispatchers.IO) {
-            DriveUploader.upload(jpeg, name, "image/jpeg").getOrThrow()
+            DriveUploader.upload(jpeg, name, "image/jpeg", onProgress).getOrThrow()
         }
         sendMessage(
             chatId, peerUid, peerName,
@@ -228,11 +229,12 @@ class ChatRepository(
         mime: String,
         durationMs: Long,
         waveform: List<Int>,
+        onProgress: (Float) -> Unit = {},
         onFailure: (Throwable) -> Unit
     ): Result<Unit> = runCatching {
         require(bytes.isNotEmpty()) { "فایل خالی است" }
         val uploaded = withContext(Dispatchers.IO) {
-            DriveUploader.upload(bytes, fileName, mime).getOrThrow()
+            DriveUploader.upload(bytes, fileName, mime, onProgress).getOrThrow()
         }
         sendMessage(
             chatId, peerUid, peerName,
@@ -259,12 +261,13 @@ class ChatRepository(
         bytes: ByteArray,
         fileName: String,
         mime: String,
+        onProgress: (Float) -> Unit = {},
         onFailure: (Throwable) -> Unit
     ): Result<Unit> = runCatching {
         require(bytes.isNotEmpty()) { "فایل خالی است" }
         val name = fileName.ifBlank { "file-" + System.currentTimeMillis() }
         val uploaded = withContext(Dispatchers.IO) {
-            DriveUploader.upload(bytes, name, mime).getOrThrow()
+            DriveUploader.upload(bytes, name, mime, onProgress).getOrThrow()
         }
         sendMessage(
             chatId, peerUid, peerName,

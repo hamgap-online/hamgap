@@ -91,6 +91,15 @@ object VoicePlayer {
         progress = 0f
         knownDurationMs = durationMs
 
+        // ویس در حال ارسال هنوز روی گوشی است؛ همان فایل پخش می‌شود، نه لینک.
+        if (url.startsWith("/")) {
+            val local = java.io.File(url)
+            if (local.exists()) {
+                playFile(id, local)
+                return
+            }
+        }
+
         val context = appContext
         val cached = context?.let { VoiceCache.find(it, url) }
         if (cached != null) {

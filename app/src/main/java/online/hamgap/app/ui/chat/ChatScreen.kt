@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.CallMade
 import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.PhoneMissed
@@ -114,6 +115,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
@@ -287,6 +289,7 @@ fun ChatScreen(
                                             }
                                         },
                                         // ردیف تماس بی‌پاسخ با یک ضربه دوباره زنگ می‌زند.
+                                        onRetry = viewModel::retry,
                                         onCallBack = {
                                             CallController.call(
                                                 chatId = chatId,
@@ -556,6 +559,7 @@ private fun MessageBubble(
     onOpenImage: (String) -> Unit,
     onOpenFile: (String) -> Unit,
     onCopy: (String) -> Unit,
+    onRetry: (String) -> Unit,
     onCallBack: () -> Unit
 ) {
     val message = row.message
@@ -596,11 +600,11 @@ private fun MessageBubble(
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
     ) {
         if (message.isImage) {
-            ImageBubble(row, shape, onOpenImage)
+            ImageBubble(row, shape, onOpenImage, onRetry)
         } else if (message.isVoice) {
-            VoiceBubble(row, shape, onOpenFile)
+            VoiceBubble(row, shape, onOpenFile, onRetry)
         } else if (message.isFile) {
-            FileBubble(row, shape, onOpenFile)
+            FileBubble(row, shape, onOpenFile, onRetry)
         } else {
             var menu by remember { mutableStateOf(false) }
             Box {
@@ -760,7 +764,12 @@ private fun callDuration(ms: Long): String {
 }
 
 @Composable
-private fun ImageBubble(row: MsgRow, shape: RoundedCornerShape, onOpenImage: (String) -> Unit) {
+private fun ImageBubble(
+    row: MsgRow,
+    shape: RoundedCornerShape,
+    onOpenImage: (String) -> Unit,
+    onRetry: (String) -> Unit
+) {
     val message = row.message
     val colors = LocalChatColors.current
     val ratio = if (message.imageWidth > 0 && message.imageHeight > 0) {
@@ -806,12 +815,33 @@ private fun ImageBubble(row: MsgRow, shape: RoundedCornerShape, onOpenImage: (St
                 StatusIcon(row.status, Color.White, colors.tickSeen)
             }
         }
+        if (message.pending) {
+            // لودر دایره‌ای روی خود عکس؛ اگر ارسال نشد همان دایره تلاش مجدد می‌شود.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.28f)),
+                contentAlignment = Alignment.Center
+            ) {
+                UploadRing(
+                    progress = message.progress,
+                    failed = message.failed,
+                    onRetry = { onRetry(message.id) },
+                    size = 54.dp
+                )
+            }
+        }
     }
 }
 
 /** A card for any attachment: icon, real file name, size and the usual time + ticks. */
 @Composable
-private fun FileBubble(row: MsgRow, shape: RoundedCornerShape, onOpen: (String) -> Unit) {
+private fun FileBubble(
+    row: MsgRow,
+    shape: RoundedCornerShape,
+    onOpen: (String) -> Unit,
+    onRetry: (String) -> Unit
+) {
     val message = row.message
     val colors = LocalChatColors.current
     val mine = row.mine
@@ -843,12 +873,23 @@ private fun FileBubble(row: MsgRow, shape: RoundedCornerShape, onOpen: (String) 
                 .background(textColor.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Outlined.InsertDriveFile,
-                contentDescription = null,
-                tint = textColor,
-                modifier = Modifier.size(24.dp)
-            )
+            if (message.pending) {
+                // لودر دایره‌ای روی خود کارت فایل؛ شکست = تلاش مجدد با یک ضربه.
+                UploadRing(
+                    progress = message.progress,
+                    failed = message.failed,
+                    onRetry = { onRetry(message.id) },
+                    tint = textColor,
+                    size = 40.dp
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.InsertDriveFile,
+                    contentDescription = null,
+                    tint = textColor,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
         Column(modifier = Modifier.weight(1f, fill = false)) {
             Text(
@@ -883,7 +924,12 @@ private fun FileBubble(row: MsgRow, shape: RoundedCornerShape, onOpen: (String) 
 
 /** Telegram-style voice card: round play button, waveform you can tap to seek, time and ticks. */
 @Composable
-private fun VoiceBubble(row: MsgRow, shape: RoundedCornerShape, onOpenExternal: (String) -> Unit) {
+private fun VoiceBubble(
+    row: MsgRow,
+    shape: RoundedCornerShape,
+    onOpenExternal: (String) -> Unit,
+    onRetry: (String) -> Unit
+) {
     val message = row.message
     val colors = LocalChatColors.current
     val mine = row.mine
@@ -938,13 +984,22 @@ private fun VoiceBubble(row: MsgRow, shape: RoundedCornerShape, onOpenExternal: 
                     .size(44.dp)
                     .clip(CircleShape)
                     .background(textColor.copy(alpha = if (mine) 0.22f else 0.14f))
-                    .clickable {
+                    .clickable(enabled = !message.pending) {
                         if (url.isBlank()) onOpenExternal(url)
                         else VoicePlayer.toggle(id, url, totalMs, message.fileName)
                     },
                 contentAlignment = Alignment.Center
             ) {
-                if (isLoading) {
+                if (message.pending) {
+                    // ویس در حال ارسال: همان دایره‌ی پخش جای لودر می‌نشیند.
+                    UploadRing(
+                        progress = message.progress,
+                        failed = message.failed,
+                        onRetry = { onRetry(message.id) },
+                        tint = textColor,
+                        size = 40.dp
+                    )
+                } else if (isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
                         strokeWidth = 2.dp,
@@ -1055,6 +1110,51 @@ private fun openLink(context: Context, url: String, onError: () -> Unit) {
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }.onFailure { onError() }
+}
+
+/**
+ * حلقه‌ی ارسال: دایره‌ای پر می‌شود تا صد درصد، و اگر ارسال شکست بخورد همان حلقه
+ * سرخ می‌شود و آیکن تلاش مجدد می‌گیرد؛ یک ضربه دوباره می‌فرستد.
+ */
+@Composable
+private fun UploadRing(
+    progress: Float,
+    failed: Boolean,
+    onRetry: () -> Unit,
+    tint: Color = Color.White,
+    size: Dp = 44.dp
+) {
+    val ringColor = if (failed) Color(0xFFE5484D) else tint
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.35f))
+            .clickable(enabled = failed, onClick = onRetry),
+        contentAlignment = Alignment.Center
+    ) {
+        if (failed) {
+            Icon(
+                imageVector = Icons.Filled.Refresh,
+                contentDescription = "تلاش مجدد",
+                tint = ringColor,
+                modifier = Modifier.size(size / 2)
+            )
+        } else {
+            CircularProgressIndicator(
+                progress = { progress.coerceIn(0f, 1f) },
+                modifier = Modifier.size(size),
+                strokeWidth = 3.dp,
+                color = ringColor,
+                trackColor = Color.White.copy(alpha = 0.25f)
+            )
+            Text(
+                text = (progress * 100).toInt().toString(),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White
+            )
+        }
+    }
 }
 
 @Composable

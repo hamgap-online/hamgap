@@ -62,6 +62,10 @@ class ChatViewModel(
      * واقعی از Firestore برسد همان‌جا می‌ماند؛ پس ارسال دیگر منتظر آپلود نمی‌ماند.
      */
     private val _outbox = MutableStateFlow<List<Message>>(emptyList())
+
+    /** شناسه‌ی کارت موقت → کاری که همان کارت را دوباره می‌فرستد. */
+    private val retries = HashMap<String, () -> Unit>()
+
     private var localSeq = 0
 
     val ui: StateFlow<ChatUi> = combine(messages, peerRead, _outbox) { state, read, outbox ->
@@ -145,6 +149,59 @@ class ChatViewModel(
         _outbox.value = _outbox.value.filterNot { it.id == id }
     }
 
+    /**
+     * یک آپلود را اجرا می‌کند و درصدش را روی همان کارت می‌نویسد.
+     *
+     * اگر آپلود شکست بخورد کارت برداشته نمی‌شود؛ همان‌جا می‌ماند با آیکن تلاش مجدد
+     * ([failed]) تا کاربر با یک ضربه دوباره بفرستد. فقط خطای برگشت‌ناپذیر (فایل
+     * خوانده نشد یا خیلی بزرگ بود) کارت را برمی‌دارد.
+     */
+    private fun runUpload(localId: String, block: suspend ((Float) -> Unit) -> String?) {
+        viewModelScope.launch {
+            _uploading.value += 1
+            var sent = false
+            var permanent = false
+            try {
+                val fatal = block { fraction -> setProgress(localId, fraction) }
+                if (fatal != null) {
+                    permanent = true
+                    _error.value = fatal
+                } else {
+                    sent = true
+                }
+            } finally {
+                _uploading.value -= 1
+                if (sent) {
+                    setProgress(localId, 1f)
+                    // کمی صبر تا نسخه‌ی واقعی از Firestore برسد و کارت نپرد.
+                    delay(500)
+                    retries.remove(localId)
+                    dropPending(localId)
+                } else if (permanent) {
+                    retries.remove(localId)
+                    dropPending(localId)
+                } else {
+                    updatePending(localId) { it.copy(failed = true, progress = 0f) }
+                }
+            }
+        }
+    }
+
+    /** درصد ارسال؛ فقط وقتی یک درصد کامل عوض شود تا لیست بی‌دلیل بازسازی نشود. */
+    private fun setProgress(localId: String, fraction: Float) {
+        val next = fraction.coerceIn(0f, 1f)
+        val current = _outbox.value.firstOrNull { it.id == localId } ?: return
+        if (kotlin.math.abs(next - current.progress) < 0.01f && next < 1f) return
+        updatePending(localId) { it.copy(progress = next) }
+    }
+
+    /** دوباره فرستادن کارتی که ارسالش شکست خورده. */
+    fun retry(localId: String) {
+        val action = retries[localId] ?: return
+        updatePending(localId) { it.copy(failed = false, progress = 0f) }
+        action()
+    }
+
     fun sendImage(context: Context, uri: Uri) {
         // عکس همان لحظه از حافظه‌ی گوشی نشان داده می‌شود، بعد فشرده و آپلود می‌شود.
         val localId = addPending(
@@ -154,36 +211,21 @@ class ChatViewModel(
                 imageUrl = uri.toString()
             )
         )
-        viewModelScope.launch {
-            _uploading.value += 1
-            var sent = false
-            try {
-                val image = withContext(Dispatchers.IO) { ImageCompressor.compress(context, uri) }
-                if (image == null) {
-                    _error.value = "عکس خوانده نشد، یکی دیگر انتخاب کن"
-                    return@launch
-                }
-                updatePending(localId) {
-                    it.copy(imageWidth = image.width, imageHeight = image.height)
-                }
-                val peerName = peer.value?.displayName.orEmpty()
-                val failure = chatRepository.sendImage(
-                    chatId, peerUid, peerName, image.bytes, image.width, image.height
-                ) { error -> _error.value = Errors.firestore(error) }
-                    .exceptionOrNull()
-                if (failure != null) {
-                    _error.value = failure.message ?: Errors.firestore(failure)
-                } else {
-                    sent = true
-                }
-            } finally {
-                _uploading.value -= 1
-                if (sent) {
-                    // کمی صبر تا نسخه‌ی واقعی از Firestore برسد و کارت نپرد.
-                    delay(500)
-                }
-                dropPending(localId)
-            }
+        retries[localId] = { uploadImage(localId, context, uri) }
+        uploadImage(localId, context, uri)
+    }
+
+    private fun uploadImage(localId: String, context: Context, uri: Uri) {
+        runUpload(localId) { onProgress ->
+            val image = withContext(Dispatchers.IO) { ImageCompressor.compress(context, uri) }
+                ?: return@runUpload "عکس خوانده نشد، یکی دیگر انتخاب کن"
+            updatePending(localId) { it.copy(imageWidth = image.width, imageHeight = image.height) }
+            val peerName = peer.value?.displayName.orEmpty()
+            chatRepository.sendImage(
+                chatId, peerUid, peerName, image.bytes, image.width, image.height,
+                onProgress = onProgress
+            ) { error -> _error.value = Errors.firestore(error) }
+                .exceptionOrNull()?.let { it.message ?: Errors.firestore(it) }
         }
     }
 
@@ -209,66 +251,61 @@ class ChatViewModel(
                 mime = meta?.mime ?: mime
             )
         )
-        viewModelScope.launch {
-            _uploading.value += 1
-            var sent = false
-            try {
-                val file = withContext(Dispatchers.IO) { FilePicker.read(context, uri) }
-                    .getOrElse {
-                        _error.value = it.message ?: FilePicker.READ_FAILED
-                        return@launch
-                    }
-                updatePending(localId) {
-                    it.copy(fileName = file.name, fileSize = file.bytes.size.toLong(), mime = file.mime)
-                }
-                val peerName = peer.value?.displayName.orEmpty()
-                val failure = chatRepository.sendFile(
-                    chatId, peerUid, peerName, file.bytes, file.name, file.mime
-                ) { error -> _error.value = Errors.firestore(error) }
-                    .exceptionOrNull()
-                if (failure != null) {
-                    _error.value = failure.message ?: Errors.firestore(failure)
-                } else {
-                    sent = true
-                }
-            } finally {
-                _uploading.value -= 1
-                if (sent) delay(500)
-                dropPending(localId)
+        retries[localId] = { uploadFile(localId, context, uri) }
+        uploadFile(localId, context, uri)
+    }
+
+    private fun uploadFile(localId: String, context: Context, uri: Uri) {
+        runUpload(localId) { onProgress ->
+            val file = withContext(Dispatchers.IO) { FilePicker.read(context, uri) }
+                .getOrElse { return@runUpload it.message ?: FilePicker.READ_FAILED }
+            updatePending(localId) {
+                it.copy(fileName = file.name, fileSize = file.bytes.size.toLong(), mime = file.mime)
             }
+            val peerName = peer.value?.displayName.orEmpty()
+            chatRepository.sendFile(
+                chatId, peerUid, peerName, file.bytes, file.name, file.mime,
+                onProgress = onProgress
+            ) { error -> _error.value = Errors.firestore(error) }
+                .exceptionOrNull()?.let { it.message ?: Errors.firestore(it) }
         }
     }
 
     /** A recorded voice note goes through the same upload path as any other file. */
     fun sendVoice(file: File) {
-        viewModelScope.launch {
-            _uploading.value += 1
-            try {
-                val bytes = withContext(Dispatchers.IO) { runCatching { file.readBytes() }.getOrNull() }
-                if (bytes == null || bytes.isEmpty()) {
-                    _error.value = FilePicker.READ_FAILED
-                    return@launch
-                }
-                if (bytes.size > FilePicker.MAX_BYTES) {
-                    _error.value = FilePicker.TOO_LARGE
-                    return@launch
-                }
-                val name = "voice-" + System.currentTimeMillis() + ".m4a"
-                val peerName = peer.value?.displayName.orEmpty()
-                val info = withContext(Dispatchers.Default) {
-                    VoiceWave.analyze(file, 0L)
-                }
-                chatRepository.sendVoice(
-                    chatId, peerUid, peerName, bytes, name, "audio/mp4",
-                    info.durationMs, info.waveform
-                ) { failure -> _error.value = Errors.firestore(failure) }
-                    .exceptionOrNull()?.let {
-                        _error.value = it.message ?: Errors.firestore(it)
-                    }
-            } finally {
-                _uploading.value -= 1
-                withContext(Dispatchers.IO) { runCatching { file.delete() } }
+        val localId = addPending(
+            Message(
+                senderId = myUid.orEmpty(),
+                type = Message.TYPE_VOICE,
+                fileUrl = file.absolutePath,
+                fileName = file.name,
+                mime = "audio/mp4"
+            )
+        )
+        retries[localId] = { uploadVoice(localId, file) }
+        uploadVoice(localId, file)
+    }
+
+    private fun uploadVoice(localId: String, file: File) {
+        runUpload(localId) { onProgress ->
+            val bytes = withContext(Dispatchers.IO) { runCatching { file.readBytes() }.getOrNull() }
+            if (bytes == null || bytes.isEmpty()) return@runUpload FilePicker.READ_FAILED
+            if (bytes.size > FilePicker.MAX_BYTES) return@runUpload FilePicker.TOO_LARGE
+            val info = withContext(Dispatchers.Default) { VoiceWave.analyze(file, 0L) }
+            updatePending(localId) {
+                it.copy(
+                    fileName = "voice-" + System.currentTimeMillis() + ".m4a",
+                    fileSize = bytes.size.toLong(),
+                    durationMs = info.durationMs,
+                    waveform = info.waveform
+                )
             }
+            val peerName = peer.value?.displayName.orEmpty()
+            chatRepository.sendVoice(
+                chatId, peerUid, peerName, bytes, file.name, "audio/mp4",
+                info.durationMs, info.waveform, onProgress = onProgress
+            ) { error -> _error.value = Errors.firestore(error) }
+                .exceptionOrNull()?.let { it.message ?: Errors.firestore(it) }
         }
     }
 

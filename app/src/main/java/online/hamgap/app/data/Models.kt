@@ -62,7 +62,11 @@ data class Message(
     /** پیام تماس: answered / no_answer / declined. خالی یعنی پیام معمولی است. */
     val callStatus: String = "",
     val createdAt: Date? = null,
-    val pending: Boolean = false
+    val pending: Boolean = false,
+    /** فقط روی گوشی: درصد ارسال پیام در حال آپلود (۰ تا ۱). */
+    val progress: Float = 0f,
+    /** فقط روی گوشی: ارسال شکست خورد و با یک ضربه دوباره تلاش می‌شود. */
+    val failed: Boolean = false
 ) {
     val isImage: Boolean
         get() = type == TYPE_IMAGE && !imageUrl.isNullOrBlank()
