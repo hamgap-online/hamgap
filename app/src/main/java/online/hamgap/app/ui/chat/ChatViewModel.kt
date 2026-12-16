@@ -22,12 +22,14 @@ import kotlinx.coroutines.withContext
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.Errors
 import online.hamgap.app.data.ListState
+import online.hamgap.app.data.Message
 import online.hamgap.app.data.UserProfile
 import online.hamgap.app.util.FilePicker
 import online.hamgap.app.util.VoiceWave
 import online.hamgap.app.util.ImageCompressor
 import online.hamgap.app.util.lastSeenLabel
 import java.io.File
+import java.util.Date
 
 /** What the screen draws: rows newest first, plus loading/error. */
 data class ChatUi(
@@ -53,10 +55,19 @@ class ChatViewModel(
         .map { it[peerUid] }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val ui: StateFlow<ChatUi> = combine(messages, peerRead) { state, read ->
+    /**
+     * پیام‌هایی که کاربر همین حالا فرستاده ولی فایلشان هنوز آپلود نشده.
+     *
+     * کارتشان بلافاصله در چت دیده می‌شود (با ساعت «در حال ارسال») و تا وقتی نسخه‌ی
+     * واقعی از Firestore برسد همان‌جا می‌ماند؛ پس ارسال دیگر منتظر آپلود نمی‌ماند.
+     */
+    private val _outbox = MutableStateFlow<List<Message>>(emptyList())
+    private var localSeq = 0
+
+    val ui: StateFlow<ChatUi> = combine(messages, peerRead, _outbox) { state, read, outbox ->
         ChatUi(
-            rows = buildRows(state.items, myUid, read),
-            hasMessages = state.items.isNotEmpty(),
+            rows = buildRows(state.items + outbox, myUid, read),
+            hasMessages = state.items.isNotEmpty() || outbox.isNotEmpty(),
             loading = state.loading,
             error = state.error
         )
@@ -119,22 +130,59 @@ class ChatViewModel(
         }
     }
 
+    /** یک کارت موقت در چت می‌گذارد و شناسه‌اش را برمی‌گرداند. */
+    private fun addPending(message: Message): String {
+        val id = "local-" + (++localSeq)
+        _outbox.value = _outbox.value + message.copy(id = id, pending = true, createdAt = Date())
+        return id
+    }
+
+    private fun updatePending(id: String, change: (Message) -> Message) {
+        _outbox.value = _outbox.value.map { if (it.id == id) change(it) else it }
+    }
+
+    private fun dropPending(id: String) {
+        _outbox.value = _outbox.value.filterNot { it.id == id }
+    }
+
     fun sendImage(context: Context, uri: Uri) {
+        // عکس همان لحظه از حافظه‌ی گوشی نشان داده می‌شود، بعد فشرده و آپلود می‌شود.
+        val localId = addPending(
+            Message(
+                senderId = myUid.orEmpty(),
+                type = Message.TYPE_IMAGE,
+                imageUrl = uri.toString()
+            )
+        )
         viewModelScope.launch {
             _uploading.value += 1
+            var sent = false
             try {
                 val image = withContext(Dispatchers.IO) { ImageCompressor.compress(context, uri) }
                 if (image == null) {
                     _error.value = "عکس خوانده نشد، یکی دیگر انتخاب کن"
                     return@launch
                 }
+                updatePending(localId) {
+                    it.copy(imageWidth = image.width, imageHeight = image.height)
+                }
                 val peerName = peer.value?.displayName.orEmpty()
-                chatRepository.sendImage(
+                val failure = chatRepository.sendImage(
                     chatId, peerUid, peerName, image.bytes, image.width, image.height
-                ) { failure -> _error.value = Errors.firestore(failure) }
-                    .exceptionOrNull()?.let { _error.value = it.message ?: Errors.firestore(it) }
+                ) { error -> _error.value = Errors.firestore(error) }
+                    .exceptionOrNull()
+                if (failure != null) {
+                    _error.value = failure.message ?: Errors.firestore(failure)
+                } else {
+                    sent = true
+                }
             } finally {
                 _uploading.value -= 1
+                if (sent) {
+                    // کمی صبر تا نسخه‌ی واقعی از Firestore برسد و کارت نپرد.
+                    delay(500)
+                }
+                dropPending(localId)
             }
         }
     }
@@ -149,23 +197,44 @@ class ChatViewModel(
             sendImage(context, uri)
             return
         }
+        // کارت فایل با نام و حجمش همان لحظه می‌نشیند؛ خواندن و آپلود بعدش انجام می‌شود.
+        val meta = runCatching { FilePicker.describe(context, uri) }.getOrNull()
+        val localId = addPending(
+            Message(
+                senderId = myUid.orEmpty(),
+                type = Message.TYPE_FILE,
+                fileUrl = uri.toString(),
+                fileName = meta?.name.orEmpty(),
+                fileSize = meta?.size?.coerceAtLeast(0L) ?: 0L,
+                mime = meta?.mime ?: mime
+            )
+        )
         viewModelScope.launch {
             _uploading.value += 1
+            var sent = false
             try {
                 val file = withContext(Dispatchers.IO) { FilePicker.read(context, uri) }
                     .getOrElse {
                         _error.value = it.message ?: FilePicker.READ_FAILED
                         return@launch
                     }
+                updatePending(localId) {
+                    it.copy(fileName = file.name, fileSize = file.bytes.size.toLong(), mime = file.mime)
+                }
                 val peerName = peer.value?.displayName.orEmpty()
-                chatRepository.sendFile(
+                val failure = chatRepository.sendFile(
                     chatId, peerUid, peerName, file.bytes, file.name, file.mime
-                ) { failure -> _error.value = Errors.firestore(failure) }
-                    .exceptionOrNull()?.let {
-                        _error.value = it.message ?: Errors.firestore(it)
-                    }
+                ) { error -> _error.value = Errors.firestore(error) }
+                    .exceptionOrNull()
+                if (failure != null) {
+                    _error.value = failure.message ?: Errors.firestore(failure)
+                } else {
+                    sent = true
+                }
             } finally {
                 _uploading.value -= 1
+                if (sent) delay(500)
+                dropPending(localId)
             }
         }
     }

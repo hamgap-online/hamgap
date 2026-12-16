@@ -779,7 +779,8 @@ private fun ImageBubble(row: MsgRow, shape: RoundedCornerShape, onOpenImage: (St
             .aspectRatio(ratio)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable { onOpenImage(url) }
+            // عکس در حال ارسال از حافظه‌ی گوشی می‌آید، پس هنوز لینک بازکردن ندارد.
+            .clickable(enabled = !message.pending) { onOpenImage(url) }
     ) {
         AsyncImage(
             model = request,
@@ -829,7 +830,8 @@ private fun FileBubble(row: MsgRow, shape: RoundedCornerShape, onOpen: (String) 
             .widthIn(max = 300.dp)
             .clip(shape)
             .then(background)
-            .clickable { onOpen(url) }
+            // فایل در حال ارسال هنوز لینکی ندارد؛ باز کردنش کاری نمی‌کند.
+            .clickable(enabled = !message.pending) { onOpen(url) }
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)

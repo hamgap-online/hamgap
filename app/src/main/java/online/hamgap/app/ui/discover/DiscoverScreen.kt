@@ -661,10 +661,9 @@ private fun MiniAppTile(item: DiscoverItem, modifier: Modifier = Modifier, onCli
 }
 
 /**
- * کارت «محبوب‌ترین‌ها»: تمام‌عرض و عمودی، درست مثل ردیف یک گفت‌وگو.
- *
- * هر ابزار یک کارت کامل برای خودش دارد و کارت‌ها یکی زیر دیگری می‌آیند: آیکن رنگی
- * سمت راست، عنوان و توضیح کوتاه وسط و فلش ورود سمت چپ.
+ * کارت «برای شما»، مثل کارت دوره در عکس: لوگو و تصویر سمت چپ، عنوان و توضیح سمت
+ * راست و یک ردیف کوتاه پایین برای دسته و ورود. چیدمان راست‌به‌چپ است، پس لوگو
+ * آخرین عضو ردیف است تا سمت چپ بیفتد.
  */
 @Composable
 private fun PopularCard(item: DiscoverItem, onClick: () -> Unit) {
@@ -681,33 +680,10 @@ private fun PopularCard(item: DiscoverItem, onClick: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(tint.copy(alpha = 0.13f)),
-                contentAlignment = Alignment.Center
-            ) {
-                if (item.iconUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = item.iconUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Icon(
-                        imageVector = discoverIcon(item.iconKey),
-                        contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier.size(23.dp)
-                    )
-                }
-            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.name,
@@ -727,13 +703,59 @@ private fun PopularCard(item: DiscoverItem, onClick: () -> Unit) {
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (item.category.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(9.dp),
+                            color = tint.copy(alpha = 0.12f)
+                        ) {
+                            Text(
+                                text = item.category,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = tint,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        text = "باز کردن",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronLeft,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
-            Icon(
-                imageVector = Icons.Outlined.ChevronLeft,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
+            // لوگو/تصویر سمت چپ کارت
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(tint.copy(alpha = 0.13f)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (item.iconUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = item.iconUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        imageVector = discoverIcon(item.iconKey),
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+            }
         }
     }
 }
