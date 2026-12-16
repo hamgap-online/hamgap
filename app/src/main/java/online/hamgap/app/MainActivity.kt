@@ -1,6 +1,9 @@
 package online.hamgap.app
 
+import android.content.Context
 import android.graphics.Color as AndroidColor
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -24,6 +27,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import online.hamgap.app.data.OutboxSender
 import online.hamgap.app.ui.HamgapRoot
 import online.hamgap.app.ui.theme.HamgapTheme
 import online.hamgap.app.ui.theme.LocalThemeMode
@@ -35,10 +39,38 @@ import online.hamgap.app.util.VoicePlayer
 import online.hamgap.app.util.readHideLastSeen
 
 class MainActivity : ComponentActivity() {
+
+    private var outboxNetworkCallback: ConnectivityManager.NetworkCallback? = null
+
+    /** اینترنت که برگشت، صف ارسال دوباره راه می‌افتد. */
+    private fun watchNetworkForOutbox() {
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                lifecycleScope.launch { OutboxSender.sendAll(applicationContext) }
+            }
+        }
+        outboxNetworkCallback = callback
+        runCatching { manager.registerDefaultNetworkCallback(callback) }
+    }
+
+    override fun onDestroy() {
+        outboxNetworkCallback?.let { callback ->
+            val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            runCatching { manager?.unregisterNetworkCallback(callback) }
+        }
+        outboxNetworkCallback = null
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // صف ارسال و بقیه‌ی بخش‌هایی که به حافظه‌ی اپ نیاز دارند.
         ServiceLocator.init(this)
+        // پیوست‌هایی که دفعه‌ی قبل نرفتند، همین حالا و با برگشتن اینترنت می‌روند؛
+        // حتی اگر کاربر داخل آن چت نباشد.
+        lifecycleScope.launch { OutboxSender.sendAll(this@MainActivity) }
+        watchNetworkForOutbox()
         // کش پیام‌های صوتی: هر ویس یک‌بار دانلود و روی گوشی نگه داشته می‌شود.
         VoicePlayer.init(this)
 

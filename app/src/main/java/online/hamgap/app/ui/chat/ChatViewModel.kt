@@ -72,9 +72,6 @@ class ChatViewModel(
     /** شناسه‌ی کارت موقت → کاری که همان کارت را دوباره می‌فرستد. */
     private val retries = HashMap<String, () -> Unit>()
 
-    /** یک کارت هم‌زمان فقط یک بار در حال ارسال است (ضربه‌ی کاربر، بازگشت نت، تلاش خودکار). */
-    private val inFlight = java.util.Collections.synchronizedSet(HashSet<String>())
-
     private val appContext: Context = ServiceLocator.appContext
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
@@ -178,7 +175,7 @@ class ChatViewModel(
         viewModelScope.launch {
             // تلاش خودکار، بازگشت اینترنت و ضربه‌ی کاربر می‌توانند هم‌زمان سراغ یک کارت
             // بیایند؛ بی این نگهبان یک فایل دو بار می‌رفت.
-            if (!inFlight.add(localId)) return@launch
+            if (!Outbox.claim(localId)) return@launch
             _uploading.value += 1
             var sent = false
             var permanent = false
@@ -205,7 +202,7 @@ class ChatViewModel(
                     }
                 }
             } finally {
-                inFlight.remove(localId)
+                Outbox.release(localId)
                 _uploading.value -= 1
                 if (sent) {
                     withContext(Dispatchers.IO) { Outbox.remove(appContext, localId) }
@@ -236,9 +233,7 @@ class ChatViewModel(
 
     /** دکمه‌ی تلاش مجدد روی کارت. */
     fun retry(localId: String) {
-        val action = retries[localId] ?: return
-        if (localId in inFlight) return
-        action()
+        retries[localId]?.invoke()
     }
 
     fun sendImage(context: Context, uri: Uri) {
@@ -421,6 +416,8 @@ class ChatViewModel(
             OutboxItem(
                 localId = localId,
                 chatId = chatId,
+                peerUid = peerUid,
+                peerName = peer.value?.displayName.orEmpty(),
                 senderId = myUid.orEmpty(),
                 type = type,
                 fileName = fileName,
@@ -501,7 +498,7 @@ class ChatViewModel(
             viewModelScope.launch {
                 if (index > 0) delay(index * 400L)
                 val card = _outbox.value.firstOrNull { it.id == id } ?: return@launch
-                if (card.failed && id !in inFlight) resend(id)
+                if (card.failed) resend(id)
             }
         }
     }

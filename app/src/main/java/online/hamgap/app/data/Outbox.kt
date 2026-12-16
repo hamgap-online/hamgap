@@ -20,6 +20,8 @@ import java.util.Date
 data class OutboxItem(
     val localId: String,
     val chatId: String,
+    val peerUid: String,
+    val peerName: String,
     val senderId: String,
     val type: String,
     val fileName: String,
@@ -58,6 +60,8 @@ data class OutboxItem(
     fun toJson(): JSONObject = JSONObject()
         .put("localId", localId)
         .put("chatId", chatId)
+        .put("peerUid", peerUid)
+        .put("peerName", peerName)
         .put("senderId", senderId)
         .put("type", type)
         .put("fileName", fileName)
@@ -80,6 +84,8 @@ data class OutboxItem(
             return OutboxItem(
                 localId = id,
                 chatId = json.optString("chatId"),
+                peerUid = json.optString("peerUid"),
+                peerName = json.optString("peerName"),
                 senderId = json.optString("senderId"),
                 type = json.optString("type", Message.TYPE_FILE),
                 fileName = json.optString("fileName"),
@@ -107,6 +113,18 @@ object Outbox {
     private const val DIR = "outbox"
     private const val INDEX = "index.json"
 
+    /**
+     * یک پیوست هم‌زمان فقط یک فرستنده دارد. چت باز و ارسال پس‌زمینه‌ی اپ هر دو از
+     * همین نگهبان استفاده می‌کنند تا یک فایل دو بار نرود.
+     */
+    private val inFlight = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    fun claim(localId: String): Boolean = inFlight.add(localId)
+
+    fun release(localId: String) {
+        inFlight.remove(localId)
+    }
+
     private fun dir(context: Context): File =
         File(context.filesDir, DIR).apply { mkdirs() }
 
@@ -127,6 +145,13 @@ object Outbox {
         readIndex(context)
             .mapNotNull { OutboxItem.from(it) }
             .filter { it.chatId == chatId }
+            .filter { File(it.bytesFile).exists() }
+            .sortedBy { it.createdAt }
+
+    /** همه‌ی پیوست‌های مانده‌ی همه‌ی چت‌ها، برای ارسال در سطح اپ. */
+    fun listAll(context: Context): List<OutboxItem> =
+        readIndex(context)
+            .mapNotNull { OutboxItem.from(it) }
             .filter { File(it.bytesFile).exists() }
             .sortedBy { it.createdAt }
 
