@@ -59,6 +59,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import online.hamgap.app.R
 import online.hamgap.app.ui.components.Avatar
 import online.hamgap.app.util.fa
+import online.hamgap.app.data.ChatLinks
 
 /**
  * ویرایش گروه یا کانال برای سازنده و مدیرها، همان چیدمان تلگرام: بالا نام و
@@ -202,7 +203,7 @@ fun GroupEditScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "t.me/",
+                                text = ChatLinks.PREFIX,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

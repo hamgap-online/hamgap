@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import online.hamgap.app.R
 import online.hamgap.app.util.fa
+import online.hamgap.app.data.ChatLinks
 
 /**
  * ساختن گروه یا کانال در دو قدم: انتخاب اعضا، بعد نام و توضیح.
@@ -291,7 +292,7 @@ fun CreateChatScreen(
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "t.me/",
+                            text = ChatLinks.PREFIX,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
