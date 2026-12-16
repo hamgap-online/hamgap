@@ -15,13 +15,20 @@ import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.ChatSummary
 import online.hamgap.app.data.ListState
 
-/** A chat row with the peer's live name, photo and presence already resolved. */
+/**
+ * A chat row with the peer's live name, photo and presence already resolved.
+ *
+ * گروه و کانال پروفایل دونفره ندارند، پس نامشان از خود ردیف می‌آید و آیکن آنلاین
+ * نمی‌گیرند؛ [isMany] و [isChannel] برای همین‌اند.
+ */
 data class ChatRowUi(
     val chat: ChatSummary,
     val name: String,
     val photoUrl: String?,
     val online: Boolean,
-    val verified: Boolean = false
+    val verified: Boolean = false,
+    val isMany: Boolean = false,
+    val isChannel: Boolean = false
 )
 
 class ChatListViewModel : ViewModel() {
@@ -50,14 +57,19 @@ class ChatListViewModel : ViewModel() {
         val needle = query.trim()
         val items = state.items
             .map { chat ->
-                val profile = profiles[chat.peerUid]
+                val profile = if (chat.isMany) null else profiles[chat.peerUid]
                 ChatRowUi(
                     chat = chat,
-                    name = profile?.displayName?.takeIf { it.isNotBlank() }
-                        ?: chat.peerName.ifBlank { "گفت‌وگو" },
-                    photoUrl = profile?.photoUrl,
-                    online = profile?.isOnline == true,
-                    verified = profile?.verified == true
+                    name = when {
+                        chat.isMany -> chat.displayName.ifBlank { "گفت‌وگو" }
+                        else -> profile?.displayName?.takeIf { it.isNotBlank() }
+                            ?: chat.peerName.ifBlank { "گفت‌وگو" }
+                    },
+                    photoUrl = if (chat.isMany) null else profile?.photoUrl,
+                    online = if (chat.isMany) false else profile?.isOnline == true,
+                    verified = if (chat.isMany) false else profile?.verified == true,
+                    isMany = chat.isMany,
+                    isChannel = chat.isChannel
                 )
             }
             .filter { needle.isEmpty() || it.name.contains(needle, ignoreCase = true) }
@@ -66,7 +78,10 @@ class ChatListViewModel : ViewModel() {
 
     init {
         viewModelScope.launch {
-            chats.collect { state -> state.items.forEach { userRepository.watch(it.peerUid) } }
+            // فقط پروفایل مخاطب‌های دونفره را دنبال می‌کنیم؛ گروه و کانال شناسه‌ی طرف ندارد.
+            chats.collect { state ->
+                state.items.filterNot { it.isMany }.forEach { userRepository.watch(it.peerUid) }
+            }
         }
     }
 

@@ -140,6 +140,7 @@ import online.hamgap.app.ui.chat.composer.MessageComposer
 import online.hamgap.app.ui.components.Avatar
 import online.hamgap.app.ui.components.EmptyState
 import online.hamgap.app.ui.theme.LocalChatColors
+import online.hamgap.app.util.fa
 import online.hamgap.app.util.fileSizeLabel
 import online.hamgap.app.util.formatMessageTime
 
@@ -162,6 +163,11 @@ fun ChatScreen(
     val online by viewModel.online.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val uploading by viewModel.uploading.collectAsStateWithLifecycle()
+    val chatInfo by viewModel.chat.collectAsStateWithLifecycle()
+    val canPost by viewModel.canPost.collectAsStateWithLifecycle()
+    // گروه و کانال هدر و حباب‌های خودشان را دارند: نام از سند گفت‌وگو می‌آید،
+    // تماس دونفره ندارند و در کانال فقط مدیرها می‌نویسند.
+    val isMany = chatInfo?.isMany == true
 
     var viewerUrl by remember { mutableStateOf<String?>(null) }
     var videoUrl by remember { mutableStateOf<String?>(null) }
@@ -222,7 +228,19 @@ fun ChatScreen(
     }
     LaunchedEffect(voiceNotes) { VoicePlayer.prefetch(voiceNotes) }
 
-    val title = peer?.displayName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.chat)
+    val title = if (isMany) {
+        chatInfo?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.chat)
+    } else {
+        peer?.displayName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.chat)
+    }
+    // زیر نام: برای مخاطب «آنلاین / آخرین بازدید» و برای گروه و کانال شمار اعضا.
+    val subtitle = if (isMany) {
+        val count = chatInfo?.memberIds?.size ?: 0
+        if (chatInfo?.isChannel == true) stringResource(R.string.channel_subscribers, count.fa())
+        else stringResource(R.string.group_members, count.fa())
+    } else {
+        presence
+    }
 
     // هدر شناور بالای چت، مثل فیلد پیام: با فاصله از لبه‌ی بالای گوشی و محوشدگی ملایم بالای آن.
     val density = LocalDensity.current
@@ -278,25 +296,42 @@ fun ChatScreen(
                             items(ui.rows, key = { it.key }) { row ->
                                 when (row) {
                                     is DayRow -> DaySeparator(row.label)
-                                    is MsgRow -> MessageBubble(
-                                        row = row,
-                                        onOpenImage = { viewerUrl = it },
-                                        onOpenFile = { url, name ->
-                                            FileSaver.start(context, url, name)
-                                        },
-                                        onOpenVideo = { url -> videoUrl = url },
-                                        onLongPress = { row -> actionRow = row },
-                                        // ردیف تماس بی‌پاسخ با یک ضربه دوباره زنگ می‌زند.
-                                        onRetry = viewModel::retry,
-                                        onCallBack = {
-                                            CallController.call(
-                                                chatId = chatId,
-                                                peerUid = peerUid,
-                                                peerName = title,
-                                                myName = myName
+                                    is MsgRow -> Column(modifier = Modifier.fillMaxWidth()) {
+                                        // در گروه، نام فرستنده بالای اولین حباب هر نفر می‌آید.
+                                        if (isMany && !row.mine && row.firstInGroup &&
+                                            row.message.senderName.isNotBlank()
+                                        ) {
+                                            Text(
+                                                text = row.message.senderName,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(
+                                                    start = 12.dp,
+                                                    top = 4.dp,
+                                                    bottom = 1.dp
+                                                )
                                             )
                                         }
-                                    )
+                                        MessageBubble(
+                                            row = row,
+                                            onOpenImage = { viewerUrl = it },
+                                            onOpenFile = { url, name ->
+                                                FileSaver.start(context, url, name)
+                                            },
+                                            onOpenVideo = { url -> videoUrl = url },
+                                            onLongPress = { row -> actionRow = row },
+                                            // ردیف تماس بی‌پاسخ با یک ضربه دوباره زنگ می‌زند.
+                                            onRetry = viewModel::retry,
+                                            onCallBack = {
+                                                CallController.call(
+                                                    chatId = chatId,
+                                                    peerUid = peerUid,
+                                                    peerName = title,
+                                                    myName = myName
+                                                )
+                                            }
+                                        )
+                                    }
                                 }
                             }
                             // فضای خالی بالای لیست تا پیام‌ها از زیر هدر شناور بیرون بمانند.
@@ -387,7 +422,7 @@ fun ChatScreen(
                             Avatar(
                                 name = title,
                                 size = 36.dp,
-                                photoUrl = peer?.photoUrl,
+                                photoUrl = if (isMany) null else peer?.photoUrl,
                                 online = online
                             )
                             Spacer(Modifier.width(9.dp))
@@ -395,11 +430,11 @@ fun ChatScreen(
                                 VerifiedName(
                                     text = title,
                                     style = MaterialTheme.typography.titleMedium.copy(lineHeight = 20.sp),
-                                    verified = peer?.verified == true,
+                                    verified = !isMany && peer?.verified == true,
                                 )
-                                if (presence.isNotBlank()) {
+                                if (subtitle.isNotBlank()) {
                                     Text(
-                                        text = presence,
+                                        text = subtitle,
                                         style = MaterialTheme.typography.labelSmall.copy(lineHeight = 14.sp),
                                         color = if (online) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -423,21 +458,24 @@ fun ChatScreen(
                             modifier = Modifier.fillMaxHeight(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(
-                                onClick = {
-                                    CallController.call(
-                                        chatId = chatId,
-                                        peerUid = peerUid,
-                                        peerName = title,
-                                        myName = myName
+                            // تماس صوتی دونفره است؛ در گروه و کانال دکمه‌اش نمی‌آید.
+                            if (!isMany) {
+                                IconButton(
+                                    onClick = {
+                                        CallController.call(
+                                            chatId = chatId,
+                                            peerUid = peerUid,
+                                            peerName = title,
+                                            myName = myName
+                                        )
+                                    }
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Phone,
+                                        contentDescription = stringResource(R.string.call_action),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Phone,
-                                    contentDescription = stringResource(R.string.call_action),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
                             IconButton(onClick = {}) {
                                 Icon(
@@ -484,18 +522,37 @@ fun ChatScreen(
                     .align(Alignment.BottomCenter)
                     .imePadding()
             ) {
-                MessageComposer(
-                    modifier = Modifier.onSizeChanged { composerHeightPx = it.height },
-                uploading = uploading > 0,
-                onSendText = { viewModel.send(it) },
-                onSendImage = { viewModel.sendImage(context.applicationContext, it) },
-                onSendVideo = { viewModel.sendVideo(context.applicationContext, it) },
-                onSendFile = { viewModel.sendAttachment(context.applicationContext, it) },
-                onSendVoice = { viewModel.sendVoice(it) },
-                onError = { message ->
-                    scope.launch { snackbarHostState.showSnackbar(message) }
+                if (!canPost) {
+                    // کانال: اعضای عادی فقط می‌خوانند.
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 8.dp,
+                        modifier = Modifier
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .onSizeChanged { composerHeightPx = it.height }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.channel_read_only),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                        )
+                    }
+                } else {
+                    MessageComposer(
+                        modifier = Modifier.onSizeChanged { composerHeightPx = it.height },
+                        uploading = uploading > 0,
+                        onSendText = { viewModel.send(it) },
+                        onSendImage = { viewModel.sendImage(context.applicationContext, it) },
+                        onSendVideo = { viewModel.sendVideo(context.applicationContext, it) },
+                        onSendFile = { viewModel.sendAttachment(context.applicationContext, it) },
+                        onSendVoice = { viewModel.sendVoice(it) },
+                        onError = { message ->
+                            scope.launch { snackbarHostState.showSnackbar(message) }
+                        }
+                    )
                 }
-                )
             }
 
             AnimatedVisibility(

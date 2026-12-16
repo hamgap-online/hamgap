@@ -56,7 +56,10 @@ import online.hamgap.app.ui.profile.EditInfoScreen
 import online.hamgap.app.ui.profile.PeerProfileScreen
 import online.hamgap.app.ui.profile.ProfileScreen
 import online.hamgap.app.ui.profile.UsernameScreen
+import online.hamgap.app.data.ChatKind
+import online.hamgap.app.ui.search.CreateChatScreen
 import online.hamgap.app.ui.search.NewChatScreen
+import online.hamgap.app.ui.search.NewMessageScreen
 import online.hamgap.app.ui.settings.SettingsScreen
 
 /**
@@ -153,7 +156,29 @@ private fun MainNav(uid: String) {
                         onOpenChat = { chatId, peerUid ->
                             navController.navigate(Routes.chat(chatId, peerUid))
                         },
-                        onNewChat = { openTab(Routes.CONTACTS) }
+                        // دکمه‌ی بالای فهرست، «پیام جدید» را باز می‌کند: گروه، کانال یا مخاطب.
+                        onNewChat = { navController.navigate(Routes.NEW_MESSAGE) }
+                    )
+                }
+                composable(Routes.NEW_MESSAGE) {
+                    NewMessageScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenChat = { chatId, peerUid ->
+                            navController.navigate(Routes.chat(chatId, peerUid))
+                        },
+                        onNewGroup = { navController.navigate(Routes.createChat(ChatKind.GROUP)) },
+                        onNewChannel = { navController.navigate(Routes.createChat(ChatKind.CHANNEL)) }
+                    )
+                }
+                composable(Routes.CREATE_CHAT) { entry ->
+                    CreateChatScreen(
+                        kind = entry.arguments?.getString("kind").orEmpty(),
+                        onBack = { navController.popBackStack() },
+                        onCreated = { chatId ->
+                            // صفحه‌ی ساخت بسته می‌شود و همان گروه یا کانال باز می‌شود.
+                            navController.popBackStack()
+                            navController.navigate(Routes.chat(chatId, Routes.NO_PEER))
+                        }
                     )
                 }
                 composable(Routes.CONTACTS) {
@@ -241,11 +266,13 @@ private fun MainNav(uid: String) {
                         peerUid = entry.arguments?.getString("peerUid").orEmpty(),
                         myName = myName,
                         onBack = { navController.popBackStack() },
-                        // لمس کارت بالای گفت‌وگو پروفایل همان کاربر را باز می‌کند.
+                        // لمس کارت بالای گفت‌وگو پروفایل همان کاربر را باز می‌کند؛
+                        // در گروه و کانال پروفایلی برای باز کردن نیست.
                         onOpenProfile = {
-                            navController.navigate(
-                                Routes.peerProfile(entry.arguments?.getString("peerUid").orEmpty())
-                            )
+                            val peer = entry.arguments?.getString("peerUid").orEmpty()
+                            if (peer.isNotBlank() && peer != Routes.NO_PEER) {
+                                navController.navigate(Routes.peerProfile(peer))
+                            }
                         }
                     )
                 }

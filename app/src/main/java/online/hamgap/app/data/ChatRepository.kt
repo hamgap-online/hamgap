@@ -24,8 +24,13 @@ import kotlinx.coroutines.withContext
  *
  * users/{uid}                          profile + displayNameLower (search)
  * users/{uid}/chats/{chatId}           the chat list of that user (preview + unread counter)
- * chats/{chatId}                       { memberIds: [a, b], type: "direct", lastRead: {uid: ts} }
- * chats/{chatId}/messages/{messageId}  { senderId, type, text | imageUrl, createdAt }
+ * chats/{chatId}                       { memberIds: [a, b], type: "direct" | "group" | "channel",
+ *                                        title, description, ownerId, adminIds, lastRead: {uid: ts} }
+ * chats/{chatId}/messages/{messageId}  { senderId, senderName, type, text | imageUrl, createdAt }
+ *
+ * گروه و کانال هم روی همین سند chats سوارند: فقط memberIds چند نفره می‌شود و نام و
+ * مدیرها کنارش می‌نشینند. پس فهرست گفت‌وگوها، پیام‌ها و تیک خوانده‌شدن برای هر سه
+ * نوع یکی است و کد جداگانه‌ای لازم ندارد.
  *
  * Every read is a query the security rules can prove, so no composite index and no "read the
  * whole collection" rule is needed. Writes never wait for the server: Firestore applies them to
@@ -37,6 +42,15 @@ class ChatRepository(
 ) {
     private var cachedName: String? = null
     private var cachedFor: String? = null
+
+    /**
+     * آخرین نسخه‌ی سند هر گفت‌وگو که شنونده‌ها دیده‌اند.
+     *
+     * ارسال پیام برای همه‌ی اعضای گروه باید ردیف بسازد؛ این کش همان فهرست اعضا را
+     * بدون یک خواندن اضافه در اختیار می‌گذارد. اگر خالی بود، [chatInfoOf] یک‌بار
+     * سند را می‌خواند.
+     */
+    private val chatCache = java.util.concurrent.ConcurrentHashMap<String, ChatInfo>()
 
     fun currentUid(): String? = auth.currentUser?.uid
 
@@ -97,10 +111,102 @@ class ChatRepository(
     fun observeReadMarks(chatId: String): Flow<Map<String, java.util.Date>> = callbackFlow<Map<String, java.util.Date>> {
         val registration = firestore.collection(CHATS).document(chatId)
             .addSnapshotListener { snapshot, _ ->
-                trySend(snapshot?.takeIf { it.exists() }?.readMarks().orEmpty())
+                val doc = snapshot?.takeIf { it.exists() }
+                if (doc != null) runCatching { chatCache[chatId] = doc.toChatInfo() }
+                trySend(doc?.readMarks().orEmpty())
             }
         awaitClose { registration.remove() }
     }.distinctUntilChanged()
+
+    /**
+     * سند گفت‌وگو: نوع (دونفره/گروه/کانال)، نام، اعضا و مدیرها.
+     *
+     * برای گفت‌وگوی دونفره هم کار می‌کند و فقط `isDirect` می‌دهد، پس صفحه‌ی چت یک
+     * شنونده دارد و بر اساس نوعش هدر و اجازه‌ی نوشتن را می‌سازد.
+     */
+    fun observeChatInfo(chatId: String): Flow<ChatInfo?> = callbackFlow {
+        val registration = firestore.collection(CHATS).document(chatId)
+            .addSnapshotListener { snapshot, _ ->
+                val info = snapshot?.takeIf { it.exists() }?.toChatInfo()
+                if (info != null) chatCache[chatId] = info
+                trySend(info)
+            }
+        awaitClose { registration.remove() }
+    }.distinctUntilChanged()
+
+    /**
+     * گروه یا کانال تازه می‌سازد و شناسه‌ی گفت‌وگو را برمی‌گرداند.
+     *
+     * اول خود سند گفت‌وگو نوشته می‌شود و بعد ردیف فهرست همه‌ی اعضا؛ قواعد Firestore
+     * در یک بچ، سندِ ساخته‌نشده را نمی‌بینند، پس این دو نمی‌توانند هم‌زمان بروند.
+     * [ChatKind.CHANNEL] بدون عضو هم ساخته می‌شود (کانال بی‌مشترک) ولی گروه دست‌کم
+     * یک نفر دیگر می‌خواهد.
+     */
+    suspend fun createChat(
+        type: String,
+        title: String,
+        description: String,
+        members: List<UserProfile>
+    ): Result<String> = runCatching {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        require(type == ChatKind.GROUP || type == ChatKind.CHANNEL) { "نوع گفت‌وگو نامعتبر است" }
+        val clean = title.trim().take(MAX_TITLE).trim()
+        require(clean.isNotEmpty()) { "یک نام برای این گفت‌وگو بنویس" }
+        val ids = (listOf(uid) + members.map { it.uid }).distinct()
+        require(type == ChatKind.CHANNEL || ids.size >= 2) { "دست‌کم یک نفر را انتخاب کن" }
+
+        val now = Timestamp.now()
+        val chatRef = firestore.collection(CHATS).document()
+        val about = description.trim().take(MAX_DESCRIPTION)
+        val info = ChatInfo(
+            chatId = chatRef.id,
+            type = type,
+            title = clean,
+            description = about,
+            ownerId = uid,
+            adminIds = listOf(uid),
+            memberIds = ids
+        )
+
+        chatRef.set(
+            mapOf(
+                "memberIds" to ids,
+                "type" to type,
+                "title" to clean,
+                "description" to about,
+                "ownerId" to uid,
+                "adminIds" to listOf(uid),
+                "createdAt" to now,
+                "lastText" to "",
+                "lastSenderId" to "",
+                "lastSenderName" to "",
+                "updatedAt" to now
+            )
+        ).await()
+        chatCache[chatRef.id] = info
+
+        val batch = firestore.batch()
+        ids.forEach { member ->
+            batch.set(
+                summaryRef(member, chatRef.id),
+                mapOf(
+                    "chatId" to chatRef.id,
+                    "peerUid" to "",
+                    "peerName" to clean,
+                    "chatType" to type,
+                    "title" to clean,
+                    "memberCount" to ids.size,
+                    "lastText" to "",
+                    "lastSenderId" to "",
+                    "lastSenderName" to "",
+                    "unread" to 0,
+                    "updatedAt" to now
+                )
+            )
+        }
+        batch.commit().await()
+        chatRef.id
+    }
 
     /** Opens the thread with [peer]. Idempotent, and it never reads a document the rules forbid. */
     suspend fun openDirectChat(peer: UserProfile): Result<String> = runCatching {
@@ -370,6 +476,7 @@ class ChatRepository(
             else -> "فایل"
         }
         val sender = newest?.getString("senderId").orEmpty()
+        val senderName = newest?.getString("senderName").orEmpty()
         val at = newest?.getTimestamp("createdAt")
         val batch = firestore.batch()
         batch.update(
@@ -377,20 +484,32 @@ class ChatRepository(
             mapOf(
                 "lastText" to preview,
                 "lastSenderId" to sender,
+                "lastSenderName" to senderName,
                 "updatedAt" to (at ?: Timestamp.now())
             )
         )
         members.forEach { member ->
             batch.set(
                 summaryRef(member, chatRef.id),
-                mapOf("lastText" to preview, "lastSenderId" to sender),
+                mapOf(
+                    "lastText" to preview,
+                    "lastSenderId" to sender,
+                    "lastSenderName" to senderName
+                ),
                 SetOptions.merge()
             )
         }
         batch.commit().await()
     }
 
-    private fun sendMessage(
+    /**
+     * پیام را می‌نویسد و ردیف فهرست همه‌ی اعضا را هم‌زمان به‌روز می‌کند.
+     *
+     * در گروه و کانال، ردیف هر عضو با شمارنده‌ی «خوانده‌نشده»ی خودش نوشته می‌شود؛
+     * برای همین یک پیام در گروه برای همه‌ی اعضا یک‌جا می‌رسد، نه فقط برای یک نفر.
+     * نام فرستنده کنار پیام ذخیره می‌شود تا در گروه بالای حباب دیده شود.
+     */
+    private suspend fun sendMessage(
         chatId: String,
         peerUid: String,
         peerName: String,
@@ -403,25 +522,66 @@ class ChatRepository(
         val myName = myDisplayNameBlocking(uid)
         val chatRef = firestore.collection(CHATS).document(chatId)
         val messageRef = chatRef.collection(MESSAGES).document()
+        val info = chatInfoOf(chatId)
+        val many = info != null && info.isMany
 
         val batch = firestore.batch()
-        batch.set(messageRef, message + mapOf("senderId" to uid, "createdAt" to now))
+        batch.set(
+            messageRef,
+            message + mapOf("senderId" to uid, "senderName" to myName, "createdAt" to now)
+        )
         batch.update(
             chatRef,
-            mapOf("lastText" to preview, "lastSenderId" to uid, "updatedAt" to now)
+            mapOf(
+                "lastText" to preview,
+                "lastSenderId" to uid,
+                "lastSenderName" to myName,
+                "updatedAt" to now
+            )
         )
-        batch.set(
-            summaryRef(uid, chatId),
-            summary(chatId, peerUid, peerName, preview, uid, now, 0),
-            SetOptions.merge()
-        )
-        batch.set(
-            summaryRef(peerUid, chatId),
-            summary(chatId, uid, myName, preview, uid, now, FieldValue.increment(1)),
-            SetOptions.merge()
-        )
+        if (info != null && many) {
+            val members = info.memberIds.distinct()
+            members.forEach { member ->
+                batch.set(
+                    summaryRef(member, chatId),
+                    summary(chatId, "", info.title, preview, uid, now, if (member == uid) 0 else FieldValue.increment(1))
+                        + manyRow(info),
+                    SetOptions.merge()
+                )
+            }
+        } else {
+            batch.set(
+                summaryRef(uid, chatId),
+                summary(chatId, peerUid, peerName, preview, uid, now, 0) +
+                    mapOf("lastSenderName" to myName),
+                SetOptions.merge()
+            )
+            batch.set(
+                summaryRef(peerUid, chatId),
+                summary(chatId, uid, myName, preview, uid, now, FieldValue.increment(1)) +
+                    mapOf("lastSenderName" to myName),
+                SetOptions.merge()
+            )
+        }
         // Not awaited on purpose: the local cache already has the message.
         batch.commit().addOnFailureListener(onFailure)
+    }
+
+    /** فیلدهای اضافه‌ی ردیف فهرست برای گروه و کانال، تا ردیف نام و نوعش را بداند. */
+    private fun manyRow(info: ChatInfo): Map<String, Any> = mapOf(
+        "chatType" to info.type,
+        "title" to info.title,
+        "memberCount" to info.memberIds.size
+    )
+
+    /** سند گفت‌وگو از کش، و اگر نبود یک‌بار از Firestore. */
+    private suspend fun chatInfoOf(chatId: String): ChatInfo? {
+        chatCache[chatId]?.let { return it }
+        val info = runCatching {
+            firestore.collection(CHATS).document(chatId).get().await()
+        }.getOrNull()?.takeIf { it.exists() }?.toChatInfo()
+        if (info != null) chatCache[chatId] = info
+        return info
     }
 
     private fun summary(
@@ -490,5 +650,11 @@ class ChatRepository(
 
         /** سقف مدت تماس که در پیام ذخیره می‌شود (۲۴ ساعت)؛ قوانین هم همین را می‌پذیرند. */
         const val MAX_CALL_MS = 86_400_000L
+
+        /** بلندترین نام گروه یا کانال؛ قوانین هم همین سقف را بازرسی می‌کنند. */
+        const val MAX_TITLE = 120
+
+        /** بلندترین توضیح گروه یا کانال؛ قوانین هم همین سقف را بازرسی می‌کنند. */
+        const val MAX_DESCRIPTION = 500
     }
 }

@@ -299,8 +299,9 @@ private fun SearchBody(
     }
 }
 
+/** یک ردیف گرد رنگی بالای فهرست (مثل «گروه جدید» و «کانال جدید»). */
 @Composable
-private fun ShortcutRow(icon: ImageVector, tint: Color, title: String, onClick: () -> Unit) {
+internal fun ShortcutRow(icon: ImageVector, tint: Color, title: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -319,8 +320,9 @@ private fun ShortcutRow(icon: ImageVector, tint: Color, title: String, onClick: 
     }
 }
 
+/** یک مخاطب در فهرست: عکس، نام و آخرین بازدید. */
 @Composable
-private fun UserRow(user: UserProfile, showUsername: Boolean = false, onClick: () -> Unit) {
+internal fun UserRow(user: UserProfile, showUsername: Boolean = false, onClick: () -> Unit) {
     val status = lastSeenLabel(user.lastSeen, user.hideLastSeen, user.isOnline)
     Row(
         modifier = Modifier

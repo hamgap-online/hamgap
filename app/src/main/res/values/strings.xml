@@ -167,6 +167,26 @@
     <string name="contact_add_via_qr">افزودن از طریق کد QR</string>
     <string name="create_contact">ایجاد مخاطب</string>
     <string name="add_contact">افزودن مخاطب</string>
+    <!-- پیام جدید: گروه و کانال -->
+    <string name="new_message">پیام جدید</string>
+    <string name="new_group">گروه جدید</string>
+    <string name="new_channel">کانال جدید</string>
+    <string name="search_contacts_hint">جست‌وجوی مخاطب</string>
+    <string name="new_message_empty">هنوز مخاطبی نداری؛ از تب مخاطبین یک نفر را پیدا کن.</string>
+    <string name="add_members">افزودن اعضا</string>
+    <string name="add_subscribers">افزودن مشترک</string>
+    <string name="group_name">نام گروه</string>
+    <string name="channel_name">نام کانال</string>
+    <string name="group_about">توضیح (اختیاری)</string>
+    <string name="create_group">ساخت گروه</string>
+    <string name="create_channel">ساخت کانال</string>
+    <string name="selected_count">%1$s نفر انتخاب شده</string>
+    <string name="edit_selection">تغییر انتخاب</string>
+    <string name="group_members">%1$s عضو</string>
+    <string name="channel_subscribers">کانال • %1$s مشترک</string>
+    <string name="group_hint">هر عضو گروه می‌تواند پیام بفرستد.</string>
+    <string name="channel_hint">در کانال فقط سازنده و مدیرها پیام می‌فرستند.</string>
+    <string name="channel_read_only">فقط مدیران کانال می‌توانند پیام بفرستند.</string>
     <string name="my_contacts">مخاطبین من</string>
     <string name="search_username_hint">جست‌وجوی نام کاربری یا شماره…</string>
     <string name="search_username_title">نام کاربری یا شماره را بنویس</string>

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,14 +24,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Done
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -107,6 +112,20 @@ fun ChatListScreen(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            // دکمه‌ی «گفت‌وگوی تازه» دقیقاً مثل دکمه‌ی افزودن مخاطب در تب مخاطبین،
+            // بالای نوار تب شناور می‌نشیند تا روی دکمه‌های خود گوشی نیفتد.
+            val lift = bottomBarSpace() - 20.dp
+            FloatingActionButton(
+                onClick = onNewChat,
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.offset(y = -lift)
+            ) {
+                Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.new_chat))
+            }
+        },
         topBar = {
             TopAppBar(
                 title = {
@@ -264,6 +283,16 @@ private fun ChatRow(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // گروه و کانال با یک آیکن کوچک کنار نام از مخاطب‌های دونفره جدا می‌شوند.
+                    if (row.isMany) {
+                        Icon(
+                            imageVector = if (row.isChannel) Icons.Outlined.Campaign else Icons.Outlined.Group,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
                     VerifiedName(
                         text = row.name,
                         style = MaterialTheme.typography.titleSmall,
@@ -290,8 +319,15 @@ private fun ChatRow(
                         )
                         Spacer(Modifier.width(4.dp))
                     }
+                    // در گروه، نام فرستنده پیش از متن می‌آید؛ پیام خودم بی‌نام است.
+                    val preview = when {
+                        chat.lastText.isBlank() -> stringResource(R.string.no_messages_yet)
+                        row.isMany && !mine && chat.lastSenderName.isNotBlank() ->
+                            chat.lastSenderName + ": " + chat.lastText
+                        else -> chat.lastText
+                    }
                     Text(
-                        text = chat.lastText.ifBlank { stringResource(R.string.no_messages_yet) },
+                        text = preview,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (unread > 0) MaterialTheme.colorScheme.onSurface
                         else MaterialTheme.colorScheme.onSurfaceVariant,

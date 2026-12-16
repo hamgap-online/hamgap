@@ -11,18 +11,21 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import online.hamgap.app.ServiceLocator
+import online.hamgap.app.data.ChatInfo
 import online.hamgap.app.data.Errors
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.Message
@@ -35,6 +38,7 @@ import online.hamgap.app.util.readHiddenMessages
 import online.hamgap.app.util.writeHiddenMessages
 import online.hamgap.app.util.VoiceWave
 import online.hamgap.app.util.ImageCompressor
+import online.hamgap.app.ui.nav.Routes
 import online.hamgap.app.util.lastSeenLabel
 import java.io.File
 import java.util.Date
@@ -59,9 +63,22 @@ class ChatViewModel(
     private val messages = chatRepository.observeMessages(chatId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ListState())
 
-    private val peerRead = chatRepository.observeReadMarks(chatId)
-        .map { it[peerUid] }
+    /**
+     * نوع و اطلاعات این گفت‌وگو. برای گفت‌وگوی دونفره هم می‌آید و فقط `isDirect`
+     * می‌دهد؛ صفحه‌ی چت از همین یک شنونده هدر، نام و اجازه‌ی نوشتن را می‌سازد.
+     */
+    val chat: StateFlow<ChatInfo?> = chatRepository.observeChatInfo(chatId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** گروه یا کانال است (نه گفت‌وگوی دونفره). */
+    private val many: Flow<Boolean> = chat.map { it != null && it.isMany }
+
+    // در گروه «خوانده‌شدن» به یک نفر وابسته نیست، پس تیک دوم گذاشته نمی‌شود.
+    private val peerRead: StateFlow<Date?> = combine(
+        chatRepository.observeReadMarks(chatId), many
+    ) { marks, isMany ->
+        if (isMany) null else marks[peerUid]
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null as Date?)
 
     /**
      * پیام‌هایی که کاربر همین حالا فرستاده ولی فایلشان هنوز آپلود نشده.
@@ -96,8 +113,14 @@ class ChatViewModel(
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUi())
 
-    val peer: StateFlow<UserProfile?> = userRepository.observeProfile(peerUid)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val peer: StateFlow<UserProfile?> =
+        if (peerUid.isBlank() || peerUid == Routes.NO_PEER) flowOf(null)
+        else userRepository.observeProfile(peerUid)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** در کانال فقط سازنده و مدیرها می‌نویسند؛ در گروه و دونفره همه. */
+    val canPost: StateFlow<Boolean> = chat.map { it == null || it.canPost(myUid) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     private val ticker = flow {
         while (true) {
@@ -107,12 +130,14 @@ class ChatViewModel(
     }
 
     /** "آنلاین" or "آخرین بازدید ..." for the header; empty when unknown or hidden. */
-    val presence: StateFlow<String> = combine(peer, ticker) { profile, _ ->
-        if (profile == null) "" else lastSeenLabel(profile.lastSeen, profile.hideLastSeen, profile.isOnline)
+    val presence: StateFlow<String> = combine(peer, ticker, many) { profile, _, isMany ->
+        if (isMany || profile == null) ""
+        else lastSeenLabel(profile.lastSeen, profile.hideLastSeen, profile.isOnline)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
-    val online: StateFlow<Boolean> = combine(peer, ticker) { profile, _ -> profile?.isOnline == true }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val online: StateFlow<Boolean> = combine(peer, ticker, many) { profile, _, isMany ->
+        !isMany && profile?.isOnline == true
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val _uploading = MutableStateFlow(0)
     val uploading: StateFlow<Int> = _uploading.asStateFlow()
@@ -124,7 +149,8 @@ class ChatViewModel(
     private var lastMarkedId: String? = null
 
     init {
-        userRepository.watch(peerUid)
+        // در گروه و کانال پروفایلی برای دنبال کردن نیست.
+        if (peerUid.isNotBlank() && peerUid != Routes.NO_PEER) userRepository.watch(peerUid)
         viewModelScope.launch { restore() }
         watchNetwork()
         viewModelScope.launch {

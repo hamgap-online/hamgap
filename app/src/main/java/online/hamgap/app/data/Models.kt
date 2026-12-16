@@ -32,6 +32,46 @@ data class UserProfile(
     }
 }
 
+/**
+ * نوع گفت‌وگو، همان رشته‌ای که در سند chats ذخیره می‌شود.
+ *
+ * دونفره همان چیزی است که از اول بود؛ گروه و کانال بعداً اضافه شدند و هر سه در
+ * یک مجموعه می‌مانند تا فهرست گفت‌وگوها یک کوئری و یک ردیف داشته باشد.
+ */
+object ChatKind {
+    const val DIRECT = "direct"
+    const val GROUP = "group"
+    const val CHANNEL = "channel"
+}
+
+/**
+ * سند chats/{chatId}: کی‌ها عضو هستند، چه نوع گفت‌وگویی است و اگر گروه یا کانال
+ * است نام و توضیح و مدیرهایش چیست.
+ */
+data class ChatInfo(
+    val chatId: String = "",
+    val type: String = ChatKind.DIRECT,
+    val title: String = "",
+    val description: String = "",
+    val ownerId: String = "",
+    val adminIds: List<String> = emptyList(),
+    val memberIds: List<String> = emptyList()
+) {
+    val isDirect: Boolean get() = type == ChatKind.DIRECT
+    val isGroup: Boolean get() = type == ChatKind.GROUP
+    val isChannel: Boolean get() = type == ChatKind.CHANNEL
+
+    /** گروه و کانال هر دو نام دارند؛ گفت‌وگوی دونفره نام مخاطب را از پروفایل می‌گیرد. */
+    val isMany: Boolean get() = !isDirect
+
+    /** در کانال فقط سازنده و مدیرها می‌نویسند؛ در گروه و دونفره همه. */
+    fun canPost(uid: String?): Boolean = when {
+        uid.isNullOrBlank() -> false
+        isChannel -> uid == ownerId || adminIds.contains(uid)
+        else -> memberIds.contains(uid)
+    }
+}
+
 /** One row of the chat list. Lives in users/{uid}/chats/{chatId}. */
 data class ChatSummary(
     val chatId: String = "",
@@ -39,13 +79,28 @@ data class ChatSummary(
     val peerName: String = "",
     val lastText: String = "",
     val lastSenderId: String = "",
+    /** نام فرستنده‌ی آخرین پیام؛ در گروه و کانال بالای پیش‌نمایش نشان داده می‌شود. */
+    val lastSenderName: String = "",
     val unread: Int = 0,
-    val updatedAt: Date? = null
-)
+    val updatedAt: Date? = null,
+    /** direct / group / channel؛ ردیف‌های قدیمی که این فیلد را ندارند دونفره‌اند. */
+    val chatType: String = ChatKind.DIRECT,
+    /** نام گروه یا کانال. برای گفت‌وگوی دونفره خالی است. */
+    val title: String = "",
+    val memberCount: Int = 0
+) {
+    val isMany: Boolean get() = chatType != ChatKind.DIRECT
+    val isChannel: Boolean get() = chatType == ChatKind.CHANNEL
+
+    /** نامی که در فهرست گفت‌وگوها دیده می‌شود. */
+    val displayName: String get() = if (isMany) title.ifBlank { peerName } else peerName
+}
 
 data class Message(
     val id: String = "",
     val senderId: String = "",
+    /** نام فرستنده در لحظه‌ی ارسال؛ در گروه بالای حباب نشان داده می‌شود. */
+    val senderName: String = "",
     val text: String = "",
     val type: String = TYPE_TEXT,
     val imageUrl: String? = null,
@@ -129,13 +184,32 @@ fun DocumentSnapshot.toChatSummary(): ChatSummary = ChatSummary(
     peerName = getString("peerName").orEmpty(),
     lastText = getString("lastText").orEmpty(),
     lastSenderId = getString("lastSenderId").orEmpty(),
+    lastSenderName = getString("lastSenderName").orEmpty(),
     unread = (getLong("unread") ?: 0L).toInt().coerceAtLeast(0),
-    updatedAt = getTimestamp("updatedAt")?.toDate()
+    updatedAt = getTimestamp("updatedAt")?.toDate(),
+    chatType = getString("chatType") ?: ChatKind.DIRECT,
+    title = getString("title").orEmpty(),
+    memberCount = (getLong("memberCount") ?: 0L).toInt()
+)
+
+fun DocumentSnapshot.toChatInfo(): ChatInfo = ChatInfo(
+    chatId = id,
+    type = getString("type") ?: ChatKind.DIRECT,
+    title = getString("title").orEmpty(),
+    description = getString("description").orEmpty(),
+    ownerId = getString("ownerId").orEmpty(),
+    adminIds = (get("adminIds") as? List<*>)
+        ?.mapNotNull { it as? String }
+        .orEmpty(),
+    memberIds = (get("memberIds") as? List<*>)
+        ?.mapNotNull { it as? String }
+        .orEmpty()
 )
 
 fun DocumentSnapshot.toMessage(): Message = Message(
     id = id,
     senderId = getString("senderId").orEmpty(),
+    senderName = getString("senderName").orEmpty(),
     text = getString("text").orEmpty(),
     type = getString("type") ?: Message.TYPE_TEXT,
     imageUrl = getString("imageUrl"),
