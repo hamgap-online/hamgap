@@ -12,7 +12,7 @@ import java.net.URL
  *
  * آدرس و کلید از [OtpConfig] می‌آید، یعنی از سند `otp_config/active` در Firestore؛
  * پس مدیر می‌تواند توکن را هر وقت عوض کرد همان لحظه، بدون آپدیت اپ، اعمال شود.
- * اگر آن سند نبود، مقدارهای داخلی [OtpConfig] استفاده می‌شوند.
+ * اگر آن سند نبود یا مقدارش رد شود، مقدارهای داخلی [OtpConfig] استفاده می‌شوند.
  *
  * یادآوری امنیتی: هر کسی که APK را باز کند می‌تواند کلید را بردارد. برای نسخه نهایی
  * بهتر است این دو درخواست روی سرور خودمان انجام شود؛ بقیه‌ی کد تغییری لازم ندارد
@@ -54,7 +54,9 @@ object OtpApi {
         if (!answer.optBoolean("verified")) {
             val text = message(answer)
             val status = answer.optInt(STATUS, 0)
-            val rejected = status in 200..499 && status != 429
+            // ۴۰۱ و ۴۰۳ یعنی کلید سرویس پذیرفته نشد، نه اینکه کاربر کد اشتباه زده؛
+            // پس خانه‌های کد نباید خالی شوند.
+            val rejected = status in 200..499 && status != 429 && status != 401 && status != 403
             if (rejected) throw WrongCodeException(text)
             throw IllegalStateException(text)
         }
@@ -68,6 +70,9 @@ object OtpApi {
         val status = answer.optInt(STATUS, 0)
         val retryAfter = answer.optInt("retryAfter", 0)
         if (status == 429 && retryAfter > 0) return "کمی صبر کن؛ $retryAfter ثانیه دیگر دوباره تلاش کن"
+        if (status == 401 || status == 403) {
+            return "سرویس کد کلید را نپذیرفت. کمی بعد دوباره تلاش کن؛ اگر ادامه داشت به پشتیبانی بگو."
+        }
         val text = answer.optString("error").trim()
         return when {
             text.isNotEmpty() -> text
@@ -80,20 +85,41 @@ object OtpApi {
     /**
      * اگر سرور کلید را رد کند (۴۰۱ یا ۴۰۳) کش [OtpConfig] دور ریخته می‌شود و یک بار
      * دیگر با مقدار تازه‌ی Firestore تلاش می‌شود؛ پس چرخش توکن حتی وسط کار هم
-     * بدون بستن اپ اثر می‌کند.
+     * بدون بستن اپ اثر می‌کند. اگر مقدار Firestore هم رد شود، یک بار با مقدارهای
+     * داخلی اپ ([OtpConfig.fallback]) تلاش می‌شود تا یک سند اشتباه ورود را نخواباند.
      */
     private suspend fun post(path: String, body: JSONObject): JSONObject {
-        val first = postOnce(path, body)
-        val status = first.optInt(STATUS, 0)
-        if (status == 401 || status == 403) {
-            OtpConfig.forget()
-            return postOnce(path, body)
+        val live = OtpConfig.current()
+        val first = postOnce(path, body, live)
+        if (!rejectedKey(first)) return first
+
+        // کلید عوض شده؟ کش دور ریخته می‌شود و مقدار تازه یک بار دیگر امتحان می‌شود.
+        OtpConfig.forget()
+        val fresh = OtpConfig.current(force = true)
+        if (fresh != live) {
+            val second = postOnce(path, body, fresh)
+            if (!rejectedKey(second)) return second
+        }
+
+        // آخرین شانس: مقدارهای داخلی اپ، تا یک سند اشتباه ورود را نخواباند.
+        val builtin = OtpConfig.fallback
+        if (builtin != live && builtin != fresh) {
+            return postOnce(path, body, builtin)
         }
         return first
     }
 
-    private suspend fun postOnce(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
-        val config = OtpConfig.current()
+    /** سرور کلید را نپذیرفت؛ تنها حالتی که ارزش امتحان کردن مقدار دیگری را دارد. */
+    private fun rejectedKey(answer: JSONObject): Boolean {
+        val status = answer.optInt(STATUS, 0)
+        return status == 401 || status == 403
+    }
+
+    private suspend fun postOnce(
+        path: String,
+        body: JSONObject,
+        config: OtpConfig.Value
+    ): JSONObject = withContext(Dispatchers.IO) {
         val connection = try {
             (URL(config.base + "/" + path).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"

@@ -14,8 +14,12 @@ import kotlinx.coroutines.tasks.await
  * otp_config/active { baseUrl: "https://…/api/public/otp", apiKey: "…", updatedAt: ts }
  * ```
  *
- * تا وقتی مدیر چیزی ننوشته باشد، همان مقدارهای داخلی اپ استفاده می‌شوند؛ پس
- * ورود با شماره هیچ‌وقت به‌خاطر خالی بودن این سند نمی‌خوابد.
+ * `baseUrl` پایه است، نه آدرس کامل: [OtpApi] خودش `send` یا `verify` را به آخرش
+ * اضافه می‌کند. اگر کسی اشتباهاً آدرس کامل (با `/send` یا `/verify` در آخر) را
+ * ذخیره کند، [sanitizeBase] همان را به پایه برمی‌گرداند.
+ *
+ * اگر مقدار Firestore رد شود (۴۰۱ یا ۴۰۳) یا سند خالی باشد، مقدارهای داخلی
+ * [fallback] به کار می‌آیند؛ پس یک سند اشتباه ورود با شماره را نمی‌خواباند.
  *
  * خواندن این سند آزاد است چون صفحه‌ی ورود پیش از احراز هویت اجرا می‌شود و کاربر
  * هنوز توکن Firebase ندارد. مقدار توکن از قبل داخل خود APK هم بود، پس این قاعده
@@ -26,13 +30,16 @@ object OtpConfig {
     const val COLLECTION = "otp_config"
     const val DOCUMENT = "active"
 
-    /** مقدارهای داخلی؛ همان‌هایی که تا امروز در اپ بود. */
+    /** مقدارهای داخلی؛ آخرین شانس درخواست وقتی مقدار Firestore پذیرفته نشود. */
     const val DEFAULT_BASE = "https://minibot-server-3.onrender.com/api/public/otp"
-    const val DEFAULT_KEY = "mb_live_66b860db96ea87d6c8981fa91c1287c69ad7b73223b56b9f"
+    const val DEFAULT_KEY = "mb_live_baa9ab568f862874241a91c1dc9823f217159162a0ca5b7b"
 
     private const val CACHE_MS = 60_000L
 
     data class Value(val base: String, val apiKey: String)
+
+    /** مقدار داخلی اپ؛ همیشه در دسترس است. */
+    val fallback: Value get() = Value(DEFAULT_BASE, DEFAULT_KEY)
 
     @Volatile
     private var cached: Value? = null
@@ -52,13 +59,24 @@ object OtpConfig {
             cachedAt = now
             return fresh
         }
-        return hit ?: Value(DEFAULT_BASE, DEFAULT_KEY)
+        return hit ?: fallback
     }
 
     /** کش را دور می‌ریزد تا درخواست بعدی مقدار تازه را بخواند (مثلاً بعد از ۴۰۱). */
     fun forget() {
         cached = null
         cachedAt = 0L
+    }
+
+    /**
+     * آدرس را به پایه برمی‌گرداند: اسلش آخر و `send` یا `verify` انتهایی حذف می‌شود،
+     * چون [OtpApi] خودش این دو را به آخر آدرس می‌گذارد. آدرس ناامن یا خالی، مقدار
+     * داخلی را برمی‌گرداند.
+     */
+    fun sanitizeBase(raw: String): String {
+        var base = raw.trim().trimEnd('/')
+        base = base.removeSuffix("/send").removeSuffix("/verify").trimEnd('/')
+        return if (base.startsWith("https://")) base else DEFAULT_BASE
     }
 
     private suspend fun fetch(): Value? {
@@ -72,8 +90,6 @@ object OtpConfig {
         val key = snapshot.getString("apiKey").orEmpty().trim()
         if (key.isBlank()) return null
 
-        val base = snapshot.getString("baseUrl").orEmpty().trim()
-        val safeBase = if (base.startsWith("https://")) base.trimEnd('/') else DEFAULT_BASE
-        return Value(safeBase, key)
+        return Value(sanitizeBase(snapshot.getString("baseUrl").orEmpty()), key)
     }
 }
