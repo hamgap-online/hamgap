@@ -34,6 +34,9 @@ object DriveUploader {
     const val MAX_BYTES = 6L * 1024 * 1024
     const val TOO_LARGE = "فایل بزرگ‌تر از ۶ مگابایت است"
 
+    /** اندازه‌ی هر تکه در نوشتن بدنه؛ فقط برای گزارش درصد ارسال است. */
+    private const val CHUNK = 16 * 1024
+
     private const val DRIVE_DOWNLOAD = "https://drive.google.com/uc?export=download&id="
     private const val IMAGE_CDN = "https://lh3.googleusercontent.com/d/"
 
@@ -44,18 +47,24 @@ object DriveUploader {
         StorageConfig.current()?.name?.takeIf { it.isNotBlank() } ?: "حساب پیش‌فرض"
 
     /** Sends the bytes with their real name and type so Drive keeps the extension. */
-    suspend fun upload(bytes: ByteArray, name: String, mime: String): Result<UploadedFile> =
+    suspend fun upload(
+        bytes: ByteArray,
+        name: String,
+        mime: String,
+        onProgress: (Float) -> Unit = {}
+    ): Result<UploadedFile> =
         runCatching {
             check(isConfigured()) { "فضای فایل هنوز وصل نشده است" }
             if (bytes.size > MAX_BYTES) error(TOO_LARGE)
 
             val target = target(force = false)
             try {
-                send(target, bytes, name, mime)
+                send(target, bytes, name, mime, onProgress)
             } catch (denied: BridgeUnauthorized) {
                 // رمز حساب عوض شده است؛ یک‌بار مقدار تازه را از Firestore بخوان.
                 StorageConfig.forget()
-                send(target(force = true), bytes, name, mime)
+                onProgress(0f)
+                send(target(force = true), bytes, name, mime, onProgress)
             }
         }
 
@@ -76,7 +85,8 @@ object DriveUploader {
         target: StorageTarget,
         bytes: ByteArray,
         name: String,
-        mime: String
+        mime: String,
+        onProgress: (Float) -> Unit
     ): UploadedFile {
         val payload = JSONObject()
             .put("secret", target.secret)
@@ -108,7 +118,20 @@ object DriveUploader {
                 }
             }
             try {
-                body?.let { data -> connection.outputStream.use { it.write(data) } }
+                body?.let { data ->
+                    // نوشتن تکه‌تکه تا درصد ارسال واقعی باشد، نه یک نوار بی‌خبر.
+                    connection.setFixedLengthStreamingMode(data.size)
+                    connection.outputStream.use { out ->
+                        var sent = 0
+                        while (sent < data.size) {
+                            val chunk = minOf(CHUNK, data.size - sent)
+                            out.write(data, sent, chunk)
+                            out.flush()
+                            sent += chunk
+                            onProgress((sent.toFloat() / data.size).coerceIn(0f, 1f))
+                        }
+                    }
+                }
                 code = connection.responseCode
                 if (code in 300..399) {
                     val location = connection.getHeaderField("Location")

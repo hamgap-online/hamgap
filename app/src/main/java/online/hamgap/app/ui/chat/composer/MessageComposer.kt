@@ -275,10 +275,6 @@ fun MessageComposer(
     val canSend = draft.text.isNotBlank() || pending != null
 
     Column(modifier = modifier) {
-        if (uploading) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        }
-
         if (recording) {
             RecordingBar(elapsedMs = elapsed, cancelArmed = cancelArmed)
         }
