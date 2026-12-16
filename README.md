@@ -395,9 +395,28 @@ otp_config/active
 
 ```
 data/DriveUploader.kt        NetworkFailure + تبدیل خطای شبکه به پیام فارسی
-ui/chat/ChatViewModel.kt     runUpload: تلاش خودکار، بعد failed = دکمه‌ی تلاش مجدد
+data/Outbox.kt               صف ارسال روی حافظه‌ی اپ (بایت‌ها + فهرست)
+ui/chat/ChatViewModel.kt     enqueue/restore/retryWaiting: ذخیره، بازیابی، تلاش خودکار
 ui/chat/ChatScreen.kt        UploadRing: لودینگ، یا قرص «تلاش مجدد» وقتی شکست خورد
 ```
+
+### چرا صف روی حافظه است
+
+کارت «در حال ارسال» در یک لیست موقت داخل `ChatViewModel` بود، پس با خروج از چت
+(یا بستن اپ) پاک می‌شد و فایل نرفته گم می‌شد. حالا هر پیوست **پیش از** ارسال در
+`files/outbox/` نوشته می‌شود: بایت‌های فایل در `<localId>.bin` و مشخصاتش در
+`index.json`. بعد از آن:
+
+- خروج از چت یا بستن اپ کارت را از بین نمی‌برد؛ دفعه‌ی بعد که چت باز شود، کارت
+  با همان عکس/فایل برمی‌گردد.
+- وقتی اینترنت برگردد، `registerDefaultNetworkCallback` صف را خودکار راه می‌اندازد.
+- هر کارت هم‌زمان فقط یک ارسال دارد (`inFlight`)، تا بازگشت نت و ضربه‌ی کاربر یک
+  فایل را دو بار نفرستند.
+- ردیف صف فقط بعد از ارسال موفق یا خطای برگشت‌ناپذیر حذف می‌شود. خروج از حساب
+  (`ServiceLocator.signOut`) کل صف را پاک می‌کند.
+
+`ServiceLocator.init(context)` در `MainActivity.onCreate` صدا زده می‌شود تا صف به
+`filesDir` دسترسی داشته باشد.
 
 ## ورود با شماره موبایل
 

@@ -37,6 +37,8 @@ import online.hamgap.app.util.readHideLastSeen
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // صف ارسال و بقیه‌ی بخش‌هایی که به حافظه‌ی اپ نیاز دارند.
+        ServiceLocator.init(this)
         // کش پیام‌های صوتی: هر ویس یک‌بار دانلود و روی گوشی نگه داشته می‌شود.
         VoicePlayer.init(this)
 

@@ -1,6 +1,9 @@
 package online.hamgap.app.ui.chat
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -24,6 +27,8 @@ import online.hamgap.app.data.Errors
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.Message
 import online.hamgap.app.data.NetworkFailure
+import online.hamgap.app.data.Outbox
+import online.hamgap.app.data.OutboxItem
 import online.hamgap.app.data.UserProfile
 import online.hamgap.app.util.FilePicker
 import online.hamgap.app.util.VoiceWave
@@ -67,6 +72,12 @@ class ChatViewModel(
     /** شناسه‌ی کارت موقت → کاری که همان کارت را دوباره می‌فرستد. */
     private val retries = HashMap<String, () -> Unit>()
 
+    /** یک کارت هم‌زمان فقط یک بار در حال ارسال است (ضربه‌ی کاربر، بازگشت نت، تلاش خودکار). */
+    private val inFlight = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    private val appContext: Context = ServiceLocator.appContext
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
     private var localSeq = 0
 
     val ui: StateFlow<ChatUi> = combine(messages, peerRead, _outbox) { state, read, outbox ->
@@ -108,6 +119,8 @@ class ChatViewModel(
 
     init {
         userRepository.watch(peerUid)
+        viewModelScope.launch { restore() }
+        watchNetwork()
         viewModelScope.launch {
             combine(messages, visible) { state, shown -> state to shown }.collect { (state, shown) ->
                 if (!shown) return@collect
@@ -163,6 +176,9 @@ class ChatViewModel(
      */
     private fun runUpload(localId: String, block: suspend ((Float) -> Unit) -> String?) {
         viewModelScope.launch {
+            // تلاش خودکار، بازگشت اینترنت و ضربه‌ی کاربر می‌توانند هم‌زمان سراغ یک کارت
+            // بیایند؛ بی این نگهبان یک فایل دو بار می‌رفت.
+            if (!inFlight.add(localId)) return@launch
             _uploading.value += 1
             var sent = false
             var permanent = false
@@ -189,18 +205,21 @@ class ChatViewModel(
                     }
                 }
             } finally {
+                inFlight.remove(localId)
                 _uploading.value -= 1
                 if (sent) {
+                    withContext(Dispatchers.IO) { Outbox.remove(appContext, localId) }
                     setProgress(localId, 1f)
                     // کمی صبر تا نسخه‌ی واقعی از Firestore برسد و کارت نپرد.
                     delay(500)
                     retries.remove(localId)
                     dropPending(localId)
                 } else if (permanent) {
+                    withContext(Dispatchers.IO) { Outbox.remove(appContext, localId) }
                     retries.remove(localId)
                     dropPending(localId)
                 } else {
-                    // اینترنت نبود یا کار نیمه‌کاره ماند: کارت می‌ماند با تلاش مجدد.
+                    // اینترنت نبود یا کار نیمه‌کاره ماند: کارت و فایلش می‌مانند.
                     updatePending(localId) { it.copy(failed = true, progress = 0f) }
                 }
             }
@@ -215,15 +234,15 @@ class ChatViewModel(
         updatePending(localId) { it.copy(progress = next) }
     }
 
-    /** دوباره فرستادن کارتی که ارسالش شکست خورده. */
+    /** دکمه‌ی تلاش مجدد روی کارت. */
     fun retry(localId: String) {
         val action = retries[localId] ?: return
-        updatePending(localId) { it.copy(failed = false, progress = 0f) }
+        if (localId in inFlight) return
         action()
     }
 
     fun sendImage(context: Context, uri: Uri) {
-        // عکس همان لحظه از حافظه‌ی گوشی نشان داده می‌شود، بعد فشرده و آپلود می‌شود.
+        // عکس همان لحظه از حافظه‌ی گوشی نشان داده می‌شود، بعد فشرده و ذخیره می‌شود.
         val localId = addPending(
             Message(
                 senderId = myUid.orEmpty(),
@@ -231,21 +250,21 @@ class ChatViewModel(
                 imageUrl = uri.toString()
             )
         )
-        retries[localId] = { uploadImage(localId, context, uri) }
-        uploadImage(localId, context, uri)
-    }
-
-    private fun uploadImage(localId: String, context: Context, uri: Uri) {
-        runUpload(localId) { onProgress ->
+        enqueue(localId) {
             val image = withContext(Dispatchers.IO) { ImageCompressor.compress(context, uri) }
-                ?: return@runUpload "عکس خوانده نشد، یکی دیگر انتخاب کن"
-            updatePending(localId) { it.copy(imageWidth = image.width, imageHeight = image.height) }
-            val peerName = peer.value?.displayName.orEmpty()
-            chatRepository.sendImage(
-                chatId, peerUid, peerName, image.bytes, image.width, image.height,
-                onProgress = onProgress
-            ) { error -> _error.value = Errors.firestore(error) }
-                .fatalMessage()
+            if (image == null) {
+                _error.value = "عکس خوانده نشد، یکی دیگر انتخاب کن"
+                return@enqueue null
+            }
+            save(
+                localId = localId,
+                type = Message.TYPE_IMAGE,
+                fileName = "hamgap-$localId.jpg",
+                mime = "image/jpeg",
+                width = image.width,
+                height = image.height,
+                bytes = image.bytes
+            )
         }
     }
 
@@ -259,7 +278,7 @@ class ChatViewModel(
             sendImage(context, uri)
             return
         }
-        // کارت فایل با نام و حجمش همان لحظه می‌نشیند؛ خواندن و آپلود بعدش انجام می‌شود.
+        // کارت فایل با نام و حجمش همان لحظه می‌نشیند؛ خواندن و ذخیره بعدش انجام می‌شود.
         val meta = runCatching { FilePicker.describe(context, uri) }.getOrNull()
         val localId = addPending(
             Message(
@@ -271,23 +290,19 @@ class ChatViewModel(
                 mime = meta?.mime ?: mime
             )
         )
-        retries[localId] = { uploadFile(localId, context, uri) }
-        uploadFile(localId, context, uri)
-    }
-
-    private fun uploadFile(localId: String, context: Context, uri: Uri) {
-        runUpload(localId) { onProgress ->
+        enqueue(localId) {
             val file = withContext(Dispatchers.IO) { FilePicker.read(context, uri) }
-                .getOrElse { return@runUpload it.message ?: FilePicker.READ_FAILED }
-            updatePending(localId) {
-                it.copy(fileName = file.name, fileSize = file.bytes.size.toLong(), mime = file.mime)
-            }
-            val peerName = peer.value?.displayName.orEmpty()
-            chatRepository.sendFile(
-                chatId, peerUid, peerName, file.bytes, file.name, file.mime,
-                onProgress = onProgress
-            ) { error -> _error.value = Errors.firestore(error) }
-                .fatalMessage()
+                .getOrElse {
+                    _error.value = it.message ?: FilePicker.READ_FAILED
+                    return@enqueue null
+                }
+            save(
+                localId = localId,
+                type = Message.TYPE_FILE,
+                fileName = file.name,
+                mime = file.mime,
+                bytes = file.bytes
+            )
         }
     }
 
@@ -305,24 +320,19 @@ class ChatViewModel(
                 mime = mime
             )
         )
-        retries[localId] = { uploadVideo(localId, context, uri) }
-        uploadVideo(localId, context, uri)
-    }
-
-    private fun uploadVideo(localId: String, context: Context, uri: Uri) {
-        runUpload(localId) { onProgress ->
+        enqueue(localId) {
             val file = withContext(Dispatchers.IO) { FilePicker.read(context, uri) }
-                .getOrElse { return@runUpload it.message ?: FilePicker.READ_FAILED }
-            if (file.bytes.size > FilePicker.MAX_BYTES) return@runUpload FilePicker.TOO_LARGE
-            updatePending(localId) {
-                it.copy(fileName = file.name, fileSize = file.bytes.size.toLong(), mime = file.mime)
-            }
-            val peerName = peer.value?.displayName.orEmpty()
-            chatRepository.sendVideo(
-                chatId, peerUid, peerName, file.bytes, file.name, file.mime,
-                onProgress = onProgress
-            ) { error -> _error.value = Errors.firestore(error) }
-                .fatalMessage()
+                .getOrElse {
+                    _error.value = it.message ?: FilePicker.READ_FAILED
+                    return@enqueue null
+                }
+            save(
+                localId = localId,
+                type = Message.TYPE_VIDEO,
+                fileName = file.name,
+                mime = file.mime,
+                bytes = file.bytes
+            )
         }
     }
 
@@ -337,31 +347,194 @@ class ChatViewModel(
                 mime = "audio/mp4"
             )
         )
-        retries[localId] = { uploadVoice(localId, file) }
-        uploadVoice(localId, file)
+        enqueue(localId) {
+            val bytes = withContext(Dispatchers.IO) { runCatching { file.readBytes() }.getOrNull() }
+            if (bytes == null || bytes.isEmpty()) {
+                _error.value = FilePicker.READ_FAILED
+                return@enqueue null
+            }
+            if (bytes.size > FilePicker.MAX_BYTES) {
+                _error.value = FilePicker.TOO_LARGE
+                return@enqueue null
+            }
+            val info = withContext(Dispatchers.Default) { VoiceWave.analyze(file, 0L) }
+            save(
+                localId = localId,
+                type = Message.TYPE_VOICE,
+                fileName = "voice-" + System.currentTimeMillis() + ".m4a",
+                mime = "audio/mp4",
+                durationMs = info.durationMs,
+                waveform = info.waveform,
+                bytes = bytes
+            )
+        }
     }
 
-    private fun uploadVoice(localId: String, file: File) {
-        runUpload(localId) { onProgress ->
-            val bytes = withContext(Dispatchers.IO) { runCatching { file.readBytes() }.getOrNull() }
-            if (bytes == null || bytes.isEmpty()) return@runUpload FilePicker.READ_FAILED
-            if (bytes.size > FilePicker.MAX_BYTES) return@runUpload FilePicker.TOO_LARGE
-            val info = withContext(Dispatchers.Default) { VoiceWave.analyze(file, 0L) }
+    /**
+     * کارت را می‌سازد، فایل را روی حافظه‌ی اپ ذخیره می‌کند و ارسال را شروع می‌کند.
+     *
+     * ذخیره پیش از ارسال است تا با خروج از چت یا بستن اپ فایل گم نشود؛ بعد از آن
+     * هر تلاشی (خودکار، ضربه‌ی کاربر، بازگشت اینترنت) از همان نسخه‌ی ذخیره‌شده می‌فرستد.
+     * اگر [prepare] خطای برگشت‌ناپذیر بدهد (`null`)، کارت برداشته می‌شود.
+     */
+    private fun enqueue(localId: String, prepare: suspend () -> OutboxItem?) {
+        viewModelScope.launch {
+            val item = runCatching { prepare() }.getOrNull()
+            if (item == null) {
+                retries.remove(localId)
+                dropPending(localId)
+                return@launch
+            }
+            // نسخه‌ی محلی برای نمایش: عکس بعد از بازگشت هم دیده می‌شود.
             updatePending(localId) {
                 it.copy(
-                    fileName = "voice-" + System.currentTimeMillis() + ".m4a",
-                    fileSize = bytes.size.toLong(),
-                    durationMs = info.durationMs,
-                    waveform = info.waveform
+                    imageUrl = if (it.type == Message.TYPE_IMAGE) item.localUri else it.imageUrl,
+                    fileUrl = if (it.type == Message.TYPE_IMAGE) it.fileUrl else item.localUri,
+                    fileName = item.fileName.ifBlank { it.fileName },
+                    fileSize = item.size,
+                    mime = item.mime,
+                    imageWidth = item.width,
+                    imageHeight = item.height,
+                    durationMs = item.durationMs,
+                    waveform = item.waveform
                 )
             }
-            val peerName = peer.value?.displayName.orEmpty()
-            chatRepository.sendVoice(
-                chatId, peerUid, peerName, bytes, file.name, "audio/mp4",
-                info.durationMs, info.waveform, onProgress = onProgress
-            ) { error -> _error.value = Errors.firestore(error) }
-                .fatalMessage()
+            retries[localId] = { resend(localId) }
+            runUpload(localId) { fraction -> sendStored(localId, fraction) }
         }
+    }
+
+    /** فایل آماده‌شده را روی حافظه‌ی اپ می‌نویسد و ردیف صف را برمی‌گرداند. */
+    private suspend fun save(
+        localId: String,
+        type: String,
+        fileName: String,
+        mime: String,
+        width: Int = 0,
+        height: Int = 0,
+        durationMs: Long = 0L,
+        waveform: List<Int> = emptyList(),
+        bytes: ByteArray
+    ): OutboxItem = withContext(Dispatchers.IO) {
+        Outbox.save(
+            appContext,
+            OutboxItem(
+                localId = localId,
+                chatId = chatId,
+                senderId = myUid.orEmpty(),
+                type = type,
+                fileName = fileName,
+                mime = mime,
+                width = width,
+                height = height,
+                durationMs = durationMs,
+                waveform = waveform,
+                size = bytes.size.toLong(),
+                createdAt = System.currentTimeMillis(),
+                bytesFile = ""
+            ),
+            bytes
+        )
+    }
+
+    /**
+     * پیوست ذخیره‌شده را می‌فرستد. هیچ‌جا به فایل گالری یا Uri وابسته نیست، پس از
+     * دفعه‌ی دوم به بعد (حتی پس از باز شدن دوباره‌ی اپ) هم کار می‌کند.
+     */
+    private suspend fun sendStored(localId: String, onProgress: (Float) -> Unit): String? {
+        val item = withContext(Dispatchers.IO) { Outbox.find(appContext, localId) }
+            ?: return null
+        val bytes = withContext(Dispatchers.IO) {
+            runCatching { File(item.bytesFile).readBytes() }.getOrNull()
+        }
+        if (bytes == null || bytes.isEmpty()) {
+            withContext(Dispatchers.IO) { Outbox.remove(appContext, localId) }
+            return FilePicker.READ_FAILED
+        }
+        val peerName = peer.value?.displayName.orEmpty()
+        val onFailure: (Throwable) -> Unit = { error -> _error.value = Errors.firestore(error) }
+        val result = when (item.type) {
+            Message.TYPE_IMAGE -> chatRepository.sendImage(
+                chatId, peerUid, peerName, bytes, item.width, item.height,
+                onProgress = onProgress, onFailure = onFailure
+            )
+            Message.TYPE_VOICE -> chatRepository.sendVoice(
+                chatId, peerUid, peerName, bytes, item.fileName, item.mime,
+                item.durationMs, item.waveform, onProgress = onProgress, onFailure = onFailure
+            )
+            Message.TYPE_VIDEO -> chatRepository.sendVideo(
+                chatId, peerUid, peerName, bytes, item.fileName, item.mime,
+                onProgress = onProgress, onFailure = onFailure
+            )
+            else -> chatRepository.sendFile(
+                chatId, peerUid, peerName, bytes, item.fileName, item.mime,
+                onProgress = onProgress, onFailure = onFailure
+            )
+        }
+        return result.fatalMessage()
+    }
+
+    /** کارت‌های ذخیره‌شده‌ی همین چت را برمی‌گرداند؛ با بازگشت اینترنت خودکار می‌روند. */
+    private suspend fun restore() {
+        val saved = withContext(Dispatchers.IO) { Outbox.list(appContext, chatId) }
+        if (saved.isEmpty()) return
+        val known = _outbox.value.map { it.id }.toSet()
+        val restored = saved.filterNot { it.localId in known }
+        if (restored.isEmpty()) return
+        restored.forEach { item -> retries[item.localId] = { resend(item.localId) } }
+        _outbox.value = _outbox.value + restored.map { it.toMessage() }
+        // بی اینترنت، تلاش خودکار فقط چند ثانیه صبر بی‌فایده است؛ کارت می‌ماند و
+        // با برگشتن اینترنت خودش می‌رود.
+        if (hasNetwork()) retryWaiting()
+    }
+
+    /** دوباره فرستادن کارتی که ارسالش شکست خورده (یا از دفعه‌ی قبل مانده). */
+    private fun resend(localId: String) {
+        updatePending(localId) { it.copy(failed = false, progress = 0f) }
+        runUpload(localId) { fraction -> sendStored(localId, fraction) }
+    }
+
+    /** پیام‌هایی که منتظر اینترنت مانده‌اند؛ یکی‌یکی و با کمی فاصله. */
+    private fun retryWaiting() {
+        val waiting = _outbox.value.filter { it.failed }.map { it.id }
+        waiting.forEachIndexed { index, id ->
+            viewModelScope.launch {
+                if (index > 0) delay(index * 400L)
+                val card = _outbox.value.firstOrNull { it.id == id } ?: return@launch
+                if (card.failed && id !in inFlight) resend(id)
+            }
+        }
+    }
+
+    /** اینترنت فعال هست یا نه، تا تلاش بی‌فایده نکنیم. */
+    private fun hasNetwork(): Boolean {
+        val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return true
+        val active = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(active) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    /** اینترنت که برگشت، صف دوباره راه می‌افتد؛ لازم نیست کاربر کاری کند. */
+    private fun watchNetwork() {
+        val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                viewModelScope.launch { retryWaiting() }
+            }
+        }
+        networkCallback = callback
+        runCatching { manager.registerDefaultNetworkCallback(callback) }
+    }
+
+    override fun onCleared() {
+        networkCallback?.let { callback ->
+            val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            runCatching { manager?.unregisterNetworkCallback(callback) }
+        }
+        networkCallback = null
+        super.onCleared()
     }
 
     fun clearError() {
