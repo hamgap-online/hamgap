@@ -54,7 +54,7 @@ object ChatKind {
 object ChatLinks {
     const val MIN = 5
     const val MAX = 32
-    const val PREFIX = "hamgap.online/"
+    const val PREFIX = "h.me/"
 
     private val ALLOWED = Regex("^[a-z0-9_]+$")
 
