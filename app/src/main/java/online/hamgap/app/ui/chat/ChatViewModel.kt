@@ -47,14 +47,6 @@ class ChatViewModel(
     private val chatRepository = ServiceLocator.chatRepository
     private val userRepository = ServiceLocator.userRepository
 
-    private companion object {
-        /** چند بار خودکار دوباره امتحان کن پیش از آنکه دکمه‌ی تلاش مجدد بیاید. */
-        const val AUTO_RETRIES = 2
-
-        /** فاصله‌ی تلاش‌ها؛ تلاش n‌ام n برابر صبر می‌کند (۳، ۶ ثانیه). */
-        const val AUTO_RETRY_DELAY_MS = 3_000L
-    }
-
     val myUid: String? get() = chatRepository.currentUid()
 
     private val messages = chatRepository.observeMessages(chatId)
@@ -377,6 +369,12 @@ class ChatViewModel(
     }
 
     companion object {
+        /** چند بار خودکار دوباره امتحان کن پیش از آنکه دکمه‌ی تلاش مجدد بیاید. */
+        private const val AUTO_RETRIES = 2
+
+        /** فاصله‌ی تلاش‌ها؛ تلاش n‌ام n برابر صبر می‌کند (۳، ۶ ثانیه). */
+        private const val AUTO_RETRY_DELAY_MS = 3_000L
+
         fun factory(chatId: String, peerUid: String) = viewModelFactory {
             initializer { ChatViewModel(chatId, peerUid) }
         }
