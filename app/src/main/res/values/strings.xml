@@ -179,6 +179,8 @@
     <string name="channel_name">نام کانال</string>
     <string name="group_about">توضیح (اختیاری)</string>
     <string name="public_link">لینک عمومی</string>
+    <string name="join_action">عضویت</string>
+    <string name="link_not_found">این لینک پیدا نشد یا حذف شده است</string>
     <string name="public_link_hint">مثل mini_gap</string>
     <string name="create_group">ساخت گروه</string>
     <string name="create_channel">ساخت کانال</string>
