@@ -3,17 +3,17 @@ package online.hamgap.app.data
 import android.net.Uri
 
 /**
- * لینک گروه و کانال با دامنه‌ی خود هم‌گپ: `hamgap.online/<link>`.
+ * لینک گروه و کانال با دامنه‌ی خود هم‌گپ: `h.me/<link>`.
  *
  * دو راه برای رسیدن به اپ هست: طرح اختصاصی `hamgap://chat/<link>` که از هر جایی
- * باز می‌شود، و دامنه‌ی `https://hamgap.online/<link>` که وقتی کاربر روی لینک در
+ * باز می‌شود، و دامنه‌ی `https://h.me/<link>` که وقتی کاربر روی لینک در
  * مرورگر بزند اپ باز می‌شود. متن لینک در هر دو حالت یکی است تا هر کسی بتواند
  * لینک را برای دیگری بفرستد.
  */
 object DeepLinks {
     const val SCHEME = "hamgap"
     const val HOST = "chat"
-    const val WEB_HOST = "hamgap.online"
+    const val WEB_HOST = "h.me"
 
     /** لینکی که کاربر می‌تواند بفرستد؛ همان شکل تلگرام. */
     fun shareUrl(link: String): String = "https://$WEB_HOST/$link"

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>هم‌گپ</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f8fafc;font-family:Tahoma,Arial,sans-serif}
+.card{max-width:360px;padding:28px 22px;text-align:center}
+h1{font-size:20px;margin:0 0 8px}
+p{color:#94a3b8;font-size:14px;line-height:1.9;margin:0 0 20px}
+a.btn{display:block;padding:14px;border-radius:14px;background:#22a06b;color:#fff;text-decoration:none;font-size:16px;font-weight:bold}
+a.link{display:block;margin-top:14px;color:#64748b;font-size:12px;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>هم‌گپ</h1>
+  <p>برای دیدن این گروه یا کانال، هم‌گپ را باز کن.</p>
+  <a class="btn" id="open" href="hamgap://">باز کردن در هم‌گپ</a>
+  <a class="link" href="https://raw.githubusercontent.com/hamgap-online/hamgap-releases/main/hamgap.apk?v=177">هم‌گپ را نصب کن</a>
+</div>
+<script>
+var link = location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
+var target = link ? "hamgap://chat/" + encodeURIComponent(link) : "hamgap://";
+document.getElementById("open").href = target;
+setTimeout(function () { if (link) location.href = target; }, 400);
+</script>
+</body>
+</html>

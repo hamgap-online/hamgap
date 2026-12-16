@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "online.hamgap.app",
+      "sha256_cert_fingerprints": [
+        "DF:F2:7A:D5:A1:21:8E:B2:C0:7E:14:7E:5E:E7:36:C7:05:49:C4:90:37:0D:F3:4E:4C:67:39:22:CC:10:46:5E"
+      ]
+    }
+  }
+]
