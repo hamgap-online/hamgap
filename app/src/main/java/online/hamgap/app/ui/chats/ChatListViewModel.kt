@@ -65,7 +65,7 @@ class ChatListViewModel : ViewModel() {
                         else -> profile?.displayName?.takeIf { it.isNotBlank() }
                             ?: chat.peerName.ifBlank { "گفت‌وگو" }
                     },
-                    photoUrl = if (chat.isMany) null else profile?.photoUrl,
+                    photoUrl = if (chat.isMany) chat.photoUrl else profile?.photoUrl,
                     online = if (chat.isMany) false else profile?.isOnline == true,
                     verified = if (chat.isMany) false else profile?.verified == true,
                     isMany = chat.isMany,

@@ -47,6 +47,29 @@ object ChatKind {
 }
 
 /**
+ * قاعده‌ی لینک عمومی گروه و کانال، همان قاعده‌ی تلگرام: ۵ تا ۳۲ نویسه از حروف
+ * کوچک انگلیسی، رقم و زیرخط. کاربر می‌تواند لینک کامل t.me/… را هم بچسباند؛
+ * [normalize] پیشوندها را برمی‌دارد.
+ */
+object ChatLinks {
+    const val MIN = 5
+    const val MAX = 32
+    const val PREFIX = "t.me/"
+
+    private val ALLOWED = Regex("^[a-z0-9_]+$")
+
+    fun normalize(raw: String): String {
+        var value = raw.trim().lowercase()
+        value = value.removePrefix("https://").removePrefix("http://")
+        value = value.removePrefix("www.").removePrefix("t.me/")
+        return value.removePrefix("@")
+    }
+
+    fun isValid(link: String): Boolean =
+        link.length in MIN..MAX && ALLOWED.matches(link)
+}
+
+/**
  * سند chats/{chatId}: کی‌ها عضو هستند، چه نوع گفت‌وگویی است و اگر گروه یا کانال
  * است نام و توضیح و مدیرهایش چیست.
  */
@@ -55,6 +78,12 @@ data class ChatInfo(
     val type: String = ChatKind.DIRECT,
     val title: String = "",
     val description: String = "",
+    /** عکس گروه یا کانال؛ آدرسی که مدیر در فضای فایل آپلود کرده است. */
+    val photoUrl: String? = null,
+    /** لینک عمومی بدون پیشوند؛ با آن می‌شود گروه یا کانال را از بیرون باز کرد. */
+    val link: String = "",
+    /** تیک آبی؛ فقط از اپ مدیریت تنظیم می‌شود. */
+    val verified: Boolean = false,
     val ownerId: String = "",
     val adminIds: List<String> = emptyList(),
     val memberIds: List<String> = emptyList()
@@ -75,6 +104,16 @@ data class ChatInfo(
 }
 
 /** One row of the chat list. Lives in users/{uid}/chats/{chatId}. */
+/** مقصد یک لینک عمومی؛ برای باز کردن لینک از بیرون اپ. */
+data class LinkTarget(
+    val chatId: String,
+    val type: String,
+    val title: String,
+    val memberCount: Int,
+    /** کاربر از قبل عضو است؟ اگر نه، صفحه‌ی پیش‌نمایش و «عضویت» می‌آید. */
+    val joined: Boolean
+)
+
 data class ChatSummary(
     val chatId: String = "",
     val peerUid: String = "",
@@ -89,6 +128,8 @@ data class ChatSummary(
     val chatType: String = ChatKind.DIRECT,
     /** نام گروه یا کانال. برای گفت‌وگوی دونفره خالی است. */
     val title: String = "",
+    /** عکس گروه یا کانال؛ برای دونفره خالی است و عکس مخاطب جایش می‌آید. */
+    val photoUrl: String? = null,
     val memberCount: Int = 0
 ) {
     val isMany: Boolean get() = chatType != ChatKind.DIRECT
@@ -192,6 +233,7 @@ fun DocumentSnapshot.toChatSummary(): ChatSummary = ChatSummary(
     updatedAt = getTimestamp("updatedAt")?.toDate(),
     chatType = getString("chatType") ?: ChatKind.DIRECT,
     title = getString("title").orEmpty(),
+    photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() },
     memberCount = (getLong("memberCount") ?: 0L).toInt()
 )
 
@@ -200,6 +242,9 @@ fun DocumentSnapshot.toChatInfo(): ChatInfo = ChatInfo(
     type = getString("type") ?: ChatKind.DIRECT,
     title = getString("title").orEmpty(),
     description = getString("description").orEmpty(),
+    photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() },
+    link = getString("link").orEmpty(),
+    verified = getBoolean("verified") ?: false,
     ownerId = getString("ownerId").orEmpty(),
     adminIds = (get("adminIds") as? List<*>)
         ?.mapNotNull { it as? String }

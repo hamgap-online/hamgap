@@ -77,6 +77,7 @@ fun CreateChatScreen(
     val people by viewModel.people.collectAsStateWithLifecycle()
     val name by viewModel.name.collectAsStateWithLifecycle()
     val about by viewModel.about.collectAsStateWithLifecycle()
+    val link by viewModel.link.collectAsStateWithLifecycle()
     val creating by viewModel.creating.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val created by viewModel.created.collectAsStateWithLifecycle()
@@ -287,6 +288,30 @@ fun CreateChatScreen(
                             unfocusedIndicatorColor = Color.Transparent
                         )
                     )
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "t.me/",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        TextField(
+                            value = link,
+                            onValueChange = viewModel::onLinkChange,
+                            label = { Text(stringResource(R.string.public_link)) },
+                            placeholder = { Text(stringResource(R.string.public_link_hint)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1f),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            )
+                        )
+                    }
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(

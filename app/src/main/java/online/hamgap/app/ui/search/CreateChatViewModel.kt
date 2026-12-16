@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.ChatKind
+import online.hamgap.app.data.ChatLinks
 import online.hamgap.app.data.Errors
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
@@ -44,6 +45,10 @@ class CreateChatViewModel(private val kind: String) : ViewModel() {
 
     private val _about = MutableStateFlow("")
     val about: StateFlow<String> = _about.asStateFlow()
+
+    /** لینک عمومی کانال؛ اجباری است و همان قاعده‌ی تلگرام را دارد. */
+    private val _link = MutableStateFlow("")
+    val link: StateFlow<String> = _link.asStateFlow()
 
     private val _creating = MutableStateFlow(false)
     val creating: StateFlow<Boolean> = _creating.asStateFlow()
@@ -97,15 +102,31 @@ class CreateChatViewModel(private val kind: String) : ViewModel() {
         _about.value = value.take(500)
     }
 
+    fun onLinkChange(value: String) {
+        _link.value = ChatLinks.normalize(value).take(ChatLinks.MAX)
+    }
+
+    /** لینک معتبر است؟ برای کانال اجباری است، برای گروه اختیاری. */
+    val linkProblem: String?
+        get() = when {
+            _link.value.isBlank() -> if (isChannel) "یک لینک عمومی برای کانال انتخاب کن" else null
+            !ChatLinks.isValid(_link.value) -> "لینک باید ۵ تا ۳۲ نویسه باشد: حروف کوچک انگلیسی، رقم و زیرخط"
+            else -> null
+        }
+
     /** «بعدی» فقط وقتی معنی دارد که برای گروه دست‌کم یک نفر انتخاب شده باشد. */
     fun canContinue(): Boolean = isChannel || _selected.value.isNotEmpty()
 
     fun create() {
         if (_creating.value) return
+        linkProblem?.let {
+            _error.value = it
+            return
+        }
         val chosen = people.value.items.filter { it.uid in _selected.value }
         viewModelScope.launch {
             _creating.value = true
-            chatRepository.createChat(kind, _name.value, _about.value, chosen).fold(
+            chatRepository.createChat(kind, _name.value, _about.value, chosen, _link.value).fold(
                 onSuccess = { chatId -> _created.value = chatId },
                 onFailure = {
                     _error.value = it.message?.takeIf { m -> m.isNotBlank() }

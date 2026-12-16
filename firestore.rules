@@ -183,6 +183,17 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.memberIds is list
         && uid() in request.resource.data.memberIds
+        // لینک عمومی، عکس و تیک آبی: همان قاعده‌ای که اپ بررسی می‌کند.
+        && (!request.resource.data.keys().hasAny(['link'])
+            || (request.resource.data.link is string
+                && request.resource.data.link.size() >= 5
+                && request.resource.data.link.size() <= 32
+                && request.resource.data.link.matches('[a-z0-9_]+')))
+        && (!request.resource.data.keys().hasAny(['photoUrl'])
+            || (request.resource.data.photoUrl is string
+                && request.resource.data.photoUrl.size() <= 500))
+        && (!request.resource.data.keys().hasAny(['verified'])
+            || request.resource.data.verified == false)
         && (
           (request.resource.data.type == 'direct'
             && request.resource.data.memberIds.size() == 2)
@@ -203,9 +214,14 @@ service cloud.firestore {
       // عوض نمی‌کنند. مقایسه دوطرفه است تا ترتیب فهرست مهم نباشد. تنها کسی که
       // می‌تواند اعضا و مدیرهای گروه یا کانال را عوض کند سازنده‌ی آن است، و نوع
       // گفت‌وگو هیچ‌وقت عوض نمی‌شود.
+      // تیک آبی فقط از اپ مدیریت و بدون نیاز به عضویت در گفت‌وگو.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified']);
       allow update: if signedIn()
         && uid() in resource.data.memberIds
         && request.resource.data.type == resource.data.type
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified'])
+            || isAdmin())
         && (
           // گفت‌وگوی دونفره و تیک خوانده‌شدن: اعضا همان می‌مانند.
           (request.resource.data.memberIds.hasAll(resource.data.memberIds)
@@ -250,6 +266,29 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/chats/$(chatId)).data.type in ['group', 'channel']
           && get(/databases/$(database)/documents/chats/$(chatId)).data.ownerId == uid();
       }
+    }
+
+    // لینک‌های عمومی گروه و کانال. هر کاربر واردشده می‌خواند تا لینکی که برایش
+    // فرستاده شده باز شود؛ نوشتنش فقط با سازنده‌ی همان گفت‌وگوست و لینک باید به
+    // همان سند اشاره کند تا کسی نتواند لینک دیگری را به نام خودش بگیرد.
+    match /links/{link} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && link.matches('[a-z0-9_]+')
+        && link.size() >= 5
+        && link.size() <= 32
+        && request.resource.data.chatId is string
+        && request.resource.data.chatId.size() > 0
+        && request.resource.data.chatId.size() <= 200
+        && request.resource.data.type in ['group', 'channel']
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 120
+        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.ownerId == uid();
+      allow update: if signedIn()
+        && request.resource.data.chatId == resource.data.chatId
+        && get(/databases/$(database)/documents/chats/$(resource.data.chatId)).data.ownerId == uid();
+      allow delete: if signedIn()
+        && get(/databases/$(database)/documents/chats/$(resource.data.chatId)).data.ownerId == uid();
     }
 
     // شمارش کل پیام‌ها در داشبورد پنل مدیریت با پرس‌وجوی گروه‌مجموعه انجام

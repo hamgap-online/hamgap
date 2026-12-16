@@ -144,7 +144,7 @@ fun GroupInfoScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Avatar(name = title, size = 96.dp)
+                    Avatar(name = title, size = 96.dp, photoUrl = info.photoUrl)
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = title,
@@ -160,6 +160,14 @@ fun GroupInfoScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (info.link.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "t.me/" + info.link,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     if (info.description.isNotBlank()) {
                         Spacer(Modifier.height(10.dp))
                         Text(

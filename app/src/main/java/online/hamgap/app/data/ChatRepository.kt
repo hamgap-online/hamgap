@@ -146,7 +146,8 @@ class ChatRepository(
         type: String,
         title: String,
         description: String,
-        members: List<UserProfile>
+        members: List<UserProfile>,
+        link: String = ""
     ): Result<String> = runCatching {
         val uid = currentUid() ?: error("وارد حساب نشده‌ای")
         require(type == ChatKind.GROUP || type == ChatKind.CHANNEL) { "نوع گفت‌وگو نامعتبر است" }
@@ -154,6 +155,10 @@ class ChatRepository(
         require(clean.isNotEmpty()) { "یک نام برای این گفت‌وگو بنویس" }
         val ids = (listOf(uid) + members.map { it.uid }).distinct()
         require(type == ChatKind.CHANNEL || ids.size >= 2) { "دست‌کم یک نفر را انتخاب کن" }
+        val publicLink = ChatLinks.normalize(link)
+        require(publicLink.isEmpty() || ChatLinks.isValid(publicLink)) {
+            "لینک باید ۵ تا ۳۲ نویسه باشد: حروف کوچک انگلیسی، رقم و زیرخط"
+        }
 
         val now = Timestamp.now()
         val chatRef = firestore.collection(CHATS).document()
@@ -163,6 +168,7 @@ class ChatRepository(
             type = type,
             title = clean,
             description = about,
+            link = publicLink,
             ownerId = uid,
             adminIds = listOf(uid),
             memberIds = ids
@@ -174,6 +180,7 @@ class ChatRepository(
                 "type" to type,
                 "title" to clean,
                 "description" to about,
+                "link" to publicLink,
                 "ownerId" to uid,
                 "adminIds" to listOf(uid),
                 "createdAt" to now,
@@ -184,6 +191,19 @@ class ChatRepository(
             )
         ).await()
         chatCache[chatRef.id] = info
+
+        // لینک عمومی سند جدا دارد تا کاربری که عضو نیست هم بتواند بازش کند.
+        if (publicLink.isNotEmpty()) {
+            firestore.collection(LINKS).document(publicLink).set(
+                mapOf(
+                    "chatId" to chatRef.id,
+                    "type" to type,
+                    "title" to clean,
+                    "ownerId" to uid,
+                    "memberCount" to ids.size
+                )
+            ).await()
+        }
 
         val batch = firestore.batch()
         ids.forEach { member ->
@@ -238,6 +258,90 @@ class ChatRepository(
         batch.commit().await()
         chatCache[chatId] = info.copy(title = clean, description = about)
     }
+
+    /**
+     * عکس گروه یا کانال را عوض می‌کند و همان آدرس را روی ردیف فهرست همه‌ی اعضا
+     * می‌نویسد تا در فهرست گفت‌وگوها هم دیده شود. با null پاک می‌شود.
+     */
+    suspend fun updateChatPhoto(chatId: String, url: String?): Result<Unit> = runCatching {
+        val info = requireManager(chatId)
+        val clean = url?.takeIf { it.isNotBlank() }
+        val patch: Map<String, Any> =
+            if (clean == null) mapOf("photoUrl" to FieldValue.delete())
+            else mapOf("photoUrl" to clean)
+        firestore.collection(CHATS).document(chatId).set(patch, SetOptions.merge()).await()
+        val batch = firestore.batch()
+        info.memberIds.forEach { member ->
+            batch.set(summaryRef(member, chatId), patch, SetOptions.merge())
+        }
+        batch.commit().await()
+        chatCache[chatId] = info.copy(photoUrl = clean)
+    }
+
+    /** لینک عمومی آزاد است؟ لینکی که سند ندارد آزاد است. */
+    suspend fun isLinkFree(rawLink: String): Boolean = runCatching {
+        val link = ChatLinks.normalize(rawLink)
+        if (!ChatLinks.isValid(link)) return@runCatching false
+        !firestore.collection(LINKS).document(link).get().await().exists()
+    }.getOrDefault(false)
+
+    /**
+     * لینک عمومی گروه یا کانال را تنظیم می‌کند و لینک قبلی را آزاد می‌کند تا
+     * دیگری بتواند بگیردش. فقط سازنده و مدیرها.
+     */
+    suspend fun updateChatLink(chatId: String, rawLink: String): Result<Unit> = runCatching {
+        val info = requireManager(chatId)
+        require(info.isMany) { "فقط گروه و کانال لینک عمومی دارند" }
+        val link = ChatLinks.normalize(rawLink)
+        require(ChatLinks.isValid(link)) {
+            "لینک باید ۵ تا ۳۲ نویسه باشد: حروف کوچک انگلیسی، رقم و زیرخط"
+        }
+        val links = firestore.collection(LINKS)
+        if (link != info.link) {
+            val taken = links.document(link).get().await()
+            require(!taken.exists() || taken.getString("chatId") == chatId) {
+                "این لینک قبلاً گرفته شده است"
+            }
+            if (info.link.isNotBlank()) {
+                val old = links.document(info.link).get().await()
+                if (old.exists() && old.getString("chatId") == chatId) {
+                    links.document(info.link).delete().await()
+                }
+            }
+            links.document(link).set(
+                mapOf(
+                    "chatId" to chatId,
+                    "type" to info.type,
+                    "title" to info.title,
+                    "ownerId" to info.ownerId,
+                    "memberCount" to info.memberIds.size
+                )
+            ).await()
+            firestore.collection(CHATS).document(chatId)
+                .set(mapOf("link" to link), SetOptions.merge()).await()
+        }
+        chatCache[chatId] = info.copy(link = link)
+    }
+
+    /**
+     * مقصد یک لینک عمومی. برای کاربری که عضو نیست هم کار می‌کند، چون از سند
+     * عمومی [LINKS] خوانده می‌شود نه از سند گفت‌وگو.
+     */
+    suspend fun resolveLink(rawLink: String): LinkTarget? = runCatching {
+        val link = ChatLinks.normalize(rawLink)
+        if (!ChatLinks.isValid(link)) return@runCatching null
+        val row = firestore.collection(LINKS).document(link).get().await()
+        if (!row.exists()) return@runCatching null
+        val chatId = row.getString("chatId")?.takeIf { it.isNotBlank() } ?: return@runCatching null
+        val info = chatInfoOf(chatId)
+        LinkTarget(
+            chatId = chatId,
+            type = row.getString("type") ?: info?.type.orEmpty(),
+            title = row.getString("title")?.takeIf { it.isNotBlank() } ?: info?.title.orEmpty(),
+            memberCount = (row.getLong("memberCount") ?: 0L).toInt(),
+            joined = info?.memberIds?.contains(currentUid()) == true
+        )
+    }.getOrNull()
 
     /** چند نفر را به گروه یا کانال اضافه می‌کند. فقط سازنده و مدیرها. */
     suspend fun addMembers(chatId: String, people: List<UserProfile>): Result<Unit> = runCatching {
@@ -725,11 +829,15 @@ class ChatRepository(
     }
 
     /** فیلدهای اضافه‌ی ردیف فهرست برای گروه و کانال، تا ردیف نام و نوعش را بداند. */
-    private fun manyRow(info: ChatInfo): Map<String, Any> = mapOf(
-        "chatType" to info.type,
-        "title" to info.title,
-        "memberCount" to info.memberIds.size
-    )
+    private fun manyRow(info: ChatInfo): Map<String, Any> {
+        val row = mutableMapOf<String, Any>(
+            "chatType" to info.type,
+            "title" to info.title,
+            "memberCount" to info.memberIds.size
+        )
+        info.photoUrl?.let { row["photoUrl"] = it }
+        return row
+    }
 
     /** سند گفت‌وگو از کش، و اگر نبود یک‌بار از Firestore. */
     private suspend fun chatInfoOf(chatId: String): ChatInfo? {
@@ -799,6 +907,8 @@ class ChatRepository(
 
     companion object {
         const val CHATS = "chats"
+        /** لینک‌های عمومی گروه و کانال؛ سند جدا تا کاربر غیرعضو هم بتواند بازش کند. */
+        const val LINKS = "links"
         const val MESSAGES = "messages"
         const val MY_CHATS = "chats"
 

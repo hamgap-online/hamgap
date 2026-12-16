@@ -1,5 +1,7 @@
 package online.hamgap.app.ui.groups
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -9,12 +11,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.ChatInfo
+import online.hamgap.app.data.ChatLinks
+import online.hamgap.app.data.DriveUploader
 import online.hamgap.app.data.Errors
 import online.hamgap.app.data.UserProfile
+import online.hamgap.app.util.ImageCompressor
 
 /** یک عضو در فهرست اعضای گروه یا کانال. */
 data class MemberRow(
@@ -67,6 +74,7 @@ class GroupViewModel(private val chatId: String) : ViewModel() {
     // ---- فرم ویرایش ----
     private val _title = MutableStateFlow<String?>(null)
     private val _about = MutableStateFlow<String?>(null)
+    private val _link = MutableStateFlow<String?>(null)
 
     /** نامی که در فیلد است؛ تا کاربر چیزی ننوشته همان نام فعلی گروه. */
     val title: StateFlow<String> = combine(chat, _title) { info, typed -> typed ?: info?.title.orEmpty() }
@@ -74,9 +82,19 @@ class GroupViewModel(private val chatId: String) : ViewModel() {
     val about: StateFlow<String> = combine(chat, _about) { info, typed -> typed ?: info?.description.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
+    /** لینک عمومی؛ در گروه و کانال. */
+    val link: StateFlow<String> = combine(chat, _link) { info, typed -> typed ?: info?.link.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    private val _uploadingPhoto = MutableStateFlow(false)
+    val uploadingPhoto: StateFlow<Boolean> = _uploadingPhoto.asStateFlow()
+
     /** برای فعال شدن «ذخیره»: چیزی عوض شده و نام خالی نیست. */
-    val dirty: StateFlow<Boolean> = combine(chat, _title, _about) { info, t, a ->
-        info != null && ((t != null && t.trim() != info.title) || (a != null && a.trim() != info.description)) &&
+    val dirty: StateFlow<Boolean> = combine(chat, _title, _about, _link) { info, t, a, l ->
+        info != null &&
+            ((t != null && t.trim() != info.title) ||
+                (a != null && a.trim() != info.description) ||
+                (l != null && l != info.link)) &&
             (t == null || t.isNotBlank())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
@@ -102,6 +120,39 @@ class GroupViewModel(private val chatId: String) : ViewModel() {
 
     fun onTitleChange(value: String) = _title.update { value.take(ChatInfoLimits.TITLE) }
     fun onAboutChange(value: String) = _about.update { value.take(ChatInfoLimits.ABOUT) }
+    fun onLinkChange(value: String) = _link.update { ChatLinks.normalize(value).take(ChatInfoLimits.LINK) }
+
+    /** عکس گروه یا کانال را از گالری می‌گیرد، کوچک می‌کند و در فضای فایل می‌گذارد. */
+    fun changePhoto(context: Context, uri: Uri) {
+        if (_uploadingPhoto.value) return
+        viewModelScope.launch {
+            _uploadingPhoto.value = true
+            try {
+                val image = withContext(Dispatchers.IO) {
+                    ImageCompressor.compress(context, uri, maxDimension = 512, maxBytes = 120 * 1024)
+                }
+                if (image == null) {
+                    _error.value = "عکس خوانده نشد، یکی دیگر انتخاب کن"
+                    return@launch
+                }
+                val name = "chat-" + chatId + "-" + System.currentTimeMillis() + ".jpg"
+                val uploaded = withContext(Dispatchers.IO) {
+                    DriveUploader.upload(image.bytes, name, "image/jpeg")
+                }.getOrElse {
+                    _error.value = it.message?.takeIf { m -> m.isNotBlank() } ?: Errors.firestore(it)
+                    return@launch
+                }
+                val url = uploaded.imageUrl ?: uploaded.url
+                chatRepository.updateChatPhoto(chatId, url).onFailure {
+                    _error.value = it.message?.takeIf { m -> m.isNotBlank() } ?: Errors.firestore(it)
+                }
+            } finally {
+                _uploadingPhoto.value = false
+            }
+        }
+    }
+
+    fun removePhoto() = run({ chatRepository.updateChatPhoto(chatId, null) })
 
     private fun run(block: suspend () -> Result<Unit>, onDone: () -> Unit = {}) {
         if (_busy.value) return
@@ -116,10 +167,19 @@ class GroupViewModel(private val chatId: String) : ViewModel() {
     }
 
     fun saveDetails() = run(
-        block = { chatRepository.updateChatDetails(chatId, title.value, about.value) },
+        block = {
+            runCatching {
+                chatRepository.updateChatDetails(chatId, title.value, about.value).getOrThrow()
+                val typedLink = _link.value
+                if (typedLink != null && typedLink != chat.value?.link.orEmpty()) {
+                    chatRepository.updateChatLink(chatId, typedLink).getOrThrow()
+                }
+            }
+        },
         onDone = {
             _title.value = null
             _about.value = null
+            _link.value = null
             _finished.value = true
         }
     )
@@ -155,4 +215,5 @@ class GroupViewModel(private val chatId: String) : ViewModel() {
 object ChatInfoLimits {
     const val TITLE = 120
     const val ABOUT = 500
+    const val LINK = 32
 }

@@ -422,7 +422,7 @@ fun ChatScreen(
                             Avatar(
                                 name = title,
                                 size = 36.dp,
-                                photoUrl = if (isMany) null else peer?.photoUrl,
+                                photoUrl = if (isMany) chatInfo?.photoUrl else peer?.photoUrl,
                                 online = online
                             )
                             Spacer(Modifier.width(9.dp))
@@ -430,7 +430,7 @@ fun ChatScreen(
                                 VerifiedName(
                                     text = title,
                                     style = MaterialTheme.typography.titleMedium.copy(lineHeight = 20.sp),
-                                    verified = !isMany && peer?.verified == true,
+                                    verified = if (isMany) chatInfo?.verified == true else peer?.verified == true,
                                 )
                                 if (subtitle.isNotBlank()) {
                                     Text(
