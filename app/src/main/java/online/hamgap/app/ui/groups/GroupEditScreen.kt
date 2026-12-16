@@ -1,5 +1,7 @@
 package online.hamgap.app.ui.groups
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -77,6 +80,7 @@ fun GroupEditScreen(
     val chat by viewModel.chat.collectAsStateWithLifecycle()
     val title by viewModel.title.collectAsStateWithLifecycle()
     val about by viewModel.about.collectAsStateWithLifecycle()
+    val link by viewModel.link.collectAsStateWithLifecycle()
     val dirty by viewModel.dirty.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
@@ -85,6 +89,10 @@ fun GroupEditScreen(
     val isOwner by viewModel.isOwner.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var confirmDelete by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) viewModel.changePhoto(context.applicationContext, uri)
+    }
 
     LaunchedEffect(finished) {
         if (finished) {
@@ -154,7 +162,12 @@ fun GroupEditScreen(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Avatar(name = title.ifBlank { info.title }, size = 64.dp)
+                        Avatar(
+                            name = title.ifBlank { info.title },
+                            size = 64.dp,
+                            photoUrl = info.photoUrl,
+                            modifier = Modifier.clickable { pickPhoto.launch("image/*") }
+                        )
                         Spacer(Modifier.width(8.dp))
                         TextField(
                             value = title,
@@ -179,6 +192,32 @@ fun GroupEditScreen(
                         colors = fieldColors,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
                     )
+                    if (info.isMany) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "t.me/",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            TextField(
+                                value = link,
+                                onValueChange = viewModel::onLinkChange,
+                                label = { Text(stringResource(R.string.public_link)) },
+                                placeholder = { Text(stringResource(R.string.public_link_hint)) },
+                                singleLine = true,
+                                colors = fieldColors,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             }
 

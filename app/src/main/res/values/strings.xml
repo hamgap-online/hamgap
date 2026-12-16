@@ -178,6 +178,8 @@
     <string name="group_name">نام گروه</string>
     <string name="channel_name">نام کانال</string>
     <string name="group_about">توضیح (اختیاری)</string>
+    <string name="public_link">لینک عمومی</string>
+    <string name="public_link_hint">مثل mini_gap</string>
     <string name="create_group">ساخت گروه</string>
     <string name="create_channel">ساخت کانال</string>
     <string name="selected_count">%1$s نفر انتخاب شده</string>

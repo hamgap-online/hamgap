@@ -33,13 +33,14 @@ fun Avatar(
     name: String,
     size: Dp = 46.dp,
     photoUrl: String? = null,
-    online: Boolean = false
+    online: Boolean = false,
+    modifier: Modifier = Modifier
 ) {
     val initial = remember(name) {
         name.trim().firstOrNull()?.toString()?.uppercase() ?: "؟"
     }
     val color = remember(name) { palette[(name.hashCode() and 0x7fffffff) % palette.size] }
-    Box(modifier = Modifier.size(size)) {
+    Box(modifier = modifier.size(size)) {
         Box(
             modifier = Modifier
                 .size(size)
