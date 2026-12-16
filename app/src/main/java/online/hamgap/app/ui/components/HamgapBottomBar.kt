@@ -8,17 +8,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,8 +27,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.People
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -79,26 +80,26 @@ fun bottomBarSpace(): Dp =
     WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 84.dp
 
 /**
- * Floating tab bar in the spirit of the Mini Bot app: a small soft pill that hovers
- * above the system navigation bar, with a tinted pill that slides under the active tab.
- * The right-most tab is the profile photo.
+ * شکل مشترک نوار پایین: قرص شناور بالای نوار سیستم، با قرص کم‌رنگ که زیر تب فعال
+ * می‌لغزد. تب‌های اصلی اپ و تب‌های سینما هر دو از همین استفاده می‌کنند تا فاصله،
+ * اندازه و رنگ‌ها دقیقاً یکی بماند و دو نوار از هم جدا نیفتند.
+ *
+ * محتوای هر تب را خود صداکننده می‌سازد؛ فقط رنگ آیکن و متن تب فعال به آن داده
+ * می‌شود تا هر دو نوار یک قاعده‌ی رنگی داشته باشند.
  */
 @Composable
-fun HamgapBottomBar(
-    currentRoute: String?,
-    myName: String,
-    myPhoto: String?,
-    chatsBadge: Int,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier
+fun HamgapTabBarShell(
+    count: Int,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    tab: @Composable (index: Int, selected: Boolean, tint: Color) -> Unit
 ) {
-    val selectedIndex = bottomTabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
-
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            // A slightly narrower pill than the screen: the four slots shrink with it.
+            // A slightly narrower pill than the screen: the slots shrink with it.
             .padding(horizontal = 28.dp)
             .padding(bottom = 8.dp),
         contentAlignment = Alignment.Center
@@ -116,7 +117,7 @@ fun HamgapBottomBar(
                     .height(60.dp)
                     .padding(5.dp)
             ) {
-                val slot = maxWidth / bottomTabs.size
+                val slot = maxWidth / count
                 val slide by animateDpAsState(
                     targetValue = slot * selectedIndex,
                     animationSpec = tween(durationMillis = 260),
@@ -133,8 +134,8 @@ fun HamgapBottomBar(
                 )
 
                 Row(modifier = Modifier.fillMaxSize()) {
-                    bottomTabs.forEach { tab ->
-                        val selected = currentRoute == tab.route
+                    repeat(count) { index ->
+                        val selected = index == selectedIndex
                         val tint = if (selected) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -145,64 +146,91 @@ fun HamgapBottomBar(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(RoundedCornerShape(25.dp))
-                                .clickable { if (!selected) onSelect(tab.route) },
+                                .clickable { if (!selected) onSelect(index) },
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                if (tab.icon == null) {
-                                    ProfileTabAvatar(
-                                        name = myName,
-                                        photo = myPhoto,
-                                        selected = selected
-                                    )
-                                } else if (tab.route == Routes.CHATS && chatsBadge > 0) {
-                                    BadgedBox(
-                                        badge = {
-                                            Badge(
-                                                containerColor = MaterialTheme.colorScheme.primary,
-                                                contentColor = MaterialTheme.colorScheme.onPrimary
-                                            ) {
-                                                Text(
-                                                    text = if (chatsBadge > 99) "+۹۹" else chatsBadge.fa(),
-                                                    fontSize = 9.sp
-                                                )
-                                            }
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = tab.icon,
-                                            contentDescription = null,
-                                            tint = tint,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                } else {
-                                    Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = null,
-                                        tint = tint,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = stringResource(tab.label),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
-                                        lineHeight = 13.sp
-                                    ),
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = tint,
-                                    maxLines = 1
-                                )
-                            }
+                            tab(index, selected, tint)
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Floating tab bar in the spirit of the Mini Bot app: a small soft pill that hovers
+ * above the system navigation bar, with a tinted pill that slides under the active tab.
+ * The right-most tab is the profile photo.
+ */
+@Composable
+fun HamgapBottomBar(
+    currentRoute: String?,
+    myName: String,
+    myPhoto: String?,
+    chatsBadge: Int,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val selectedIndex = bottomTabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+
+    HamgapTabBarShell(
+        count = bottomTabs.size,
+        selectedIndex = selectedIndex,
+        onSelect = { index -> onSelect(bottomTabs[index].route) },
+        modifier = modifier
+    ) { index, selected, tint ->
+        val tab = bottomTabs[index]
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            if (tab.icon == null) {
+                ProfileTabAvatar(
+                    name = myName,
+                    photo = myPhoto,
+                    selected = selected
+                )
+            } else if (tab.route == Routes.CHATS && chatsBadge > 0) {
+                BadgedBox(
+                    badge = {
+                        Badge(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ) {
+                            Text(
+                                text = if (chatsBadge > 99) "+۹۹" else chatsBadge.fa(),
+                                fontSize = 9.sp
+                            )
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            } else {
+                Icon(
+                    imageVector = tab.icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = stringResource(tab.label),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp
+                ),
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = tint,
+                maxLines = 1
+            )
         }
     }
 }

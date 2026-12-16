@@ -35,3 +35,26 @@ fun writeDismissedUpdate(context: Context, versionCode: Int) {
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         .edit().putInt(KEY_DISMISSED_UPDATE, versionCode).apply()
 }
+
+private const val KEY_CINEMA_WATCHED = "cinema_watched"
+
+/**
+ * شناسه‌ی فیلم‌هایی که کاربر در سینما باز کرده؛ تازه‌ترین اول.
+ *
+ * «فیلم‌های من» همین فهرست است، پس با پاک‌شدن حافظه‌ی اپ خالی می‌شود و به حساب
+ * کاربر هم گره نمی‌خورد.
+ */
+fun readCinemaWatched(context: Context): List<String> =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getString(KEY_CINEMA_WATCHED, "")
+        .orEmpty()
+        .split('\n')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+
+fun writeCinemaWatched(context: Context, ids: List<String>) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putString(KEY_CINEMA_WATCHED, ids.joinToString("\n"))
+        .apply()
+}

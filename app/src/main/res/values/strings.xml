@@ -252,4 +252,36 @@
     <string name="download_folder">پوشه</string>
     <string name="open_file">باز کردن</string>
     <string name="ok_button">باشه</string>
+    <!-- سینما -->
+    <string name="cinema_home">خانه</string>
+    <string name="cinema_shorts">کوتاه</string>
+    <string name="cinema_categories">دسته‌بندی</string>
+    <string name="cinema_mine">فیلم‌های من</string>
+    <string name="cinema_search_open">جست‌وجوی فیلم</string>
+    <string name="cinema_search_close">بستن جست‌وجو</string>
+    <string name="cinema_search_hint">جست‌وجوی فیلم، دسته یا سال</string>
+    <string name="cinema_menu">منو</string>
+    <string name="cinema_hero_tag">سینمای هم‌گپ</string>
+    <string name="cinema_films">فیلم‌ها</string>
+    <string name="cinema_film_count">%1$s فیلم</string>
+    <string name="cinema_shorts_title">فیلم‌های کوتاه</string>
+    <string name="cinema_categories_title">دسته‌بندی‌ها</string>
+    <string name="cinema_category_count">%1$s دسته</string>
+    <string name="cinema_all_categories">همه‌ی دسته‌ها</string>
+    <string name="cinema_mine_title">فیلم‌های من</string>
+    <string name="cinema_results">نتیجه‌ی جست‌وجو</string>
+    <string name="cinema_play">پخش</string>
+    <string name="cinema_details">جزئیات</string>
+    <string name="cinema_no_link">لینک پخش این فیلم هنوز ثبت نشده است.</string>
+    <string name="cinema_back_to_app">بازگشت به هم‌گپ</string>
+    <string name="cinema_empty_title">سینما هنوز خالی است</string>
+    <string name="cinema_empty_hint">فیلم‌ها از پنل مدیریت اضافه می‌شوند و همین‌جا نمایش داده می‌شوند.</string>
+    <string name="cinema_shorts_empty">فیلم کوتاهی ثبت نشده</string>
+    <string name="cinema_shorts_empty_hint">در پنل مدیریت، دسته‌ی فیلم را «کوتاه» بگذار تا در این تب بیاید.</string>
+    <string name="cinema_categories_empty">دسته‌ای ثبت نشده</string>
+    <string name="cinema_categories_empty_hint">برای هر فیلم در پنل مدیریت یک دسته بنویس تا اینجا دسته‌بندی شود.</string>
+    <string name="cinema_mine_empty">هنوز فیلمی تماشا نکرده‌ای</string>
+    <string name="cinema_mine_empty_hint">هر فیلمی را که باز کنی، همین‌جا می‌ماند تا بعد ادامه‌اش را ببینی.</string>
+    <string name="cinema_no_result">فیلمی پیدا نشد</string>
+    <string name="cinema_no_result_hint">نام دیگری را امتحان کن یا جست‌وجو را ببند.</string>
 </resources>

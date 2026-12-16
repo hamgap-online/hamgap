@@ -181,7 +181,11 @@ private fun MainNav(uid: String) {
                 }
                 // بنری که مقصدش «سینما» باشد، همین صفحه را باز می‌کند (بدون وب‌ویو).
                 composable(Routes.CINEMA) {
-                    CinemaScreen(onBack = { navController.popBackStack() })
+                    CinemaScreen(
+                        onBack = { navController.popBackStack() },
+                        myName = myName,
+                        myPhoto = myProfile?.photoUrl
+                    )
                 }
                 composable(Routes.SETTINGS) {
                     SettingsScreen(

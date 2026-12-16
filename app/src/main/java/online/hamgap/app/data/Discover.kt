@@ -75,6 +75,13 @@ data class CinemaFilm(
 ) {
     /** «۲۰۲۴ · اکشن» برای زیر عنوان. */
     val meta: String get() = listOf(year, genre).filter { it.isNotBlank() }.joinToString(" · ")
+
+    /**
+     * فیلم کوتاه است یا نه؛ از دسته‌ی فیلم خوانده می‌شود تا مدیر بدون فیلد تازه،
+     * با گذاشتن دسته‌ی «کوتاه» فیلم را در تب کوتاه ببیند.
+     */
+    val isShort: Boolean
+        get() = genre.contains("کوتاه") || genre.contains("short", ignoreCase = true)
 }
 
 fun DocumentSnapshot.toCinemaFilm(): CinemaFilm = CinemaFilm(
