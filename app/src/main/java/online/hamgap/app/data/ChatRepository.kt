@@ -331,16 +331,26 @@ class ChatRepository(
         chatCache.remove(chatId)
     }
 
-    /** عضو را از سند گفت‌وگو و فهرست خودش برمی‌دارد و شمار اعضای بقیه را درست می‌کند. */
+    /**
+     * عضو را از سند گفت‌وگو و فهرست خودش برمی‌دارد.
+     *
+     * شمار اعضای ردیف بقیه فقط وقتی درست می‌شود که کاری که این را اجرا می‌کند هنوز
+     * عضو باشد، یعنی وقتی سازنده کسی را بیرون می‌اندازد. وقتی خود عضو بیرون می‌رود
+     * دیگر عضو نیست و قوانین نوشتن روی ردیف دیگران را رد می‌کنند؛ آن‌جا فقط ردیف
+     * خودش پاک می‌شود و هدر گروه شمار اعضا را از خود سند زنده می‌خواند.
+     */
     private suspend fun dropMember(info: ChatInfo, memberUid: String) {
         val rest = info.memberIds - memberUid
         val admins = info.adminIds - memberUid
         firestore.collection(CHATS).document(info.chatId)
             .set(mapOf("memberIds" to rest, "adminIds" to admins), SetOptions.merge()).await()
+        val iAmStillMember = currentUid() in rest
         val batch = firestore.batch()
         batch.delete(summaryRef(memberUid, info.chatId))
-        rest.forEach { member ->
-            batch.set(summaryRef(member, info.chatId), mapOf("memberCount" to rest.size), SetOptions.merge())
+        if (iAmStillMember) {
+            rest.forEach { member ->
+                batch.set(summaryRef(member, info.chatId), mapOf("memberCount" to rest.size), SetOptions.merge())
+            }
         }
         batch.commit().await()
         chatCache[info.chatId] = info.copy(memberIds = rest, adminIds = admins)
