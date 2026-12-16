@@ -343,6 +343,45 @@ class ChatRepository(
         )
     }.getOrNull()
 
+    /**
+     * عضویت با لینک عمومی. کاربر فقط خودش را اضافه می‌کند و ردیف فهرست خودش را
+     * می‌سازد؛ قواعد Firestore هم همین یک کار را اجازه می‌دهند.
+     */
+    suspend fun joinByLink(rawLink: String): Result<String> = runCatching {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        val link = ChatLinks.normalize(rawLink)
+        require(ChatLinks.isValid(link)) { "این لینک معتبر نیست" }
+        val row = firestore.collection(LINKS).document(link).get().await()
+        require(row.exists()) { "این لینک پیدا نشد" }
+        val chatId = row.getString("chatId")?.takeIf { it.isNotBlank() }
+            ?: error("این لینک پیدا نشد")
+        val title = row.getString("title").orEmpty()
+        val type = row.getString("type").orEmpty().ifBlank { ChatKind.GROUP }
+        val before = (row.getLong("memberCount") ?: 0L).toInt()
+
+        firestore.collection(CHATS).document(chatId)
+            .update("memberIds", FieldValue.arrayUnion(uid)).await()
+
+        val joined = mapOf(
+            "chatId" to chatId,
+            "peerUid" to "",
+            "peerName" to title,
+            "chatType" to type,
+            "title" to title,
+            "memberCount" to before + 1,
+            "lastText" to "",
+            "lastSenderId" to "",
+            "lastSenderName" to "",
+            "unread" to 0,
+            "updatedAt" to Timestamp.now()
+        )
+        summaryRef(uid, chatId).set(joined, SetOptions.merge()).await()
+        firestore.collection(LINKS).document(link)
+            .set(mapOf("memberCount" to before + 1), SetOptions.merge()).await()
+        chatCache.remove(chatId)
+        chatId
+    }
+
     /** چند نفر را به گروه یا کانال اضافه می‌کند. فقط سازنده و مدیرها. */
     suspend fun addMembers(chatId: String, people: List<UserProfile>): Result<Unit> = runCatching {
         val info = requireManager(chatId)

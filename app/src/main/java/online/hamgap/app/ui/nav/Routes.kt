@@ -52,6 +52,11 @@ object Routes {
     fun groupEdit(chatId: String) = "group/$chatId/edit"
     fun groupAdd(chatId: String) = "group/$chatId/add"
 
+    /** صفحه‌ی لینک گروه و کانال: پیش‌نمایش و عضویت. */
+    const val JOIN = "join/{link}"
+
+    fun join(link: String) = "join/$link"
+
     /** صفحه‌ی تمام‌صفحه‌ی حساب مسدود؛ از مسیرهای معمول جداست و راه برگشت ندارد. */
     const val BANNED = "banned"
 

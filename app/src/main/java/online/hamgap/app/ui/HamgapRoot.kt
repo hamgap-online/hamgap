@@ -61,6 +61,7 @@ import online.hamgap.app.data.ChatKind
 import online.hamgap.app.ui.groups.AddMembersScreen
 import online.hamgap.app.ui.groups.GroupEditScreen
 import online.hamgap.app.ui.groups.GroupInfoScreen
+import online.hamgap.app.ui.join.JoinScreen
 import online.hamgap.app.ui.search.CreateChatScreen
 import online.hamgap.app.ui.search.NewChatScreen
 import online.hamgap.app.ui.search.NewMessageScreen
@@ -71,14 +72,19 @@ import online.hamgap.app.ui.settings.SettingsScreen
  * for a name and a @username, and finally the chats.
  */
 @Composable
-fun HamgapRoot(gate: AuthGateViewModel = viewModel()) {
+fun HamgapRoot(
+    gate: AuthGateViewModel = viewModel(),
+    /** لینکی که اپ با آن باز شده (hamgap://chat/… یا https://hamgap.online/…) */
+    deepLink: String? = null,
+    onDeepLinkHandled: () -> Unit = {}
+) {
     val state by gate.state.collectAsStateWithLifecycle()
     when (val current = state) {
         is GateState.SignedOut -> PhoneLoginScreen()
         is GateState.Onboarding -> OnboardingScreen()
         is GateState.Banned -> BannedScreen()
         is GateState.Ready -> // A new account gets a fresh navigation stack and fresh ViewModels.
-            key(current.uid) { MainNav(current.uid) }
+            key(current.uid) { MainNav(current.uid, deepLink, onDeepLinkHandled) }
         is GateState.Loading -> Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -92,7 +98,7 @@ fun HamgapRoot(gate: AuthGateViewModel = viewModel()) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MainNav(uid: String) {
+private fun MainNav(uid: String, deepLink: String? = null, onDeepLinkHandled: () -> Unit = {}) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
@@ -120,6 +126,13 @@ private fun MainNav(uid: String) {
 
     LaunchedEffect(myName) {
         if (myName.isNotBlank()) ServiceLocator.chatRepository.updateCachedName(uid, myName)
+    }
+
+    // لینک گروه و کانال: اپ با کلیک روی لینک باز شده، پس مستقیم صفحه‌ی عضویت می‌آید.
+    LaunchedEffect(deepLink) {
+        val link = deepLink?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        navController.navigate(Routes.join(link)) { launchSingleTop = true }
+        onDeepLinkHandled()
     }
 
     // Total unread messages for the badge on the chats tab.
@@ -173,6 +186,18 @@ private fun MainNav(uid: String) {
                         },
                         onNewGroup = { navController.navigate(Routes.createChat(ChatKind.GROUP)) },
                         onNewChannel = { navController.navigate(Routes.createChat(ChatKind.CHANNEL)) }
+                    )
+                }
+                composable(Routes.JOIN) { entry ->
+                    val link = entry.arguments?.getString("link").orEmpty()
+                    JoinScreen(
+                        link = link,
+                        onBack = { navController.popBackStack() },
+                        onOpenChat = { chatId ->
+                            navController.navigate(Routes.chat(chatId, Routes.NO_PEER)) {
+                                popUpTo(Routes.CHATS)
+                            }
+                        }
                     )
                 }
                 composable(Routes.GROUP_INFO) { entry ->

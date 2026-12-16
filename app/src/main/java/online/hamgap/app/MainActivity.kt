@@ -1,8 +1,10 @@
 package online.hamgap.app
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.net.ConnectivityManager
+import android.net.Uri
 import android.net.Network
 import android.os.Build
 import android.os.Bundle
@@ -27,6 +29,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import online.hamgap.app.data.DeepLinks
 import online.hamgap.app.data.OutboxSender
 import online.hamgap.app.ui.HamgapRoot
 import online.hamgap.app.ui.theme.HamgapTheme
@@ -41,6 +44,18 @@ import online.hamgap.app.util.readHideLastSeen
 class MainActivity : ComponentActivity() {
 
     private var outboxNetworkCallback: ConnectivityManager.NetworkCallback? = null
+
+    /**
+     * لینک گروه یا کانالی که اپ با آن باز شده. بعد از این‌که ناوبری آن را باز کرد
+     * پاک می‌شود تا با هر بار آمدن به foreground دوباره اجرا نشود.
+     */
+    private var deepLink by mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        deepLink = DeepLinks.linkFrom(intent.data)
+    }
 
     /** اینترنت که برگشت، صف ارسال دوباره راه می‌افتد. */
     private fun watchNetworkForOutbox() {
@@ -84,6 +99,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+
+        deepLink = DeepLinks.linkFrom(intent?.data)
 
         setContent {
             var mode by remember { mutableStateOf(readThemeMode(this)) }
@@ -137,7 +154,10 @@ class MainActivity : ComponentActivity() {
                     LocalThemeMode provides mode,
                     LocalThemeModeSetter provides setMode
                 ) {
-                    HamgapRoot()
+                    HamgapRoot(
+                        deepLink = deepLink,
+                        onDeepLinkHandled = { deepLink = null }
+                    )
                 }
             }
         }

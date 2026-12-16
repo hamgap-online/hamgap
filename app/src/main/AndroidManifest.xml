@@ -26,6 +26,20 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- لینک گروه و کانال: hamgap://chat/<link> از هر پیام‌رسانی باز می‌شود. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hamgap" android:host="chat" />
+            </intent-filter>
+            <!-- همان لینک در مرورگر: https://hamgap.online/<link> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="hamgap.online" />
+            </intent-filter>
         </activity>
 
         <!-- نتیجه‌ی نصب نسخه‌ی تازه از PackageInstaller -->
