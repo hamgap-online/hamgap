@@ -85,12 +85,17 @@ data class Message(
     val isCall: Boolean
         get() = type == TYPE_CALL
 
+    /** ویدیوی فرستاده‌شده از گالری؛ داخل خود اپ پخش می‌شود. */
+    val isVideo: Boolean
+        get() = type == TYPE_VIDEO && !fileUrl.isNullOrBlank()
+
     companion object {
         const val TYPE_TEXT = "text"
         const val TYPE_IMAGE = "image"
         const val TYPE_FILE = "file"
         const val TYPE_VOICE = "voice"
         const val TYPE_CALL = "call"
+        const val TYPE_VIDEO = "video"
 
         /** وضعیت‌های تماس که در پیام ذخیره می‌شوند. */
         const val CALL_ANSWERED = "answered"

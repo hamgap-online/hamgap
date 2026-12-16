@@ -244,4 +244,12 @@
     <string name="call_failed">تماس ممکن نشد</string>
     <string name="call_ended">تماس پایان یافت</string>
     <string name="call_mic_needed">برای تماس، اجازه‌ی میکروفون لازم است</string>
+    <string name="gallery">گالری</string>
+    <string name="downloading">در حال دانلود…</string>
+    <string name="download_saved">ذخیره شد</string>
+    <string name="download_failed">دانلود نشد</string>
+    <string name="download_failed_hint">اینترنت را بررسی کن و دوباره روی فایل بزن.</string>
+    <string name="download_folder">پوشه</string>
+    <string name="open_file">باز کردن</string>
+    <string name="ok_button">باشه</string>
 </resources>
