@@ -10,15 +10,15 @@ import java.net.URL
 /**
  * کلاینت کد یک‌بارمصرف واتساپ (نسخه بتا).
  *
- * هشدار بتا: آدرس و کلید همین‌جا داخل اپ است تا ورود با شماره راه بیفتد. هر کسی که
- * APK را باز کند می‌تواند کلید را بردارد و با آن برای شماره‌های دیگر کد بفرستد. برای
- * نسخه نهایی باید یک سرور خودمان این دو درخواست را انجام بدهد و کلید از اپ حذف شود؛
- * بقیه کد تغییری لازم ندارد چون فقط [send] و [verify] با شبکه حرف می‌زنند.
+ * آدرس و کلید از [OtpConfig] می‌آید، یعنی از سند `otp_config/active` در Firestore؛
+ * پس مدیر می‌تواند توکن را هر وقت عوض کرد همان لحظه، بدون آپدیت اپ، اعمال شود.
+ * اگر آن سند نبود، مقدارهای داخلی [OtpConfig] استفاده می‌شوند.
+ *
+ * یادآوری امنیتی: هر کسی که APK را باز کند می‌تواند کلید را بردارد. برای نسخه نهایی
+ * بهتر است این دو درخواست روی سرور خودمان انجام شود؛ بقیه‌ی کد تغییری لازم ندارد
+ * چون فقط [send] و [verify] با شبکه حرف می‌زنند.
  */
 object OtpApi {
-
-    private const val BASE = "https://minibot-server-3.onrender.com/api/public/otp"
-    private const val API_KEY = "mb_live_66b860db96ea87d6c8981fa91c1287c69ad7b73223b56b9f"
 
     private const val STATUS = "__status"
     private const val NO_CONNECTION = "ارتباط با سرور کد برقرار نشد. اینترنت را بررسی کن."
@@ -77,9 +77,25 @@ object OtpApi {
         }
     }
 
-    private suspend fun post(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
+    /**
+     * اگر سرور کلید را رد کند (۴۰۱ یا ۴۰۳) کش [OtpConfig] دور ریخته می‌شود و یک بار
+     * دیگر با مقدار تازه‌ی Firestore تلاش می‌شود؛ پس چرخش توکن حتی وسط کار هم
+     * بدون بستن اپ اثر می‌کند.
+     */
+    private suspend fun post(path: String, body: JSONObject): JSONObject {
+        val first = postOnce(path, body)
+        val status = first.optInt(STATUS, 0)
+        if (status == 401 || status == 403) {
+            OtpConfig.forget()
+            return postOnce(path, body)
+        }
+        return first
+    }
+
+    private suspend fun postOnce(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
+        val config = OtpConfig.current()
         val connection = try {
-            (URL("$BASE/$path").openConnection() as HttpURLConnection).apply {
+            (URL(config.base + "/" + path).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 20_000
                 // سرور روی پلن رایگان است و بعد از بیکاری چند ثانیه دیر جواب می‌دهد.
@@ -87,7 +103,7 @@ object OtpApi {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("x-api-key", API_KEY)
+                setRequestProperty("x-api-key", config.apiKey)
             }
         } catch (error: IOException) {
             throw IllegalStateException(NO_CONNECTION)
