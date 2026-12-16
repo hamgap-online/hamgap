@@ -16,7 +16,9 @@ data class UserProfile(
     val lastSeen: Date? = null,
     val hideLastSeen: Boolean = false,
     /** تیک آبی؛ فقط از اپ مدیریت تنظیم می‌شود. */
-    val verified: Boolean = false
+    val verified: Boolean = false,
+    /** مسدودشده از اپ مدیریت؛ اپ پیام‌رسان برایش فقط صفحه‌ی «حساب مسدود» را نشان می‌دهد. */
+    val banned: Boolean = false
 ) {
     /** A name and a @username are required before the app opens for the first time. */
     val needsOnboarding: Boolean
@@ -175,7 +177,8 @@ fun DocumentSnapshot.toUserProfile(): UserProfile = UserProfile(
     photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() },
     lastSeen = getTimestamp("lastSeen")?.toDate(),
     hideLastSeen = getBoolean("hideLastSeen") ?: false,
-    verified = getBoolean("verified") ?: false
+    verified = getBoolean("verified") ?: false,
+    banned = getBoolean("banned") ?: false
 )
 
 fun DocumentSnapshot.toChatSummary(): ChatSummary = ChatSummary(

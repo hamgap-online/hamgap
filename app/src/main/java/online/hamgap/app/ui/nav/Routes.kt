@@ -43,6 +43,18 @@ object Routes {
      */
     const val NO_PEER = "-"
 
+    /** اطلاعات گروه یا کانال: اعضا، ترک کردن، و برای سازنده ویرایش. */
+    const val GROUP_INFO = "group/{chatId}"
+    const val GROUP_EDIT = "group/{chatId}/edit"
+    const val GROUP_ADD = "group/{chatId}/add"
+
+    fun groupInfo(chatId: String) = "group/$chatId"
+    fun groupEdit(chatId: String) = "group/$chatId/edit"
+    fun groupAdd(chatId: String) = "group/$chatId/add"
+
+    /** صفحه‌ی تمام‌صفحه‌ی حساب مسدود؛ از مسیرهای معمول جداست و راه برگشت ندارد. */
+    const val BANNED = "banned"
+
     /**
      * صفحه‌ی سینما: با کلیک روی بنری باز می‌شود که در پنل مدیریت مقصدش «سینما» ست
      * شده است. تمام‌صفحه و بدون وب‌ویو.

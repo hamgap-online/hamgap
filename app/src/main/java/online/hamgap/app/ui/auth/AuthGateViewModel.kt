@@ -19,6 +19,9 @@ sealed interface GateState {
     /** Signed in with a number, but the name and @username are still missing. */
     data object Onboarding : GateState
 
+    /** مسدودشده از اپ مدیریت: فقط صفحه‌ی «حساب مسدود» و خروج، تا وقتی مدیر باز کند. */
+    data object Banned : GateState
+
     data class Ready(val uid: String) : GateState
 }
 
@@ -63,6 +66,8 @@ class AuthGateViewModel : ViewModel() {
         userRepository.observeProfile(uid).collect { profile ->
             _state.value = when {
                 profile == null -> GateState.Loading
+                // مسدودی از همه چیز جلوتر است، حتی از ثبت‌نام ناتمام.
+                profile.banned -> GateState.Banned
                 profile.needsOnboarding -> GateState.Onboarding
                 else -> GateState.Ready(uid)
             }

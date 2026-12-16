@@ -208,6 +208,153 @@ class ChatRepository(
         chatRef.id
     }
 
+    // ------------------------------------------------------------------
+    // مدیریت گروه و کانال
+    // ------------------------------------------------------------------
+
+    /**
+     * نام و توضیح را عوض می‌کند و نام را روی ردیف فهرست همه‌ی اعضا هم می‌نویسد، تا
+     * بدون باز کردن گفت‌وگو هم نام تازه دیده شود. فقط سازنده و مدیرها.
+     */
+    suspend fun updateChatDetails(
+        chatId: String,
+        title: String,
+        description: String
+    ): Result<Unit> = runCatching {
+        val info = requireManager(chatId)
+        val clean = title.trim().take(MAX_TITLE).trim()
+        require(clean.isNotEmpty()) { "نام نمی‌تواند خالی باشد" }
+        val about = description.trim().take(MAX_DESCRIPTION)
+        firestore.collection(CHATS).document(chatId)
+            .set(mapOf("title" to clean, "description" to about), SetOptions.merge()).await()
+        val batch = firestore.batch()
+        info.memberIds.forEach { member ->
+            batch.set(
+                summaryRef(member, chatId),
+                mapOf("title" to clean, "peerName" to clean),
+                SetOptions.merge()
+            )
+        }
+        batch.commit().await()
+        chatCache[chatId] = info.copy(title = clean, description = about)
+    }
+
+    /** چند نفر را به گروه یا کانال اضافه می‌کند. فقط سازنده و مدیرها. */
+    suspend fun addMembers(chatId: String, people: List<UserProfile>): Result<Unit> = runCatching {
+        val info = requireManager(chatId)
+        val fresh = people.map { it.uid }.filter { it.isNotBlank() && it !in info.memberIds }.distinct()
+        if (fresh.isEmpty()) return@runCatching
+        val all = info.memberIds + fresh
+        require(all.size <= MAX_MEMBERS) { "یک گفت‌وگو بیشتر از ۵۰۰ عضو نمی‌گیرد" }
+        firestore.collection(CHATS).document(chatId)
+            .set(mapOf("memberIds" to all), SetOptions.merge()).await()
+        val now = Timestamp.now()
+        val batch = firestore.batch()
+        fresh.forEach { member ->
+            batch.set(
+                summaryRef(member, chatId),
+                mapOf(
+                    "chatId" to chatId,
+                    "peerUid" to "",
+                    "peerName" to info.title,
+                    "chatType" to info.type,
+                    "title" to info.title,
+                    "memberCount" to all.size,
+                    "lastText" to "",
+                    "lastSenderId" to "",
+                    "lastSenderName" to "",
+                    "unread" to 0,
+                    "updatedAt" to now
+                ),
+                SetOptions.merge()
+            )
+        }
+        info.memberIds.forEach { member ->
+            batch.set(summaryRef(member, chatId), mapOf("memberCount" to all.size), SetOptions.merge())
+        }
+        batch.commit().await()
+        chatCache[chatId] = info.copy(memberIds = all)
+    }
+
+    /**
+     * یک عضو را بیرون می‌اندازد. فقط سازنده؛ مدیرها عضو اضافه می‌کنند ولی کسی را
+     * بیرون نمی‌اندازند. خود سازنده را هم نمی‌شود حذف کرد.
+     */
+    suspend fun removeMember(chatId: String, memberUid: String): Result<Unit> = runCatching {
+        val me = currentUid() ?: error("وارد حساب نشده‌ای")
+        val info = chatInfoOf(chatId) ?: error("این گفت‌وگو پیدا نشد")
+        require(me == info.ownerId) { "فقط سازنده می‌تواند عضوی را حذف کند" }
+        require(memberUid != info.ownerId) { "سازنده را نمی‌شود حذف کرد" }
+        dropMember(info, memberUid)
+    }
+
+    /** خودش گروه یا کانال را ترک می‌کند. سازنده نمی‌تواند ترک کند، فقط حذفش می‌کند. */
+    suspend fun leaveChat(chatId: String): Result<Unit> = runCatching {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        val info = chatInfoOf(chatId) ?: error("این گفت‌وگو پیدا نشد")
+        require(uid != info.ownerId) { "سازنده نمی‌تواند ترک کند؛ گروه را حذف کن" }
+        dropMember(info, uid)
+    }
+
+    /** مدیر کردن یا برداشتن مدیریت یک عضو. فقط سازنده. */
+    suspend fun setAdmin(chatId: String, memberUid: String, admin: Boolean): Result<Unit> = runCatching {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        val info = chatInfoOf(chatId) ?: error("این گفت‌وگو پیدا نشد")
+        require(uid == info.ownerId) { "فقط سازنده مدیر تعیین می‌کند" }
+        require(memberUid in info.memberIds) { "این نفر عضو نیست" }
+        require(memberUid != info.ownerId) { "سازنده همیشه مدیر است" }
+        val admins = if (admin) (info.adminIds + memberUid).distinct() else info.adminIds - memberUid
+        firestore.collection(CHATS).document(chatId)
+            .set(mapOf("adminIds" to admins), SetOptions.merge()).await()
+        chatCache[chatId] = info.copy(adminIds = admins)
+    }
+
+    /**
+     * گروه یا کانال را برای همه پاک می‌کند: ردیف فهرست هر عضو و خود سند. پیام‌ها
+     * هم یکی‌یکی پاک می‌شوند. فقط سازنده.
+     */
+    suspend fun deleteChat(chatId: String): Result<Unit> = runCatching {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        val info = chatInfoOf(chatId) ?: error("این گفت‌وگو پیدا نشد")
+        require(uid == info.ownerId) { "فقط سازنده می‌تواند حذف کند" }
+        val messages = firestore.collection(CHATS).document(chatId).collection("messages")
+            .get().await().documents
+        messages.chunked(400).forEach { part ->
+            val batch = firestore.batch()
+            part.forEach { batch.delete(it.reference) }
+            batch.commit().await()
+        }
+        val batch = firestore.batch()
+        info.memberIds.forEach { member -> batch.delete(summaryRef(member, chatId)) }
+        batch.commit().await()
+        firestore.collection(CHATS).document(chatId).delete().await()
+        chatCache.remove(chatId)
+    }
+
+    /** عضو را از سند گفت‌وگو و فهرست خودش برمی‌دارد و شمار اعضای بقیه را درست می‌کند. */
+    private suspend fun dropMember(info: ChatInfo, memberUid: String) {
+        val rest = info.memberIds - memberUid
+        val admins = info.adminIds - memberUid
+        firestore.collection(CHATS).document(info.chatId)
+            .set(mapOf("memberIds" to rest, "adminIds" to admins), SetOptions.merge()).await()
+        val batch = firestore.batch()
+        batch.delete(summaryRef(memberUid, info.chatId))
+        rest.forEach { member ->
+            batch.set(summaryRef(member, info.chatId), mapOf("memberCount" to rest.size), SetOptions.merge())
+        }
+        batch.commit().await()
+        chatCache[info.chatId] = info.copy(memberIds = rest, adminIds = admins)
+    }
+
+    /** سند گفت‌وگو را می‌دهد، به شرط آن‌که من سازنده یا مدیرش باشم. */
+    private suspend fun requireManager(chatId: String): ChatInfo {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        val info = chatInfoOf(chatId) ?: error("این گفت‌وگو پیدا نشد")
+        require(info.isMany) { "این یک گروه یا کانال نیست" }
+        require(uid == info.ownerId || uid in info.adminIds) { "فقط سازنده و مدیرها اجازه دارند" }
+        return info
+    }
+
     /** Opens the thread with [peer]. Idempotent, and it never reads a document the rules forbid. */
     suspend fun openDirectChat(peer: UserProfile): Result<String> = runCatching {
         val uid = currentUid() ?: error("وارد حساب نشده‌ای")
@@ -652,6 +799,7 @@ class ChatRepository(
         const val MAX_CALL_MS = 86_400_000L
 
         /** بلندترین نام گروه یا کانال؛ قوانین هم همین سقف را بازرسی می‌کنند. */
+        const val MAX_MEMBERS = 500
         const val MAX_TITLE = 120
 
         /** بلندترین توضیح گروه یا کانال؛ قوانین هم همین سقف را بازرسی می‌کنند. */

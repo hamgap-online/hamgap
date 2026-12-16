@@ -187,6 +187,32 @@
     <string name="group_hint">هر عضو گروه می‌تواند پیام بفرستد.</string>
     <string name="channel_hint">در کانال فقط سازنده و مدیرها پیام می‌فرستند.</string>
     <string name="channel_read_only">فقط مدیران کانال می‌توانند پیام بفرستند.</string>
+    <!-- اطلاعات و ویرایش گروه و کانال -->
+    <string name="edit">ویرایش</string>
+    <string name="add">افزودن</string>
+    <string name="admins">مدیران</string>
+    <string name="members">اعضا</string>
+    <string name="subscribers">مشترک‌ها</string>
+    <string name="role_owner">مالک</string>
+    <string name="role_admin">مدیر</string>
+    <string name="make_admin">مدیر کردن</string>
+    <string name="remove_admin">برداشتن مدیریت</string>
+    <string name="remove_from_chat">حذف از گفت‌وگو</string>
+    <string name="leave_chat_action">ترک کردن</string>
+    <string name="delete_chat_action">حذف و پاک کردن</string>
+    <string name="leave_group_confirm">از این گروه بیرون می‌روی و دیگر پیام‌هایش را نمی‌بینی.</string>
+    <string name="leave_channel_confirm">از این کانال بیرون می‌روی و دیگر پست‌هایش را نمی‌بینی.</string>
+    <string name="delete_group_confirm">گروه و همه‌ی پیام‌هایش برای همه‌ی اعضا پاک می‌شود. این کار برگشت ندارد.</string>
+    <string name="delete_channel_confirm">کانال و همه‌ی پست‌هایش برای همه‌ی مشترک‌ها پاک می‌شود. این کار برگشت ندارد.</string>
+    <string name="edit_owner_hint">تو سازنده‌ای: می‌توانی مدیر تعیین کنی، عضو را بیرون کنی و گفت‌وگو را حذف کنی.</string>
+    <string name="edit_admin_hint">مدیرها نام و توضیح را عوض می‌کنند و عضو اضافه می‌کنند.</string>
+    <string name="add_members_empty">همه‌ی مخاطب‌هایت از قبل عضو هستند.</string>
+    <string name="user_default_name">کاربر</string>
+    <string name="action_close">بستن</string>
+    <!-- حساب مسدود -->
+    <string name="banned_title">حساب شما مسدود شده است</string>
+    <string name="banned_body">این حساب از هم‌گپ مسدود شده و فعلاً نمی‌توانی از آن استفاده کنی. اگر فکر می‌کنی اشتباهی شده، با پشتیبانی تماس بگیر.</string>
+    <string name="banned_sign_out">خروج از حساب</string>
     <string name="my_contacts">مخاطبین من</string>
     <string name="search_username_hint">جست‌وجوی نام کاربری یا شماره…</string>
     <string name="search_username_title">نام کاربری یا شماره را بنویس</string>

@@ -39,6 +39,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import online.hamgap.app.ui.auth.AuthGateViewModel
 import online.hamgap.app.ui.auth.GateState
+import online.hamgap.app.ui.auth.BannedScreen
 import online.hamgap.app.ui.auth.OnboardingScreen
 import online.hamgap.app.ui.auth.PhoneLoginScreen
 import online.hamgap.app.ui.call.CallController
@@ -57,6 +58,9 @@ import online.hamgap.app.ui.profile.PeerProfileScreen
 import online.hamgap.app.ui.profile.ProfileScreen
 import online.hamgap.app.ui.profile.UsernameScreen
 import online.hamgap.app.data.ChatKind
+import online.hamgap.app.ui.groups.AddMembersScreen
+import online.hamgap.app.ui.groups.GroupEditScreen
+import online.hamgap.app.ui.groups.GroupInfoScreen
 import online.hamgap.app.ui.search.CreateChatScreen
 import online.hamgap.app.ui.search.NewChatScreen
 import online.hamgap.app.ui.search.NewMessageScreen
@@ -72,6 +76,7 @@ fun HamgapRoot(gate: AuthGateViewModel = viewModel()) {
     when (val current = state) {
         is GateState.SignedOut -> PhoneLoginScreen()
         is GateState.Onboarding -> OnboardingScreen()
+        is GateState.Banned -> BannedScreen()
         is GateState.Ready -> // A new account gets a fresh navigation stack and fresh ViewModels.
             key(current.uid) { MainNav(current.uid) }
         is GateState.Loading -> Box(
@@ -168,6 +173,37 @@ private fun MainNav(uid: String) {
                         },
                         onNewGroup = { navController.navigate(Routes.createChat(ChatKind.GROUP)) },
                         onNewChannel = { navController.navigate(Routes.createChat(ChatKind.CHANNEL)) }
+                    )
+                }
+                composable(Routes.GROUP_INFO) { entry ->
+                    val chatId = entry.arguments?.getString("chatId").orEmpty()
+                    GroupInfoScreen(
+                        chatId = chatId,
+                        onBack = { navController.popBackStack() },
+                        onEdit = { navController.navigate(Routes.groupEdit(chatId)) },
+                        onAddMembers = { navController.navigate(Routes.groupAdd(chatId)) },
+                        // ترک یا حذف: هم اطلاعات و هم خود گفت‌وگو بسته می‌شوند.
+                        onGone = {
+                            navController.popBackStack(Routes.CHATS, inclusive = false)
+                        }
+                    )
+                }
+                composable(Routes.GROUP_EDIT) { entry ->
+                    val chatId = entry.arguments?.getString("chatId").orEmpty()
+                    GroupEditScreen(
+                        chatId = chatId,
+                        onBack = { navController.popBackStack() },
+                        onAddMembers = { navController.navigate(Routes.groupAdd(chatId)) },
+                        onOpenMembers = { navController.popBackStack() },
+                        onGone = {
+                            navController.popBackStack(Routes.CHATS, inclusive = false)
+                        }
+                    )
+                }
+                composable(Routes.GROUP_ADD) { entry ->
+                    AddMembersScreen(
+                        chatId = entry.arguments?.getString("chatId").orEmpty(),
+                        onBack = { navController.popBackStack() }
                     )
                 }
                 composable(Routes.CREATE_CHAT) { entry ->
@@ -272,6 +308,11 @@ private fun MainNav(uid: String) {
                             val peer = entry.arguments?.getString("peerUid").orEmpty()
                             if (peer.isNotBlank() && peer != Routes.NO_PEER) {
                                 navController.navigate(Routes.peerProfile(peer))
+                            } else {
+                                // گروه یا کانال: صفحه‌ی اطلاعات خودش را دارد.
+                                navController.navigate(
+                                    Routes.groupInfo(entry.arguments?.getString("chatId").orEmpty())
+                                )
                             }
                         }
                     )

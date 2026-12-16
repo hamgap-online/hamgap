@@ -112,18 +112,26 @@ service cloud.firestore {
       allow create: if signedIn()
         && uid() == userId
         && !request.resource.data.keys().hasAny(['verified']);
+      // «banned» (مسدودی) هم مثل «verified» فقط از اپ مدیریت عوض می‌شود؛ کاربر
+      // نه می‌تواند خودش را مسدود کند و نه مسدودی خودش را بردارد.
       allow update: if (signedIn()
           && uid() == userId
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified']))
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verified', 'banned']))
         || (isAdmin()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified']));
-      allow delete: if false;
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified', 'banned']));
+      // حذف حساب فقط با مدیر است (اپ مدیریت، دکمه‌ی «حذف کاربر»).
+      allow delete: if isAdmin();
 
       // فهرست گفت‌وگوهای خود هر کاربر. هر دو طرف آن را می‌نویسند تا فهرست
       // هم‌زمان بماند، ولی فقط صاحبش می‌خواند.
       match /chats/{chatId} {
         allow read: if signedIn() && uid() == userId;
         allow create, update, delete: if isMember(chatId);
+        // سازنده‌ی گروه یا کانال ردیف عضوی را که بیرونش کرده یا گروه را حذف
+        // کرده از فهرست خودش پاک می‌کند، و عضو هم ردیف خودش را.
+        allow delete: if signedIn()
+          && (uid() == userId
+              || get(/databases/$(database)/documents/chats/$(chatId)).data.ownerId == uid());
       }
 
       // تماس صوتی: یک سند کوتاه‌عمر که می‌گوید «الان کی به کی زنگ زده و در کدام
@@ -199,12 +207,34 @@ service cloud.firestore {
         && uid() in resource.data.memberIds
         && request.resource.data.type == resource.data.type
         && (
+          // گفت‌وگوی دونفره و تیک خوانده‌شدن: اعضا همان می‌مانند.
           (request.resource.data.memberIds.hasAll(resource.data.memberIds)
             && resource.data.memberIds.hasAll(request.resource.data.memberIds))
+          // سازنده هر چیزی را عوض می‌کند: نام، اعضا و مدیرها.
           || (resource.data.type in ['group', 'channel']
-            && uid() == resource.data.ownerId)
+            && uid() == resource.data.ownerId
+            && request.resource.data.ownerId == resource.data.ownerId)
+          // مدیرها نام و توضیح را عوض می‌کنند و عضو اضافه می‌کنند. سازنده و فهرست
+          // مدیرها دست‌نخورده می‌ماند و هیچ عضوی کم نمی‌شود.
+          || (resource.data.type in ['group', 'channel']
+            && uid() in resource.data.adminIds
+            && request.resource.data.ownerId == resource.data.ownerId
+            && request.resource.data.adminIds.hasAll(resource.data.adminIds)
+            && resource.data.adminIds.hasAll(request.resource.data.adminIds)
+            && request.resource.data.memberIds.hasAll(resource.data.memberIds))
+          // هر عضو می‌تواند فقط خودش را از گروه یا کانال بیرون ببرد: همه‌ی اعضای
+          // دیگر می‌مانند و تنها یک نفر کم می‌شود.
+          || (resource.data.type in ['group', 'channel']
+            && uid() != resource.data.ownerId
+            && !(uid() in request.resource.data.memberIds)
+            && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
+            && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+            && request.resource.data.ownerId == resource.data.ownerId)
         );
-      allow delete: if false;
+      // فقط سازنده‌ی گروه یا کانال آن را برای همه پاک می‌کند.
+      allow delete: if signedIn()
+        && resource.data.type in ['group', 'channel']
+        && uid() == resource.data.ownerId;
 
       match /messages/{messageId} {
         allow read: if isMember(chatId) || isAdmin();
@@ -214,7 +244,11 @@ service cloud.firestore {
         // پیام خودش را برای هر دو طرف پاک کند («حذف برای همه»). پیام طرف مقابل
         // دست‌نخورده می‌ماند و در اپ فقط روی گوشی خودش پنهان می‌شود.
         allow update: if false;
-        allow delete: if isMember(chatId) && resource.data.senderId == uid();
+        // سازنده‌ی گروه یا کانال هنگام حذف کامل آن، پیام‌ها را هم پاک می‌کند.
+        allow delete: if isMember(chatId) && resource.data.senderId == uid()
+          || signedIn()
+          && get(/databases/$(database)/documents/chats/$(chatId)).data.type in ['group', 'channel']
+          && get(/databases/$(database)/documents/chats/$(chatId)).data.ownerId == uid();
       }
     }
 
