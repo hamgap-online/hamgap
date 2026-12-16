@@ -26,6 +26,12 @@ object Routes {
     /** Pushed from the contacts tab: share the app with friends. */
     const val INVITE = "invite"
 
+    /**
+     * صفحه‌ی سینما: با کلیک روی بنری باز می‌شود که در پنل مدیریت مقصدش «سینما» ست
+     * شده است. تمام‌صفحه و بدون وب‌ویو.
+     */
+    const val CINEMA = "cinema"
+
     const val CHAT = "chat/{chatId}/{peerUid}"
 
     fun chat(chatId: String, peerUid: String) = "chat/$chatId/$peerUid"

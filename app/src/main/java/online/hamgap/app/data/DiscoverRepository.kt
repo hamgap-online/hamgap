@@ -30,6 +30,24 @@ class DiscoverRepository(
         )
     }
 
+    /** فیلم‌های صفحه‌ی سینما؛ همان‌طور زنده مثل بقیه‌ی محتوای کشف. */
+    fun observeFilms(): Flow<List<CinemaFilm>> = callbackFlow {
+        val registration = firestore.collection(FILMS)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    trySend(emptyList())
+                    return@addSnapshotListener
+                }
+                val films = snapshot?.documents
+                    ?.map { it.toCinemaFilm() }
+                    ?.filter { it.title.isNotBlank() }
+                    ?.sortedWith(compareBy({ it.order }, { it.title }))
+                    .orEmpty()
+                trySend(films)
+            }
+        awaitClose { registration.remove() }
+    }
+
     private fun observeBanners(): Flow<List<DiscoverBanner>> = callbackFlow {
         val registration = firestore.collection(BANNERS)
             .addSnapshotListener { snapshot, error ->
@@ -68,5 +86,6 @@ class DiscoverRepository(
     companion object {
         const val BANNERS = "discover_banners"
         const val ITEMS = "discover_items"
+        const val FILMS = "cinema_films"
     }
 }

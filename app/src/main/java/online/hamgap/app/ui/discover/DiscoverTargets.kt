@@ -15,9 +15,10 @@ object DiscoverTargets {
     const val INVITE = "invite"
     const val PROFILE = "profile"
     const val SETTINGS = "settings"
+    const val CINEMA = "cinema"
 
     /** کلیدهای قابل انتخاب، به ترتیب نمایش در پنل مدیریت. */
-    val all: List<String> = listOf(CHATS, CONTACTS, INVITE, PROFILE, SETTINGS)
+    val all: List<String> = listOf(CHATS, CONTACTS, INVITE, PROFILE, SETTINGS, CINEMA)
 
     /**
      * آدرسی که مرورگر داخلی اپ می‌تواند باز کند؛ `null` یعنی مقصد یک اسکیم دیگر است
@@ -45,6 +46,7 @@ object DiscoverTargets {
         INVITE -> Routes.INVITE
         PROFILE -> Routes.PROFILE
         SETTINGS -> Routes.SETTINGS
+        CINEMA -> Routes.CINEMA
         else -> null
     }
 

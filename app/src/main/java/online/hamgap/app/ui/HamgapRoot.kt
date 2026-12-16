@@ -45,6 +45,7 @@ import online.hamgap.app.ui.call.CallController
 import online.hamgap.app.ui.call.CallScreen
 import online.hamgap.app.ui.call.IncomingCallScreen
 import online.hamgap.app.ui.chat.ChatScreen
+import online.hamgap.app.ui.cinema.CinemaScreen
 import online.hamgap.app.ui.chats.ChatListScreen
 import online.hamgap.app.ui.components.HamgapBottomBar
 import online.hamgap.app.ui.discover.DiscoverScreen
@@ -177,6 +178,10 @@ private fun MainNav(uid: String) {
                         // لینک مینی‌اپ‌ها در مرورگر داخلی خود اپ باز می‌شود، نه در کروم.
                         onOpenWeb = { url, title -> navController.navigate(Routes.miniApp(url, title)) }
                     )
+                }
+                // بنری که مقصدش «سینما» باشد، همین صفحه را باز می‌کند (بدون وب‌ویو).
+                composable(Routes.CINEMA) {
+                    CinemaScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.SETTINGS) {
                     SettingsScreen(

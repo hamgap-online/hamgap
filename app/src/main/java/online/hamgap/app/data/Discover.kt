@@ -55,6 +55,39 @@ data class DiscoverItem(
     }
 }
 
+/**
+ * یک فیلم در صفحه‌ی سینما.
+ *
+ * مدیر در پنل، بخش «سینما» را پر می‌کند و اپ فقط می‌خواند. بنری که مقصدش سینماست،
+ * همین صفحه را باز می‌کند.
+ */
+data class CinemaFilm(
+    val id: String = "",
+    val title: String = "",
+    val description: String = "",
+    /** پوستر عمودی فیلم؛ کارت‌ها با همین کشیده می‌شوند. */
+    val posterUrl: String = "",
+    /** لینک پخش داخل خود اپ (بدون مرورگر). */
+    val videoUrl: String = "",
+    val year: String = "",
+    val genre: String = "",
+    val order: Int = 0
+) {
+    /** «۲۰۲۴ · اکشن» برای زیر عنوان. */
+    val meta: String get() = listOf(year, genre).filter { it.isNotBlank() }.joinToString(" · ")
+}
+
+fun DocumentSnapshot.toCinemaFilm(): CinemaFilm = CinemaFilm(
+    id = id,
+    title = getString("title").orEmpty(),
+    description = getString("description").orEmpty(),
+    posterUrl = getString("posterUrl").orEmpty(),
+    videoUrl = getString("videoUrl").orEmpty(),
+    year = getString("year").orEmpty(),
+    genre = getString("genre").orEmpty(),
+    order = (getLong("order") ?: 0L).toInt()
+)
+
 /** یک خواندن کامل از تب کشف. */
 data class DiscoverContent(
     val banners: List<DiscoverBanner> = emptyList(),
