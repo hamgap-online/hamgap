@@ -17,6 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import online.hamgap.app.data.DeepLinks
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
@@ -47,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,6 +98,9 @@ fun GroupInfoScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val gone by viewModel.gone.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
 
     var confirmLeave by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -162,10 +172,22 @@ fun GroupInfoScreen(
                     )
                     if (info.link.isNotBlank()) {
                         Spacer(Modifier.height(6.dp))
+                        // لینک عمومی: با یک ضربه کپی می‌شود تا کاربر برای دیگری بفرستد.
                         Text(
-                            text = "t.me/" + info.link,
+                            text = DeepLinks.shareUrl(info.link),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    clipboard.setText(AnnotatedString(DeepLinks.shareUrl(info.link)))
+                                    scope.launch {
+                                        snackbar.showSnackbar(
+                                            context.getString(R.string.link_copied)
+                                        )
+                                    }
+                                }
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
                         )
                     }
                     if (info.description.isNotBlank()) {
