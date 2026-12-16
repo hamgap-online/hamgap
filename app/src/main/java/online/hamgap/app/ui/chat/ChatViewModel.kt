@@ -23,6 +23,7 @@ import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.Errors
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.Message
+import online.hamgap.app.data.NetworkFailure
 import online.hamgap.app.data.UserProfile
 import online.hamgap.app.util.FilePicker
 import online.hamgap.app.util.VoiceWave
@@ -45,6 +46,14 @@ class ChatViewModel(
 ) : ViewModel() {
     private val chatRepository = ServiceLocator.chatRepository
     private val userRepository = ServiceLocator.userRepository
+
+    private companion object {
+        /** چند بار خودکار دوباره امتحان کن پیش از آنکه دکمه‌ی تلاش مجدد بیاید. */
+        const val AUTO_RETRIES = 2
+
+        /** فاصله‌ی تلاش‌ها؛ تلاش n‌ام n برابر صبر می‌کند (۳، ۶ ثانیه). */
+        const val AUTO_RETRY_DELAY_MS = 3_000L
+    }
 
     val myUid: String? get() = chatRepository.currentUid()
 
@@ -150,11 +159,15 @@ class ChatViewModel(
     }
 
     /**
-     * یک آپلود را اجرا می‌کند و درصدش را روی همان کارت می‌نویسد.
+     * یک آپلود را اجرا می‌کند و درصدش را روی همان کارت می‌نویسد؛ مثل واتساپ.
      *
-     * اگر آپلود شکست بخورد کارت برداشته نمی‌شود؛ همان‌جا می‌ماند با آیکن تلاش مجدد
-     * ([failed]) تا کاربر با یک ضربه دوباره بفرستد. فقط خطای برگشت‌ناپذیر (فایل
+     * اول خودش تلاش می‌کند: اگر اینترنت نبود، [AUTO_RETRIES] بار دیگر با فاصله امتحان
+     * می‌کند. اگر باز هم نشد، کارت برداشته نمی‌شود و همان‌جا می‌ماند با آیکن تلاش
+     * مجدد ([failed]) تا کاربر با یک ضربه دوباره بفرستد. فقط خطای برگشت‌ناپذیر (فایل
      * خوانده نشد یا خیلی بزرگ بود) کارت را برمی‌دارد.
+     *
+     * [block] خطای برگشت‌ناپذیر را به‌صورت متن برمی‌گرداند و خطای شبکه را
+     * [NetworkFailure] پرتاب می‌کند.
      */
     private fun runUpload(localId: String, block: suspend ((Float) -> Unit) -> String?) {
         viewModelScope.launch {
@@ -162,12 +175,26 @@ class ChatViewModel(
             var sent = false
             var permanent = false
             try {
-                val fatal = block { fraction -> setProgress(localId, fraction) }
-                if (fatal != null) {
-                    permanent = true
-                    _error.value = fatal
-                } else {
-                    sent = true
+                var attempt = 0
+                while (true) {
+                    try {
+                        val fatal = block { fraction -> setProgress(localId, fraction) }
+                        if (fatal != null) {
+                            permanent = true
+                            _error.value = fatal
+                        } else {
+                            sent = true
+                        }
+                        break
+                    } catch (failure: NetworkFailure) {
+                        if (attempt >= AUTO_RETRIES) {
+                            _error.value = failure.message
+                            break
+                        }
+                        attempt++
+                        setProgress(localId, 0f)
+                        delay(AUTO_RETRY_DELAY_MS * attempt)
+                    }
                 }
             } finally {
                 _uploading.value -= 1
@@ -181,6 +208,7 @@ class ChatViewModel(
                     retries.remove(localId)
                     dropPending(localId)
                 } else {
+                    // اینترنت نبود یا کار نیمه‌کاره ماند: کارت می‌ماند با تلاش مجدد.
                     updatePending(localId) { it.copy(failed = true, progress = 0f) }
                 }
             }
@@ -225,7 +253,7 @@ class ChatViewModel(
                 chatId, peerUid, peerName, image.bytes, image.width, image.height,
                 onProgress = onProgress
             ) { error -> _error.value = Errors.firestore(error) }
-                .exceptionOrNull()?.let { it.message ?: Errors.firestore(it) }
+                .fatalMessage()
         }
     }
 
@@ -267,7 +295,7 @@ class ChatViewModel(
                 chatId, peerUid, peerName, file.bytes, file.name, file.mime,
                 onProgress = onProgress
             ) { error -> _error.value = Errors.firestore(error) }
-                .exceptionOrNull()?.let { it.message ?: Errors.firestore(it) }
+                .fatalMessage()
         }
     }
 
@@ -302,7 +330,7 @@ class ChatViewModel(
                 chatId, peerUid, peerName, file.bytes, file.name, file.mime,
                 onProgress = onProgress
             ) { error -> _error.value = Errors.firestore(error) }
-                .exceptionOrNull()?.let { it.message ?: Errors.firestore(it) }
+                .fatalMessage()
         }
     }
 
@@ -340,7 +368,7 @@ class ChatViewModel(
                 chatId, peerUid, peerName, bytes, file.name, "audio/mp4",
                 info.durationMs, info.waveform, onProgress = onProgress
             ) { error -> _error.value = Errors.firestore(error) }
-                .exceptionOrNull()?.let { it.message ?: Errors.firestore(it) }
+                .fatalMessage()
         }
     }
 
@@ -353,4 +381,15 @@ class ChatViewModel(
             initializer { ChatViewModel(chatId, peerUid) }
         }
     }
+}
+
+/**
+ * نتیجه‌ی ارسال را برای [ChatViewModel.runUpload] آماده می‌کند: موفق یعنی `null`، خطای
+ * شبکه دوباره پرتاب می‌شود تا تلاش خودکار و دکمه‌ی تلاش مجدد کار کند، و هر خطای دیگر
+ * (فایل بزرگ، خراب، نبودن حساب) به‌صورت متنِ برگشت‌ناپذیر برمی‌گردد.
+ */
+private fun Result<Unit>.fatalMessage(): String? {
+    val failure = exceptionOrNull() ?: return null
+    if (failure is NetworkFailure) throw failure
+    return failure.message ?: Errors.firestore(failure)
 }

@@ -1278,22 +1278,38 @@ private fun UploadRing(
     size: Dp = 44.dp
 ) {
     val ringColor = if (failed) Color(0xFFE5484D) else tint
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.35f))
-            .clickable(enabled = failed, onClick = onRetry),
-        contentAlignment = Alignment.Center
-    ) {
-        if (failed) {
+    if (failed) {
+        // مثل واتساپ: به‌جای لودینگ، قرصی با آیکن و نوشته‌ی «تلاش مجدد» که با یک ضربه
+        // همان فایل را دوباره می‌فرستد.
+        Row(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(onClick = onRetry)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Icon(
                 imageVector = Icons.Filled.Refresh,
-                contentDescription = "تلاش مجدد",
-                tint = ringColor,
-                modifier = Modifier.size(size / 2)
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp)
             )
-        } else {
+            Text(
+                text = "تلاش مجدد",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White
+            )
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.35f)),
+            contentAlignment = Alignment.Center
+        ) {
             CircularProgressIndicator(
                 progress = { progress.coerceIn(0f, 1f) },
                 modifier = Modifier.size(size),

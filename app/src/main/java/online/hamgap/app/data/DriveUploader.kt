@@ -3,11 +3,21 @@ package online.hamgap.app.data
 import android.util.Base64
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
 /** What the bridge answers: a link for any file, plus an image link when it is a photo. */
 class UploadedFile(val url: String, val imageUrl: String?)
+
+/**
+ * اینترنت قطع یا ناپایدار بود و فایل به سرور نرسید. خطای موقت است: همان فایل بعداً
+ * بدون هیچ تغییری دوباره فرستاده می‌شود، پس صفحه‌ی چت به‌جای حذف کارت، دکمه‌ی
+ * «تلاش مجدد» نشان می‌دهد. پیامش فارسی است تا متن خام انگلیسی سیستم (مثل
+ * «Failed to connect to …») هرگز به کاربر نرسد.
+ */
+class NetworkFailure(cause: Throwable? = null) :
+    IOException("اینترنت وصل نیست یا ضعیف است. فایل نرفت؛ دکمه‌ی تلاش مجدد را بزن.", cause)
 
 /**
  * Uploads a photo or any other file to Google Drive through a tiny Apps Script
@@ -59,14 +69,27 @@ object DriveUploader {
 
             val target = target(force = false)
             try {
-                send(target, bytes, name, mime, onProgress)
+                sendOrFail(target, bytes, name, mime, onProgress)
             } catch (denied: BridgeUnauthorized) {
                 // رمز حساب عوض شده است؛ یک‌بار مقدار تازه را از Firestore بخوان.
                 StorageConfig.forget()
                 onProgress(0f)
-                send(target(force = true), bytes, name, mime, onProgress)
+                sendOrFail(target(force = true), bytes, name, mime, onProgress)
             }
         }
+
+    /** هر خطای ورودی/خروجی شبکه را به [NetworkFailure] فارسی تبدیل می‌کند. */
+    private fun sendOrFail(
+        target: StorageTarget,
+        bytes: ByteArray,
+        name: String,
+        mime: String,
+        onProgress: (Float) -> Unit
+    ): UploadedFile = try {
+        send(target, bytes, name, mime, onProgress)
+    } catch (error: IOException) {
+        throw NetworkFailure(error)
+    }
 
     /** حساب فعال، یا پل پیش‌فرض وقتی مدیری حسابی را فعال نکرده است. */
     private suspend fun target(force: Boolean): StorageTarget {
