@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -37,7 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Mood
@@ -126,6 +127,7 @@ fun MessageComposer(
     uploading: Boolean,
     onSendText: (String) -> Unit,
     onSendImage: (Uri) -> Unit,
+    onSendVideo: (Uri) -> Unit = {},
     onSendFile: (Uri) -> Unit,
     onSendVoice: (File) -> Unit,
     onError: (String) -> Unit,
@@ -170,8 +172,17 @@ fun MessageComposer(
         }
     }
 
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    // یک انتخابگر برای عکس و ویدیو با هم: گالری گوشی باز می‌شود و هرچه کاربر
+    // انتخاب کند (عکس یا ویدیو) سر راه خودش می‌رود.
+    val galleryPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
         if (uri != null) pickMeta(uri)?.let { pending = it }
+    }
+    fun openGallery() {
+        galleryPicker.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+        )
     }
     val documentPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -190,7 +201,11 @@ fun MessageComposer(
         emojiOpen = false
         if (text.isNotEmpty()) onSendText(text)
         attachment?.let { att ->
-            if (att.isImage) onSendImage(att.uri) else onSendFile(att.uri)
+            when {
+                att.isImage -> onSendImage(att.uri)
+                att.mime.startsWith("video/") -> onSendVideo(att.uri)
+                else -> onSendFile(att.uri)
+            }
         }
         // A short lock keeps a fast double tap from sending twice.
         scope.launch {
@@ -398,18 +413,11 @@ fun MessageComposer(
                     .navigationBarsPadding()
                     .padding(bottom = 12.dp)
             ) {
-                SheetOption(Icons.Outlined.Image, stringResource(R.string.photo)) {
+                SheetOption(Icons.Outlined.PhotoLibrary, stringResource(R.string.gallery)) {
                     attachOpen = false
                     scope.launch {
                         delay(220)
-                        imagePicker.launch("image/*")
-                    }
-                }
-                SheetOption(Icons.Outlined.Videocam, stringResource(R.string.video)) {
-                    attachOpen = false
-                    scope.launch {
-                        delay(220)
-                        documentPicker.launch(arrayOf("video/*"))
+                        openGallery()
                     }
                 }
                 SheetOption(Icons.Outlined.InsertDriveFile, stringResource(R.string.file)) {

@@ -253,6 +253,37 @@ class ChatRepository(
         )
     }
 
+    /** یک ویدیوی گالری؛ مثل فایل آپلود می‌شود ولی کارتش پخش‌کننده دارد. */
+    suspend fun sendVideo(
+        chatId: String,
+        peerUid: String,
+        peerName: String,
+        bytes: ByteArray,
+        fileName: String,
+        mime: String,
+        onProgress: (Float) -> Unit = {},
+        onFailure: (Throwable) -> Unit
+    ): Result<Unit> = runCatching {
+        require(bytes.isNotEmpty()) { "فایل خالی است" }
+        val name = fileName.ifBlank { "video-" + System.currentTimeMillis() + ".mp4" }
+        val uploaded = withContext(Dispatchers.IO) {
+            DriveUploader.upload(bytes, name, mime, onProgress).getOrThrow()
+        }
+        sendMessage(
+            chatId, peerUid, peerName,
+            message = mapOf(
+                "type" to Message.TYPE_VIDEO,
+                "text" to "",
+                "fileUrl" to uploaded.url,
+                "fileName" to name,
+                "fileSize" to bytes.size.toLong(),
+                "mime" to mime
+            ),
+            preview = "🎬 ویدیو",
+            onFailure = onFailure
+        )
+    }
+
     /** Sends any other attachment: a PDF, a zip, a voice note — the bridge keeps the name. */
     suspend fun sendFile(
         chatId: String,

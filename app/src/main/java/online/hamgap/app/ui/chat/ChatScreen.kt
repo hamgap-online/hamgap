@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.CallMade
 import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.PhoneMissed
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -71,6 +72,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.Canvas
@@ -82,6 +84,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.delay
+import online.hamgap.app.util.FileSaver
 import online.hamgap.app.util.VoicePlayer
 import online.hamgap.app.util.VoiceWave
 import online.hamgap.app.util.toPersianDigits
@@ -158,6 +161,7 @@ fun ChatScreen(
     val uploading by viewModel.uploading.collectAsStateWithLifecycle()
 
     var viewerUrl by remember { mutableStateOf<String?>(null) }
+    var videoUrl by remember { mutableStateOf<String?>(null) }
     // The composer floats above the messages, so the list needs that much extra room at the
     // bottom to be able to scroll the newest bubble out from under it.
     var composerHeightPx by remember { mutableStateOf(0) }
@@ -271,15 +275,10 @@ fun ChatScreen(
                                     is MsgRow -> MessageBubble(
                                         row = row,
                                         onOpenImage = { viewerUrl = it },
-                                        onOpenFile = { url ->
-                                            openLink(context, url) {
-                                                scope.launch {
-                                                    snackbarHostState.showSnackbar(
-                                                        context.getString(R.string.file_open_error)
-                                                    )
-                                                }
-                                            }
+                                        onOpenFile = { url, name ->
+                                            FileSaver.start(context, url, name)
                                         },
+                                        onOpenVideo = { url -> videoUrl = url },
                                         onCopy = { text ->
                                             clipboard.setText(AnnotatedString(text))
                                             scope.launch {
@@ -491,6 +490,7 @@ fun ChatScreen(
                 uploading = uploading > 0,
                 onSendText = { viewModel.send(it) },
                 onSendImage = { viewModel.sendImage(context.applicationContext, it) },
+                onSendVideo = { viewModel.sendVideo(context.applicationContext, it) },
                 onSendFile = { viewModel.sendAttachment(context.applicationContext, it) },
                 onSendVoice = { viewModel.sendVoice(it) },
                 onError = { message ->
@@ -519,6 +519,16 @@ fun ChatScreen(
     }
 
     viewerUrl?.let { ImageViewer(url = it, onDismiss = { viewerUrl = null }) }
+
+    // ویدیو داخل خود اپ پخش می‌شود، نه در مرورگر یا اپ دیگر.
+    videoUrl?.let { url ->
+        VideoPlayerScreen(url = url, onDismiss = { videoUrl = null })
+    }
+
+    // دانلود فایل داخل اپ: حلقه‌ی دایره‌ای با درصد، و در پایان «باز کردن» و «پوشه».
+    FileSaver.state?.let { download ->
+        DownloadDialog(download = download, onClose = { FileSaver.clear() })
+    }
 
     DisposableEffect(Unit) {
         onDispose { VoicePlayer.stop() }
@@ -557,7 +567,8 @@ private fun DaySeparator(label: String) {
 private fun MessageBubble(
     row: MsgRow,
     onOpenImage: (String) -> Unit,
-    onOpenFile: (String) -> Unit,
+    onOpenFile: (String, String) -> Unit,
+    onOpenVideo: (String) -> Unit = {},
     onCopy: (String) -> Unit,
     onRetry: (String) -> Unit,
     onCallBack: () -> Unit
@@ -601,6 +612,8 @@ private fun MessageBubble(
     ) {
         if (message.isImage) {
             ImageBubble(row, shape, onOpenImage, onRetry)
+        } else if (message.isVideo) {
+            VideoBubble(row, shape, onOpenVideo, onRetry)
         } else if (message.isVoice) {
             VoiceBubble(row, shape, onOpenFile, onRetry)
         } else if (message.isFile) {
@@ -839,7 +852,7 @@ private fun ImageBubble(
 private fun FileBubble(
     row: MsgRow,
     shape: RoundedCornerShape,
-    onOpen: (String) -> Unit,
+    onOpen: (String, String) -> Unit,
     onRetry: (String) -> Unit
 ) {
     val message = row.message
@@ -861,7 +874,7 @@ private fun FileBubble(
             .clip(shape)
             .then(background)
             // فایل در حال ارسال هنوز لینکی ندارد؛ باز کردنش کاری نمی‌کند.
-            .clickable(enabled = !message.pending) { onOpen(url) }
+            .clickable(enabled = !message.pending) { onOpen(url, message.fileName) }
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -927,7 +940,7 @@ private fun FileBubble(
 private fun VoiceBubble(
     row: MsgRow,
     shape: RoundedCornerShape,
-    onOpenExternal: (String) -> Unit,
+    onOpenExternal: (String, String) -> Unit,
     onRetry: (String) -> Unit
 ) {
     val message = row.message
@@ -985,7 +998,7 @@ private fun VoiceBubble(
                     .clip(CircleShape)
                     .background(textColor.copy(alpha = if (mine) 0.22f else 0.14f))
                     .clickable(enabled = !message.pending) {
-                        if (url.isBlank()) onOpenExternal(url)
+                        if (url.isBlank()) onOpenExternal(url, message.fileName)
                         else VoicePlayer.toggle(id, url, totalMs, message.fileName)
                     },
                 contentAlignment = Alignment.Center
@@ -1110,6 +1123,146 @@ private fun openLink(context: Context, url: String, onError: () -> Unit) {
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }.onFailure { onError() }
+}
+
+/** کارت ویدیو: قاب سیاه با دکمه‌ی پخش؛ با یک ضربه داخل خود اپ پخش می‌شود. */
+@Composable
+private fun VideoBubble(
+    row: MsgRow,
+    shape: RoundedCornerShape,
+    onOpen: (String) -> Unit,
+    onRetry: (String) -> Unit
+) {
+    val message = row.message
+    val colors = LocalChatColors.current
+    val mine = row.mine
+    val textColor = if (mine) colors.onBubbleMine else colors.onBubbleOther
+    val metaColor = textColor.copy(alpha = 0.7f)
+    val url = message.fileUrl.orEmpty()
+
+    Box(
+        modifier = Modifier
+            .width(240.dp)
+            .aspectRatio(16f / 9f)
+            .clip(shape)
+            .background(Color.Black.copy(alpha = 0.78f))
+            .clickable(enabled = !message.pending) { onOpen(url) }
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.45f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.PlayArrow,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(6.dp)
+                .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 7.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = message.createdAt.formatMessageTime(),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White
+            )
+            if (mine) {
+                Spacer(Modifier.width(4.dp))
+                StatusIcon(row.status, Color.White, colors.tickSeen)
+            }
+        }
+        if (message.pending) {
+            Box(modifier = Modifier.align(Alignment.Center)) {
+                UploadRing(
+                    progress = message.progress,
+                    failed = message.failed,
+                    onRetry = { onRetry(message.id) },
+                    size = 56.dp
+                )
+            }
+        }
+        if (message.pending && !message.failed) {
+            // دکمه‌ی پخش وسط کار نمی‌کند تا کاربر با حلقه‌ی ارسال اشتباه نگیرد.
+            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.25f)))
+        }
+    }
+}
+
+/**
+ * پنجره‌ی دانلود فایل: درصد، و در پایان «باز کردن» فایل یا «پوشه»ی دانلودها.
+ * فایل روی خود گوشی ذخیره می‌شود، پس دیگر لازم نیست به کروم یا Drive برود.
+ */
+@Composable
+private fun DownloadDialog(download: FileSaver.Download, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val title = when {
+        download.failed -> stringResource(R.string.download_failed)
+        download.done -> stringResource(R.string.download_saved)
+        else -> stringResource(R.string.downloading)
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = {
+            Column {
+                Text(
+                    text = download.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(10.dp))
+                when {
+                    download.failed -> Text(
+                        text = stringResource(R.string.download_failed_hint),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    download.done -> Text(
+                        text = download.folder,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    else -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            progress = { download.progress },
+                            modifier = Modifier.size(38.dp),
+                            strokeWidth = 3.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(text = "${(download.progress * 100).toInt()}%")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            when {
+                download.done -> TextButton(onClick = {
+                    download.uri?.let { FileSaver.open(context, it) }
+                    onClose()
+                }) { Text(stringResource(R.string.open_file)) }
+                download.failed -> TextButton(onClick = onClose) { Text(stringResource(R.string.ok)) }
+                else -> TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) }
+            }
+        },
+        dismissButton = if (download.done) {
+            {
+                TextButton(onClick = {
+                    FileSaver.openFolder(context)
+                    onClose()
+                }) { Text(stringResource(R.string.download_folder)) }
+            }
+        } else null
+    )
 }
 
 /**

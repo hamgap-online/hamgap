@@ -52,7 +52,7 @@ service cloud.firestore {
       let d = request.resource.data;
       return d.senderId == uid()
         && d.createdAt is timestamp
-        && d.type in ['text', 'image', 'file', 'voice', 'call']
+        && d.type in ['text', 'image', 'file', 'voice', 'call', 'video']
         && (d.type != 'text'
             || (d.text is string && d.text.size() > 0 && d.text.size() <= 10000))
         && (d.type != 'image'
@@ -65,6 +65,7 @@ service cloud.firestore {
                     || (d.imageHeight is int && d.imageHeight >= 0))))
         && (d.type != 'file' || attachmentOk(d))
         && (d.type != 'voice' || attachmentOk(d))
+        && (d.type != 'video' || attachmentOk(d))
         // ردیف تماس: فقط وضعیت و مدت، بدون هیچ متن یا فایلی. مدت حداکثر ۲۴ ساعت است
         // تا کسی نتواند عدد بی‌معنی بنویسد.
         && (d.type != 'call'

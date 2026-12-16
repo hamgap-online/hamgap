@@ -271,6 +271,41 @@ class ChatViewModel(
         }
     }
 
+    /** ویدیوی انتخاب‌شده از گالری؛ مثل فایل می‌رود ولی کارتش پخش‌کننده دارد. */
+    fun sendVideo(context: Context, uri: Uri) {
+        val mime = context.contentResolver.getType(uri).orEmpty().ifBlank { "video/mp4" }
+        val meta = runCatching { FilePicker.describe(context, uri) }.getOrNull()
+        val localId = addPending(
+            Message(
+                senderId = myUid.orEmpty(),
+                type = Message.TYPE_VIDEO,
+                fileUrl = uri.toString(),
+                fileName = meta?.name.orEmpty(),
+                fileSize = meta?.size?.coerceAtLeast(0L) ?: 0L,
+                mime = mime
+            )
+        )
+        retries[localId] = { uploadVideo(localId, context, uri) }
+        uploadVideo(localId, context, uri)
+    }
+
+    private fun uploadVideo(localId: String, context: Context, uri: Uri) {
+        runUpload(localId) { onProgress ->
+            val file = withContext(Dispatchers.IO) { FilePicker.read(context, uri) }
+                .getOrElse { return@runUpload it.message ?: FilePicker.READ_FAILED }
+            if (file.bytes.size > FilePicker.MAX_BYTES) return@runUpload FilePicker.TOO_LARGE
+            updatePending(localId) {
+                it.copy(fileName = file.name, fileSize = file.bytes.size.toLong(), mime = file.mime)
+            }
+            val peerName = peer.value?.displayName.orEmpty()
+            chatRepository.sendVideo(
+                chatId, peerUid, peerName, file.bytes, file.name, file.mime,
+                onProgress = onProgress
+            ) { error -> _error.value = Errors.firestore(error) }
+                .exceptionOrNull()?.let { it.message ?: Errors.firestore(it) }
+        }
+    }
+
     /** A recorded voice note goes through the same upload path as any other file. */
     fun sendVoice(file: File) {
         val localId = addPending(
