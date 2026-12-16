@@ -114,9 +114,13 @@ class ChatViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUi())
 
     val peer: StateFlow<UserProfile?> =
-        if (peerUid.isBlank() || peerUid == Routes.NO_PEER) flowOf(null)
-        else userRepository.observeProfile(peerUid)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        if (peerUid.isBlank() || peerUid == Routes.NO_PEER) {
+            flowOf<UserProfile?>(null)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        } else {
+            userRepository.observeProfile(peerUid)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        }
 
     /** در کانال فقط سازنده و مدیرها می‌نویسند؛ در گروه و دونفره همه. */
     val canPost: StateFlow<Boolean> = chat.map { it == null || it.canPost(myUid) }
