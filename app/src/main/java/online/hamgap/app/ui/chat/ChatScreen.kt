@@ -1250,7 +1250,7 @@ private fun DownloadDialog(download: FileSaver.Download, onClose: () -> Unit) {
                     download.uri?.let { FileSaver.open(context, it) }
                     onClose()
                 }) { Text(stringResource(R.string.open_file)) }
-                download.failed -> TextButton(onClick = onClose) { Text(stringResource(R.string.ok)) }
+                download.failed -> TextButton(onClick = onClose) { Text(stringResource(R.string.ok_button)) }
                 else -> TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) }
             }
         },

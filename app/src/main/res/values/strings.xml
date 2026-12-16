@@ -251,6 +251,5 @@
     <string name="download_failed_hint">اینترنت را بررسی کن و دوباره روی فایل بزن.</string>
     <string name="download_folder">پوشه</string>
     <string name="open_file">باز کردن</string>
-    <string name="ok">باشه</string>
-    <string name="cancel">لغو</string>
+    <string name="ok_button">باشه</string>
 </resources>
