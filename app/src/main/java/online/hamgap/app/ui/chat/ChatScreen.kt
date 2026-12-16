@@ -53,8 +53,9 @@ import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Phone
-import androidx.compose.material.icons.outlined.PhoneInTalk
-import androidx.compose.material.icons.outlined.PhoneMissed
+import androidx.compose.material.icons.filled.CallMade
+import androidx.compose.material.icons.filled.CallReceived
+import androidx.compose.material.icons.filled.PhoneMissed
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -108,6 +109,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -583,7 +585,7 @@ private fun MessageBubble(
     val metaColor = textColor.copy(alpha = 0.7f)
 
     if (message.isCall) {
-        CallLogRow(row = row, onCallBack = onCallBack)
+        CallLogRow(row = row, shape = shape, onCallBack = onCallBack)
         return
     }
 
@@ -646,58 +648,104 @@ private fun MessageBubble(
 }
 
 /**
- * ردیف تماس، مثل واتساپ: وسط گفت‌وگو، بدون حباب، با آیکن و مدت تماس.
+ * کارت تماس، مثل واتساپ و هم‌اندازه‌ی کارت ویس.
  *
- * یک ردیف برای هر تماس؛ طرف مقابل همان ردیف را می‌بیند و اگر تماس را از دست داده
- * باشد متن «برای تماس دوباره بزن» با یک ضربه دوباره زنگ می‌زند.
+ * همان حباب گفت‌وگو است (رنگ و گوشه‌های خودش، سمت خودش) با آیکن گوشی و جهت تماس،
+ * عنوان و مدت. تماس بی‌پاسخِ ورودی آیکن سرخ و «برای تماس دوباره بزن» می‌گیرد و با
+ * یک ضربه دوباره زنگ می‌زند.
  */
 @Composable
-private fun CallLogRow(row: MsgRow, onCallBack: () -> Unit) {
+private fun CallLogRow(row: MsgRow, shape: RoundedCornerShape, onCallBack: () -> Unit) {
     val message = row.message
     val colors = LocalChatColors.current
+    val mine = row.mine
     val answered = message.callStatus == Message.CALL_ANSWERED
-    val missed = !answered && !row.mine
-    val accent = if (missed) MaterialTheme.colorScheme.error else colors.onBubbleOther
+    val missed = !answered && !mine
 
-    val label = when {
-        answered -> "تماس صوتی · " + callDuration(message.durationMs)
-        missed -> "تماس صوتی بی‌پاسخ · برای تماس دوباره بزن"
-        else -> "تماس صوتی بی‌پاسخ"
+    val textColor = if (mine) colors.onBubbleMine else colors.onBubbleOther
+    val metaColor = textColor.copy(alpha = 0.7f)
+    val accent = if (missed) MaterialTheme.colorScheme.error else textColor
+
+    val title = if (missed) "تماس صوتی بی‌پاسخ" else "تماس صوتی"
+    val subtitle = when {
+        answered -> callDuration(message.durationMs)
+        missed -> "برای تماس دوباره بزن"
+        else -> "بی‌پاسخ"
+    }
+    val icon = when {
+        missed -> Icons.Filled.PhoneMissed
+        mine -> Icons.Filled.CallMade
+        else -> Icons.Filled.CallReceived
+    }
+
+    val background = if (mine) {
+        Modifier.background(Brush.linearGradient(listOf(colors.bubbleMineStart, colors.bubbleMineEnd)))
+    } else {
+        Modifier.background(colors.bubbleOther)
     }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.Center
+            .padding(top = if (row.firstInGroup) 8.dp else 2.dp),
+        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
     ) {
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = colors.bubbleOther.copy(alpha = 0.75f),
-            modifier = Modifier.clickable(enabled = !answered, onClick = onCallBack)
+        Column(
+            modifier = Modifier
+                .width(250.dp)
+                .clip(shape)
+                .then(background)
+                .clickable(enabled = !answered, onClick = onCallBack)
+                .padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 5.dp)
         ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(textColor.copy(alpha = if (mine) 0.22f else 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = metaColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 54.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = if (answered) Icons.Outlined.PhoneInTalk else Icons.Outlined.PhoneMissed,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = accent
-                )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.weight(1f))
                 Text(
                     text = message.createdAt.formatMessageTime(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = colors.onBubbleOther.copy(alpha = 0.6f)
+                    color = metaColor
                 )
+                if (mine) {
+                    Spacer(Modifier.width(4.dp))
+                    StatusIcon(row.status, metaColor, colors.tickSeen)
+                }
             }
         }
     }
