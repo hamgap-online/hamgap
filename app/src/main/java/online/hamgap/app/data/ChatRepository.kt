@@ -2,6 +2,7 @@ package online.hamgap.app.data
 
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -329,6 +330,64 @@ class ChatRepository(
     suspend fun deleteChatForMe(chatId: String): Result<Unit> = runCatching {
         val uid = currentUid() ?: error("وارد حساب نشده‌ای")
         summaryRef(uid, chatId).delete().await()
+    }
+
+    /**
+     * پیام خودم را برای هر دو طرف پاک می‌کند («حذف برای همه»).
+     *
+     * قواعد Firestore فقط به فرستنده اجازه‌ی حذف می‌دهند؛ پیام طرف مقابل تغییرناپذیر
+     * است و برای آن فقط حذف محلی روی همین گوشی کار می‌کند. پیش‌نمایش فهرست
+     * گفت‌وگوها هم بعد از حذف با آخرین پیام هماهنگ می‌شود تا متن پاک‌شده نمانَد.
+     */
+    suspend fun deleteMessage(chatId: String, messageId: String): Result<Unit> = runCatching {
+        currentUid() ?: error("وارد حساب نشده‌ای")
+        val chatRef = firestore.collection(CHATS).document(chatId)
+        chatRef.collection(MESSAGES).document(messageId).delete().await()
+        // هماهنگ‌کردن پیش‌نمایش خطا را به کاربر نشان نمی‌دهد؛ خود حذف انجام شده است.
+        runCatching { refreshPreview(chatRef) }
+    }
+
+    /** متن پیش‌نمایش فهرست گفت‌وگوها را با آخرین پیام باقی‌مانده یکی می‌کند. */
+    private suspend fun refreshPreview(chatRef: DocumentReference) {
+        val members = (chatRef.get().await().get("memberIds") as? List<*>)
+            ?.mapNotNull { it as? String }
+            .orEmpty()
+        if (members.isEmpty()) return
+        val newest = chatRef.collection(MESSAGES)
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .limit(1)
+            .get()
+            .await()
+            .documents
+            .firstOrNull()
+        val preview = when {
+            newest == null -> ""
+            newest.getString("text").orEmpty().isNotBlank() -> newest.getString("text").orEmpty()
+            newest.getString("type") == Message.TYPE_IMAGE -> "عکس"
+            newest.getString("type") == Message.TYPE_VIDEO -> "ویدئو"
+            newest.getString("type") == Message.TYPE_VOICE -> "پیام صوتی"
+            newest.getString("type") == Message.TYPE_CALL -> "تماس صوتی"
+            else -> "فایل"
+        }
+        val sender = newest?.getString("senderId").orEmpty()
+        val at = newest?.getTimestamp("createdAt")
+        val batch = firestore.batch()
+        batch.update(
+            chatRef,
+            mapOf(
+                "lastText" to preview,
+                "lastSenderId" to sender,
+                "updatedAt" to (at ?: Timestamp.now())
+            )
+        )
+        members.forEach { member ->
+            batch.set(
+                summaryRef(member, chatRef.id),
+                mapOf("lastText" to preview, "lastSenderId" to sender),
+                SetOptions.merge()
+            )
+        }
+        batch.commit().await()
     }
 
     private fun sendMessage(

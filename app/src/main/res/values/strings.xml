@@ -284,4 +284,17 @@
     <string name="cinema_mine_empty_hint">هر فیلمی را که باز کنی، همین‌جا می‌ماند تا بعد ادامه‌اش را ببینی.</string>
     <string name="cinema_no_result">فیلمی پیدا نشد</string>
     <string name="cinema_no_result_hint">نام دیگری را امتحان کن یا جست‌وجو را ببند.</string>
+    <!-- منوی پیام (نگه‌داشتن انگشت روی پیام) -->
+    <string name="msg_open">باز کردن</string>
+    <string name="msg_play">پخش</string>
+    <string name="msg_save">ذخیره در گوشی</string>
+    <string name="msg_share">اشتراک‌گذاری</string>
+    <string name="msg_copy_link">کپی لینک</string>
+    <string name="msg_delete">حذف</string>
+    <string name="msg_hide">حذف از این گوشی</string>
+    <string name="msg_voice">پیام صوتی</string>
+    <string name="msg_delete_title">حذف پیام؟</string>
+    <string name="msg_delete_body">این پیام برای هر دو طرف پاک می‌شود.</string>
+    <string name="msg_hide_title">حذف از این گوشی؟</string>
+    <string name="msg_hide_body">این پیام فقط از گوشی تو پاک می‌شود؛ برای طرف مقابل می‌ماند.</string>
 </resources>

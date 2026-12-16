@@ -58,3 +58,24 @@ fun writeCinemaWatched(context: Context, ids: List<String>) {
         .putString(KEY_CINEMA_WATCHED, ids.joinToString("\n"))
         .apply()
 }
+
+private const val KEY_HIDDEN_MESSAGES = "hidden_messages_"
+
+/**
+ * پیام‌هایی که کاربر فقط روی همین گوشی پنهان کرده است.
+ *
+ * پیام دیگران در Firestore تغییرناپذیر است، پس «حذف» برای آن‌ها فقط محلی است و
+ * شناسه‌شان همین‌جا می‌ماند تا دوباره در چت دیده نشوند.
+ */
+fun readHiddenMessages(context: Context, chatId: String): Set<String> =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getStringSet(KEY_HIDDEN_MESSAGES + chatId, emptySet())
+        .orEmpty()
+        .toSet()
+
+fun writeHiddenMessages(context: Context, chatId: String, ids: Set<String>) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putStringSet(KEY_HIDDEN_MESSAGES + chatId, ids)
+        .apply()
+}

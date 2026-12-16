@@ -50,6 +50,86 @@ object FileSaver {
         state = null
     }
 
+    /**
+     * اشتراک‌گذاری: فایل اول در حافظه‌ی خود اپ گرفته می‌شود، بعد منوی اشتراک‌گذاری
+     * گوشی با همان فایل باز می‌شود؛ درست مثل بقیه‌ی اپ‌ها که خود فایل را می‌فرستند،
+     * نه فقط لینکش.
+     */
+    var sharing by mutableStateOf<Download?>(null)
+        private set
+
+    fun clearSharing() {
+        sharing = null
+    }
+
+    /** فایل لینک‌دار را می‌گیرد و منوی اشتراک‌گذاری را باز می‌کند. */
+    fun share(context: Context, url: String, name: String) {
+        if (url.isBlank()) return
+        val app = context.applicationContext
+        val safeName = name.ifBlank { nameFromUrl(url) }
+        val running = sharing
+        if (running != null && running.name == safeName && !running.failed) return
+        sharing = Download(name = safeName)
+        scope.launch {
+            var last = 0f
+            val result = runCatching {
+                val bytes = withContext(Dispatchers.IO) {
+                    fetch(url) { fraction ->
+                        if (fraction - last >= 0.01f || fraction >= 1f) {
+                            last = fraction
+                            sharing = sharing?.copy(progress = fraction)
+                        }
+                    }
+                }
+                withContext(Dispatchers.IO) { forShare(app, safeName, bytes) }
+            }
+            val file = result.getOrNull()
+            if (file == null) {
+                sharing = Download(name = safeName, failed = true)
+            } else {
+                sharing = null
+                sendFile(app, file, safeName)
+            }
+        }
+    }
+
+    /** متن یا لینک را با منوی اشتراک‌گذاری گوشی می‌فرستد. */
+    fun shareText(context: Context, text: String) {
+        if (text.isBlank()) return
+        val intent = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, text)
+        chooser(context, intent)
+    }
+
+    private fun chooser(context: Context, intent: Intent) {
+        runCatching {
+            context.startActivity(
+                Intent.createChooser(intent, null)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+
+    private fun sendFile(context: Context, file: File, name: String) {
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
+        val intent = Intent(Intent.ACTION_SEND)
+            .setType(guessMime(name))
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        chooser(context, intent)
+    }
+
+    /** فایل را برای اشتراک‌گذاری در حافظه‌ی خود اپ می‌نویسد؛ هر بار فقط یک فایل می‌ماند. */
+    private fun forShare(context: Context, name: String, bytes: ByteArray): File {
+        val dir = File(context.filesDir, "share")
+        dir.listFiles()?.forEach { old -> old.delete() }
+        dir.mkdirs()
+        val file = File(dir, name)
+        file.writeBytes(bytes)
+        return file
+    }
+
     /** دانلود را شروع می‌کند؛ اگر همین فایل در حال دانلود باشد دوباره شروع نمی‌شود. */
     fun start(context: Context, url: String, name: String) {
         val running = state

@@ -46,6 +46,11 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -60,8 +65,6 @@ import androidx.compose.material.icons.filled.PhoneMissed
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -162,6 +165,9 @@ fun ChatScreen(
 
     var viewerUrl by remember { mutableStateOf<String?>(null) }
     var videoUrl by remember { mutableStateOf<String?>(null) }
+    // منوی پیام و تأیید حذف: با نگه‌داشتن انگشت روی هر پیام پر می‌شوند.
+    var actionRow by remember { mutableStateOf<MsgRow?>(null) }
+    var deleteRow by remember { mutableStateOf<MsgRow?>(null) }
     // The composer floats above the messages, so the list needs that much extra room at the
     // bottom to be able to scroll the newest bubble out from under it.
     var composerHeightPx by remember { mutableStateOf(0) }
@@ -279,14 +285,7 @@ fun ChatScreen(
                                             FileSaver.start(context, url, name)
                                         },
                                         onOpenVideo = { url -> videoUrl = url },
-                                        onCopy = { text ->
-                                            clipboard.setText(AnnotatedString(text))
-                                            scope.launch {
-                                                snackbarHostState.showSnackbar(
-                                                    context.getString(R.string.copied)
-                                                )
-                                            }
-                                        },
+                                        onLongPress = { row -> actionRow = row },
                                         // ردیف تماس بی‌پاسخ با یک ضربه دوباره زنگ می‌زند.
                                         onRetry = viewModel::retry,
                                         onCallBack = {
@@ -518,6 +517,123 @@ fun ChatScreen(
         }
     }
 
+    // منوی پیام: با نگه‌داشتن انگشت روی هر پیام (متن، عکس، ویدیو، ویس یا فایل)
+    // گزینه‌ها از پایین باز می‌شوند؛ همان چیزی که در بقیه‌ی پیام‌رسان‌ها هست.
+    actionRow?.let { row ->
+        val message = row.message
+        val link = if (message.isImage) message.imageUrl.orEmpty() else message.fileUrl.orEmpty()
+        val name = when {
+            message.isFile || message.isVoice ->
+                message.fileName.ifBlank { FileSaver.nameFromUrl(link) }
+            message.isVideo -> message.fileName.ifBlank { "hamgap-video.mp4" }
+            else -> "hamgap-photo.jpg"
+        }
+        val labelCopy = stringResource(R.string.copy)
+        val labelCopyLink = stringResource(R.string.msg_copy_link)
+        val labelOpen = stringResource(R.string.msg_open)
+        val labelPlay = stringResource(R.string.msg_play)
+        val labelSave = stringResource(R.string.msg_save)
+        val labelShare = stringResource(R.string.msg_share)
+        val labelRemove = stringResource(if (row.mine) R.string.msg_delete else R.string.msg_hide)
+        val close = { actionRow = null }
+
+        fun copy(value: String) {
+            clipboard.setText(AnnotatedString(value))
+            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.copied)) }
+            close()
+        }
+
+        val actions = buildList {
+            if (message.text.isNotBlank()) {
+                add(MessageAction(labelCopy, Icons.Outlined.ContentCopy) { copy(message.text) })
+            }
+            if (link.isNotBlank()) {
+                when {
+                    message.isVideo -> add(
+                        MessageAction(labelPlay, Icons.Filled.PlayArrow) {
+                            close()
+                            videoUrl = link
+                        }
+                    )
+                    message.isVoice -> add(
+                        MessageAction(labelPlay, Icons.Filled.PlayArrow) {
+                            close()
+                            VoicePlayer.toggle(message.id, link, message.durationMs, name)
+                        }
+                    )
+                    else -> add(
+                        MessageAction(labelOpen, Icons.Outlined.OpenInFull) {
+                            close()
+                            if (message.isImage) viewerUrl = link
+                            else FileSaver.start(context, link, name)
+                        }
+                    )
+                }
+                add(
+                    MessageAction(labelSave, Icons.Outlined.FileDownload) {
+                        close()
+                        FileSaver.start(context, link, name)
+                    }
+                )
+                add(
+                    MessageAction(labelShare, Icons.Outlined.Share) {
+                        close()
+                        FileSaver.share(context, link, name)
+                    }
+                )
+                add(MessageAction(labelCopyLink, Icons.Outlined.Link) { copy(link) })
+            }
+            add(
+                MessageAction(
+                    label = labelRemove,
+                    icon = Icons.Outlined.DeleteOutline,
+                    destructive = true
+                ) {
+                    close()
+                    deleteRow = row
+                }
+            )
+        }
+
+        MessageActionSheet(
+            preview = messagePreview(message),
+            actions = actions,
+            onDismiss = close
+        )
+    }
+
+    deleteRow?.let { row ->
+        val mine = row.mine
+        AlertDialog(
+            onDismissRequest = { deleteRow = null },
+            title = {
+                Text(stringResource(if (mine) R.string.msg_delete_title else R.string.msg_hide_title))
+            },
+            text = {
+                Text(stringResource(if (mine) R.string.msg_delete_body else R.string.msg_hide_body))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleteRow = null
+                        if (mine) viewModel.deleteMessage(row.message.id)
+                        else viewModel.hideMessage(row.message.id)
+                    }
+                ) {
+                    Text(
+                        text = stringResource(R.string.delete),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteRow = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
     viewerUrl?.let { ImageViewer(url = it, onDismiss = { viewerUrl = null }) }
 
     // ویدیو داخل خود اپ پخش می‌شود، نه در مرورگر یا اپ دیگر.
@@ -530,6 +646,11 @@ fun ChatScreen(
         DownloadDialog(download = download, onClose = { FileSaver.clear() })
     }
 
+    // اشتراک‌گذاری: تا فایل آماده شود همان پنجره‌ی درصد نشان داده می‌شود.
+    FileSaver.sharing?.let { download ->
+        DownloadDialog(download = download, onClose = { FileSaver.clearSharing() })
+    }
+
     DisposableEffect(Unit) {
         onDispose { VoicePlayer.stop() }
     }
@@ -540,6 +661,17 @@ fun ChatScreen(
             VoicePlayer.clearFailure()
         }
     }
+}
+
+/** سرنوشت پیام در بالای منوی پیام: متنش یا نام نوعش. */
+@Composable
+private fun messagePreview(message: Message): String = when {
+    message.text.isNotBlank() -> message.text
+    message.isImage -> stringResource(R.string.photo)
+    message.isVideo -> stringResource(R.string.video)
+    message.isVoice -> stringResource(R.string.msg_voice)
+    message.isFile -> message.fileName.ifBlank { stringResource(R.string.file) }
+    else -> stringResource(R.string.chat)
 }
 
 @Composable
@@ -569,7 +701,7 @@ private fun MessageBubble(
     onOpenImage: (String) -> Unit,
     onOpenFile: (String, String) -> Unit,
     onOpenVideo: (String) -> Unit = {},
-    onCopy: (String) -> Unit,
+    onLongPress: (MsgRow) -> Unit,
     onRetry: (String) -> Unit,
     onCallBack: () -> Unit
 ) {
@@ -611,20 +743,19 @@ private fun MessageBubble(
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
     ) {
         if (message.isImage) {
-            ImageBubble(row, shape, onOpenImage, onRetry)
+            ImageBubble(row, shape, onOpenImage, onRetry, onLongPress = { onLongPress(row) })
         } else if (message.isVideo) {
-            VideoBubble(row, shape, onOpenVideo, onRetry)
+            VideoBubble(row, shape, onOpenVideo, onRetry, onLongPress = { onLongPress(row) })
         } else if (message.isVoice) {
-            VoiceBubble(row, shape, onOpenFile, onRetry)
+            VoiceBubble(row, shape, onOpenFile, onRetry, onLongPress = { onLongPress(row) })
         } else if (message.isFile) {
-            FileBubble(row, shape, onOpenFile, onRetry)
+            FileBubble(row, shape, onOpenFile, onRetry, onLongPress = { onLongPress(row) })
         } else {
-            var menu by remember { mutableStateOf(false) }
             Box {
                 Column(
                     modifier = bubbleModifier
                         .widthIn(max = 300.dp)
-                        .combinedClickable(onClick = {}, onLongClick = { menu = true })
+                        .combinedClickable(onClick = {}, onLongClick = { onLongPress(row) })
                         .padding(start = 12.dp, end = 12.dp, top = 7.dp, bottom = 5.dp)
                 ) {
                     Text(
@@ -648,16 +779,6 @@ private fun MessageBubble(
                             StatusIcon(row.status, metaColor, colors.tickSeen)
                         }
                     }
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.copy)) },
-                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
-                        onClick = {
-                            menu = false
-                            onCopy(message.text)
-                        }
-                    )
                 }
             }
         }
@@ -776,12 +897,14 @@ private fun callDuration(ms: Long): String {
     return if (minutes > 0) "%d:%02d".format(minutes, seconds) else "$total ثانیه"
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ImageBubble(
     row: MsgRow,
     shape: RoundedCornerShape,
     onOpenImage: (String) -> Unit,
-    onRetry: (String) -> Unit
+    onRetry: (String) -> Unit,
+    onLongPress: () -> Unit
 ) {
     val message = row.message
     val colors = LocalChatColors.current
@@ -802,7 +925,11 @@ private fun ImageBubble(
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             // عکس در حال ارسال از حافظه‌ی گوشی می‌آید، پس هنوز لینک بازکردن ندارد.
-            .clickable(enabled = !message.pending) { onOpenImage(url) }
+            .combinedClickable(
+                enabled = !message.pending,
+                onClick = { onOpenImage(url) },
+                onLongClick = onLongPress
+            )
     ) {
         AsyncImage(
             model = request,
@@ -848,12 +975,14 @@ private fun ImageBubble(
 }
 
 /** A card for any attachment: icon, real file name, size and the usual time + ticks. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FileBubble(
     row: MsgRow,
     shape: RoundedCornerShape,
     onOpen: (String, String) -> Unit,
-    onRetry: (String) -> Unit
+    onRetry: (String) -> Unit,
+    onLongPress: () -> Unit
 ) {
     val message = row.message
     val colors = LocalChatColors.current
@@ -874,7 +1003,11 @@ private fun FileBubble(
             .clip(shape)
             .then(background)
             // فایل در حال ارسال هنوز لینکی ندارد؛ باز کردنش کاری نمی‌کند.
-            .clickable(enabled = !message.pending) { onOpen(url, message.fileName) }
+            .combinedClickable(
+                enabled = !message.pending,
+                onClick = { onOpen(url, message.fileName) },
+                onLongClick = onLongPress
+            )
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -936,12 +1069,14 @@ private fun FileBubble(
 
 
 /** Telegram-style voice card: round play button, waveform you can tap to seek, time and ticks. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VoiceBubble(
     row: MsgRow,
     shape: RoundedCornerShape,
     onOpenExternal: (String, String) -> Unit,
-    onRetry: (String) -> Unit
+    onRetry: (String) -> Unit,
+    onLongPress: () -> Unit
 ) {
     val message = row.message
     val colors = LocalChatColors.current
@@ -989,6 +1124,8 @@ private fun VoiceBubble(
             .width(250.dp)
             .clip(shape)
             .then(background)
+            // نگه‌داشتن انگشت روی کارت ویس، همان منوی پیام را باز می‌کند.
+            .combinedClickable(onClick = {}, onLongClick = onLongPress)
             .padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 5.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1034,6 +1171,7 @@ private fun VoiceBubble(
                     progress = progress,
                     playedColor = textColor,
                     idleColor = textColor.copy(alpha = 0.38f),
+                    onLongPress = onLongPress,
                     onSeek = { fraction ->
                         if (active) VoicePlayer.seekTo(fraction)
                         else if (url.isNotBlank()) VoicePlayer.toggle(id, url, totalMs, message.fileName)
@@ -1071,6 +1209,7 @@ private fun WaveBars(
     progress: Float,
     playedColor: Color,
     idleColor: Color,
+    onLongPress: () -> Unit,
     onSeek: (Float) -> Unit
 ) {
     val seek by rememberUpdatedState(onSeek)
@@ -1079,9 +1218,10 @@ private fun WaveBars(
             .fillMaxWidth()
             .height(32.dp)
             .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    seek((offset.x / size.width).coerceIn(0f, 1f))
-                }
+                detectTapGestures(
+                    onLongPress = { onLongPress() },
+                    onTap = { offset -> seek((offset.x / size.width).coerceIn(0f, 1f)) }
+                )
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures { change, _ ->
@@ -1126,12 +1266,14 @@ private fun openLink(context: Context, url: String, onError: () -> Unit) {
 }
 
 /** کارت ویدیو: قاب سیاه با دکمه‌ی پخش؛ با یک ضربه داخل خود اپ پخش می‌شود. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VideoBubble(
     row: MsgRow,
     shape: RoundedCornerShape,
     onOpen: (String) -> Unit,
-    onRetry: (String) -> Unit
+    onRetry: (String) -> Unit,
+    onLongPress: () -> Unit
 ) {
     val message = row.message
     val colors = LocalChatColors.current
@@ -1146,7 +1288,11 @@ private fun VideoBubble(
             .aspectRatio(16f / 9f)
             .clip(shape)
             .background(Color.Black.copy(alpha = 0.78f))
-            .clickable(enabled = !message.pending) { onOpen(url) }
+            .combinedClickable(
+                enabled = !message.pending,
+                onClick = { onOpen(url) },
+                onLongClick = onLongPress
+            )
     ) {
         Box(
             modifier = Modifier

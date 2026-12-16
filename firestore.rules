@@ -172,8 +172,11 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if isMember(chatId) || isAdmin();
         allow create: if isMember(chatId) && validMessage();
-        // پیام‌ها برای همه، حتی مدیر، تغییرناپذیرند.
-        allow update, delete: if false;
+        // پیام‌ها برای همه، حتی مدیر، تغییرناپذیرند. تنها استثنا: فرستنده می‌تواند
+        // پیام خودش را برای هر دو طرف پاک کند («حذف برای همه»). پیام طرف مقابل
+        // دست‌نخورده می‌ماند و در اپ فقط روی گوشی خودش پنهان می‌شود.
+        allow update: if false;
+        allow delete: if isMember(chatId) && resource.data.senderId == uid();
       }
     }
 

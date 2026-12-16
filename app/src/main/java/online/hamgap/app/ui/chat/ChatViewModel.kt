@@ -31,6 +31,8 @@ import online.hamgap.app.data.Outbox
 import online.hamgap.app.data.OutboxItem
 import online.hamgap.app.data.UserProfile
 import online.hamgap.app.util.FilePicker
+import online.hamgap.app.util.readHiddenMessages
+import online.hamgap.app.util.writeHiddenMessages
 import online.hamgap.app.util.VoiceWave
 import online.hamgap.app.util.ImageCompressor
 import online.hamgap.app.util.lastSeenLabel
@@ -75,12 +77,19 @@ class ChatViewModel(
     private val appContext: Context = ServiceLocator.appContext
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
+    /**
+     * پیام‌هایی که کاربر فقط روی همین گوشی پنهان کرده است. پیام خودش واقعاً پاک
+     * می‌شود، ولی پیام طرف مقابل تغییرناپذیر است و تنها راه، پنهان‌کردن محلی است.
+     */
+    private val _hidden = MutableStateFlow(readHiddenMessages(appContext, chatId))
+
     private var localSeq = 0
 
-    val ui: StateFlow<ChatUi> = combine(messages, peerRead, _outbox) { state, read, outbox ->
+    val ui: StateFlow<ChatUi> = combine(messages, peerRead, _outbox, _hidden) { state, read, outbox, hidden ->
+        val visible = (state.items + outbox).filterNot { it.id in hidden }
         ChatUi(
-            rows = buildRows(state.items + outbox, myUid, read),
-            hasMessages = state.items.isNotEmpty() || outbox.isNotEmpty(),
+            rows = buildRows(visible, myUid, read),
+            hasMessages = visible.isNotEmpty(),
             loading = state.loading,
             error = state.error
         )
@@ -135,6 +144,29 @@ class ChatViewModel(
         visible.value = value
     }
 
+    /**
+     * پیام خودم را برای هر دو طرف پاک می‌کند.
+     *
+     * کارت در حال ارسال هنوز روی سرور نیست، پس فقط از صف محلی برداشته می‌شود.
+     */
+    fun deleteMessage(id: String) {
+        if (id.startsWith(LOCAL_PREFIX)) {
+            dropPending(id)
+            return
+        }
+        viewModelScope.launch {
+            chatRepository.deleteMessage(chatId, id)
+                .onFailure { _error.value = Errors.firestore(it) }
+        }
+    }
+
+    /** پیام طرف مقابل فقط روی همین گوشی پنهان می‌شود؛ نسخه‌ی او دست نمی‌خورد. */
+    fun hideMessage(id: String) {
+        val next = _hidden.value + id
+        _hidden.value = next
+        writeHiddenMessages(appContext, chatId, next)
+    }
+
     fun send(text: String) {
         if (text.isBlank()) return
         viewModelScope.launch {
@@ -147,7 +179,7 @@ class ChatViewModel(
 
     /** یک کارت موقت در چت می‌گذارد و شناسه‌اش را برمی‌گرداند. */
     private fun addPending(message: Message): String {
-        val id = "local-" + (++localSeq)
+        val id = LOCAL_PREFIX + (++localSeq)
         _outbox.value = _outbox.value + message.copy(id = id, pending = true, createdAt = Date())
         return id
     }
@@ -561,3 +593,6 @@ private fun Result<Unit>.fatalMessage(): String? {
     if (failure is NetworkFailure) throw failure
     return failure.message ?: Errors.firestore(failure)
 }
+
+/** پیشوند شناسه‌ی کارت‌های موقت؛ این‌ها هنوز روی سرور نیستند. */
+private const val LOCAL_PREFIX = "local-"
