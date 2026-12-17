@@ -302,7 +302,7 @@ fun ChatScreen(
                             item(key = "composer-space") {
                                 Spacer(
                                     Modifier.height(
-                                        bottomReserveDp + if (imeVisible) 10.dp else 12.dp
+                                        bottomReserveDp + if (imeVisible) 4.dp else 12.dp
                                     )
                                 )
                             }
