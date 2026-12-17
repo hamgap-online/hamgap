@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -112,6 +111,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -174,13 +175,15 @@ fun ChatScreen(
     // bottom to be able to scroll the newest bubble out from under it.
     var composerHeightPx by remember { mutableStateOf(0) }
     val composerHeight = with(LocalDensity.current) { composerHeightPx.toDp() }
-    // ارتفاع کیبورد (منهای نوار ناوبری که از قبل داخل کامپوزر حساب شده). با باز شدن کیبورد،
-    // همین مقدار به فضای پایین لیست اضافه می‌شود تا آخرین پیام هم‌راه فیلد بالا بیاید.
-    val imeBottomDp = with(LocalDensity.current) {
-        (WindowInsets.ime.getBottom(this) - WindowInsets.navigationBars.getBottom(this))
-            .coerceAtLeast(0).toDp()
-    }
-    val imeVisible = imeBottomDp > 0.dp
+    // فاصله‌ی لبه‌ی بالای فیلد پیام تا پایین صفحه، مستقیم از جای واقعی فیلد خوانده می‌شود
+    // (نه از جمع ارتفاع کیبورد و نوار ناوبری). با این کار با باز شدن کیبورد، پنل ایموجی یا
+    // پیش‌نمایش پیوست، لیست دقیقاً همان‌قدر فضای خالی پایین می‌گیرد که فیلد اشغال کرده است.
+    var rootHeightPx by remember { mutableStateOf(0) }
+    var composerTopPx by remember { mutableStateOf(0) }
+    val composerTopDp = with(LocalDensity.current) { composerTopPx.toDp() }
+    val rootHeightDp = with(LocalDensity.current) { rootHeightPx.toDp() }
+    val bottomReserveDp = (rootHeightDp - composerTopDp).coerceAtLeast(composerHeight)
+    val imeVisible = bottomReserveDp > composerHeight + 24.dp
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -227,7 +230,7 @@ fun ChatScreen(
     LaunchedEffect(listState) {
         snapshotFlow { listState.firstVisibleItemIndex <= 3 }.collect { stickToNewest = it }
     }
-    LaunchedEffect(imeBottomDp) {
+    LaunchedEffect(bottomReserveDp) {
         if (stickToNewest) listState.scrollToItem(0)
     }
 
@@ -263,7 +266,12 @@ fun ChatScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .onSizeChanged { rootHeightPx = it.height }
+        ) {
             when {
                 ui.error != null -> EmptyState(
                     icon = Icons.Outlined.ErrorOutline,
@@ -294,8 +302,7 @@ fun ChatScreen(
                             item(key = "composer-space") {
                                 Spacer(
                                     Modifier.height(
-                                        composerHeight + imeBottomDp +
-                                            if (imeVisible) 24.dp else 12.dp
+                                        bottomReserveDp + if (imeVisible) 24.dp else 12.dp
                                     )
                                 )
                             }
@@ -507,6 +514,7 @@ fun ChatScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .imePadding()
+                    .onGloballyPositioned { composerTopPx = it.positionInParent().y.toInt() }
             ) {
                 MessageComposer(
                     modifier = Modifier.onSizeChanged { composerHeightPx = it.height },
