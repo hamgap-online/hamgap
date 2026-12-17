@@ -297,6 +297,13 @@ service cloud.firestore {
           && request.resource.data.type in ['group', 'channel']
           && request.resource.data.title is string
           && request.resource.data.title.size() <= 120
+          // عکس و تیک آبی روی سند لینک هم نشسته‌اند تا جست‌وجو و صفحه‌ی عضویت
+          // (که سند chats را نمی‌خوانند) آن‌ها را نشان بدهند.
+          && (!request.resource.data.keys().hasAny(['photoUrl'])
+              || (request.resource.data.photoUrl is string
+                  && request.resource.data.photoUrl.size() <= 500))
+          && (!request.resource.data.keys().hasAny(['verified'])
+              || request.resource.data.verified is bool)
           && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.ownerId == uid()
           && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.link == link;
       }
@@ -314,6 +321,10 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount'])
         && request.resource.data.memberCount is int
         && uid() in get(/databases/$(database)/documents/chats/$(resource.data.chatId)).data.memberIds;
+      // مدیر پنل فقط تیک آبی را روی سند لینک عوض می‌کند.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified'])
+        && request.resource.data.verified is bool;
       // سازنده لینکش را پاک می‌کند؛ لینک یتیم (گفت‌وگوی حذف‌شده) را هم هر کاربر
       // واردشده می‌تواند پاک کند تا نام آزاد شود.
       allow delete: if signedIn()

@@ -401,12 +401,13 @@ internal fun ChannelRow(target: LinkTarget, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Avatar(name = target.title, size = 46.dp)
+        Avatar(name = target.title, size = 46.dp, photoUrl = target.photoUrl)
         Spacer(Modifier.width(12.dp))
         Column {
-            Text(
+            VerifiedName(
                 text = target.title.ifBlank { target.link },
-                style = MaterialTheme.typography.titleSmall
+                style = MaterialTheme.typography.titleSmall,
+                verified = target.verified
             )
             Text(
                 text = if (target.type == "channel") {

@@ -290,7 +290,46 @@ class ChatRepository(
             batch.set(summaryRef(member, chatId), patch, SetOptions.merge())
         }
         batch.commit().await()
+        // همان عکس روی سند لینک هم می‌نشیند تا جست‌وجو و صفحه‌ی عضویت نشانش بدهند.
+        if (info.link.isNotBlank()) {
+            runCatching {
+                firestore.collection(LINKS).document(info.link).set(patch, SetOptions.merge()).await()
+            }
+        }
         chatCache[chatId] = info.copy(photoUrl = clean)
+    }
+
+    /**
+     * سند لینک را با مقدار زنده‌ی سند chats یکی می‌کند (عکس و تیک آبی).
+     * فقط سازنده اجازه‌ی نوشتن دارد؛ برای چت‌های قدیمی که پیش از این فیلدها ساخته
+     * شده‌اند و برای تیکی که مدیر داده، یک بار و بی‌صدا اجرا می‌شود.
+     */
+    suspend fun syncLinkDoc(info: ChatInfo) {
+        if (info.link.isBlank() || info.ownerId != currentUid()) return
+        runCatching {
+            val ref = firestore.collection(LINKS).document(info.link)
+            val row = ref.get().await()
+            if (!row.exists() || row.getString("chatId") != info.chatId) return
+            val photo = info.photoUrl?.takeIf { it.isNotBlank() }
+            val patch = mutableMapOf<String, Any>()
+            if (row.getString("photoUrl")?.takeIf { it.isNotBlank() } != photo) {
+                patch["photoUrl"] = photo ?: FieldValue.delete()
+            }
+            if ((row.getBoolean("verified") == true) != info.verified) {
+                patch["verified"] = info.verified
+            }
+            if (patch.isEmpty()) return
+            // سند کامل را دوباره می‌نویسیم چون قواعد برای سازنده کل سند را بررسی می‌کنند.
+            val full = mutableMapOf<String, Any>(
+                "chatId" to info.chatId,
+                "type" to info.type,
+                "title" to info.title,
+                "ownerId" to info.ownerId,
+                "memberCount" to info.memberIds.size
+            )
+            full.putAll(patch)
+            ref.set(full, SetOptions.merge()).await()
+        }
     }
 
     /** لینک عمومی آزاد است؟ لینکی که سند ندارد آزاد است. */
@@ -333,7 +372,8 @@ class ChatRepository(
                     "title" to info.title,
                     "ownerId" to info.ownerId,
                     "memberCount" to info.memberIds.size
-                )
+                ) + (info.photoUrl?.takeIf { it.isNotBlank() }?.let { mapOf("photoUrl" to it) } ?: emptyMap())
+                  + (if (info.verified) mapOf("verified" to true) else emptyMap())
             ).await()
             firestore.collection(CHATS).document(chatId)
                 .set(mapOf("link" to link), SetOptions.merge()).await()
@@ -358,7 +398,9 @@ class ChatRepository(
             title = row.getString("title")?.takeIf { it.isNotBlank() } ?: info?.title.orEmpty(),
             link = link,
             memberCount = (row.getLong("memberCount") ?: 0L).toInt(),
-            joined = info?.memberIds?.contains(currentUid()) == true
+            joined = info?.memberIds?.contains(currentUid()) == true,
+            photoUrl = row.getString("photoUrl")?.takeIf { it.isNotBlank() } ?: info?.photoUrl,
+            verified = row.getBoolean("verified") == true || info?.verified == true
         )
     }.getOrNull()
 
@@ -386,7 +428,9 @@ class ChatRepository(
                 title = row.getString("title").orEmpty(),
                 link = row.id,
                 memberCount = (row.getLong("memberCount") ?: 0L).toInt(),
-                joined = me != null && members?.contains(me) == true
+                joined = me != null && members?.contains(me) == true,
+                photoUrl = row.getString("photoUrl")?.takeIf { it.isNotBlank() },
+                verified = row.getBoolean("verified") == true
             )
         }
     }

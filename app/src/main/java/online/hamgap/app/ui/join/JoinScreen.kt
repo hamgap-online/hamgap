@@ -37,6 +37,8 @@ import online.hamgap.app.R
 import online.hamgap.app.data.ChatKind
 import online.hamgap.app.ui.components.Avatar
 import online.hamgap.app.util.fa
+import online.hamgap.app.data.ChatLinks
+import online.hamgap.app.ui.components.VerifiedName
 
 /**
  * صفحه‌ی لینک گروه و کانال: پیش‌نمایش نام و تعداد اعضا و دکمه‌ی عضویت، مثل
@@ -90,12 +92,14 @@ fun JoinScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Avatar(name = info.title, size = 96.dp)
+                        Avatar(name = info.title, size = 96.dp, photoUrl = info.photoUrl)
                         Spacer(Modifier.height(14.dp))
-                        Text(
+                        VerifiedName(
                             text = info.title.ifBlank { viewModel.link },
                             style = MaterialTheme.typography.headlineSmall,
-                            textAlign = TextAlign.Center
+                            verified = info.verified,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
@@ -109,7 +113,7 @@ fun JoinScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "t.me/" + viewModel.link,
+                            text = ChatLinks.PREFIX + viewModel.link,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
