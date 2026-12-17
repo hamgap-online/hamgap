@@ -292,7 +292,12 @@ fun ChatScreen(
                             // behind the floating composer and the newest one can still come out
                             // from under it.
                             item(key = "composer-space") {
-                                Spacer(Modifier.height(composerHeight + imeBottomDp + 12.dp))
+                                Spacer(
+                                    Modifier.height(
+                                        composerHeight + imeBottomDp +
+                                            if (imeVisible) 24.dp else 12.dp
+                                    )
+                                )
                             }
                             items(ui.rows, key = { it.key }) { row ->
                                 when (row) {
