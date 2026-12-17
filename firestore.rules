@@ -285,26 +285,35 @@ service cloud.firestore {
     // فرستاده شده باز شود؛ نوشتنش فقط با سازنده‌ی همان گفت‌وگوست و لینک باید به
     // همان سند اشاره کند تا کسی نتواند لینک دیگری را به نام خودش بگیرد.
     match /links/{link} {
+      // سند لینک فقط وقتی معتبر است که همان لینک روی گفت‌وگوی خودش نشسته باشد و
+      // نویسنده سازنده‌ی همان گفت‌وگو باشد.
+      function linkDocOk() {
+        return link.matches('[a-z0-9_]+')
+          && link.size() >= 5
+          && link.size() <= 32
+          && request.resource.data.chatId is string
+          && request.resource.data.chatId.size() > 0
+          && request.resource.data.chatId.size() <= 200
+          && request.resource.data.type in ['group', 'channel']
+          && request.resource.data.title is string
+          && request.resource.data.title.size() <= 120
+          && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.ownerId == uid()
+          && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.link == link;
+      }
+
       allow read: if signedIn();
-      allow create: if signedIn()
-        && link.matches('[a-z0-9_]+')
-        && link.size() >= 5
-        && link.size() <= 32
-        && request.resource.data.chatId is string
-        && request.resource.data.chatId.size() > 0
-        && request.resource.data.chatId.size() <= 200
-        && request.resource.data.type in ['group', 'channel']
-        && request.resource.data.title is string
-        && request.resource.data.title.size() <= 120
-        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.ownerId == uid()
-        // لینک باید همان لینکی باشد که روی خود گفت‌وگو نشسته؛ کسی نمی‌تواند
-        // لینک دلخواه را برای گفت‌وگوی خودش بگیرد.
-        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.link == link;
+      allow create: if signedIn() && linkDocOk();
+      // همان گفت‌وگو لینکش را عوض می‌کند؛ یا اگر گفت‌وگوی قدیمی حذف شده و لینکش
+      // یتیم مانده، سازنده‌ی گفت‌وگوی تازه می‌تواند همان نام را بگیرد.
       allow update: if signedIn()
-        && request.resource.data.chatId == resource.data.chatId
-        && get(/databases/$(database)/documents/chats/$(resource.data.chatId)).data.ownerId == uid();
+        && linkDocOk()
+        && (request.resource.data.chatId == resource.data.chatId
+            || !exists(/databases/$(database)/documents/chats/$(resource.data.chatId)));
+      // سازنده لینکش را پاک می‌کند؛ لینک یتیم (گفت‌وگوی حذف‌شده) را هم هر کاربر
+      // واردشده می‌تواند پاک کند تا نام آزاد شود.
       allow delete: if signedIn()
-        && get(/databases/$(database)/documents/chats/$(resource.data.chatId)).data.ownerId == uid();
+        && (!exists(/databases/$(database)/documents/chats/$(resource.data.chatId))
+            || get(/databases/$(database)/documents/chats/$(resource.data.chatId)).data.ownerId == uid());
     }
 
     // شمارش کل پیام‌ها در داشبورد پنل مدیریت با پرس‌وجوی گروه‌مجموعه انجام
