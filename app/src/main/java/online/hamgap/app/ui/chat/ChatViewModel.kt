@@ -33,6 +33,8 @@ import online.hamgap.app.data.UserProfile
 import online.hamgap.app.util.FilePicker
 import online.hamgap.app.util.readHiddenMessages
 import online.hamgap.app.util.writeHiddenMessages
+import online.hamgap.app.util.readClearedAt
+import online.hamgap.app.util.writeClearedAt
 import online.hamgap.app.util.VoiceWave
 import online.hamgap.app.util.ImageCompressor
 import online.hamgap.app.util.lastSeenLabel
@@ -85,8 +87,37 @@ class ChatViewModel(
 
     private var localSeq = 0
 
-    val ui: StateFlow<ChatUi> = combine(messages, peerRead, _outbox, _hidden) { state, read, outbox, hidden ->
-        val visible = (state.items + outbox).filterNot { it.id in hidden }
+    /** مرز پاک‌کردن تاریخچه و متن جستجو (null یعنی جستجو بسته است). */
+    private data class Filter(val clearedAt: Long, val query: String?)
+
+    private val _filter = MutableStateFlow(Filter(readClearedAt(appContext, chatId), null))
+
+    fun search(query: String?) {
+        _filter.value = _filter.value.copy(query = query)
+    }
+
+    fun clearHistory() {
+        val now = System.currentTimeMillis()
+        writeClearedAt(appContext, chatId, now)
+        _filter.value = _filter.value.copy(clearedAt = now)
+        viewModelScope.launch { chatRepository.clearPreview(chatId) }
+    }
+
+    fun deleteChat(onDone: () -> Unit) {
+        writeClearedAt(appContext, chatId, System.currentTimeMillis())
+        // منتظر سرور نمی‌مانیم تا بدون اینترنت هم صفحه بسته شود.
+        chatRepository.removeFromMyList(chatId)
+        onDone()
+    }
+
+    val ui: StateFlow<ChatUi> = combine(messages, peerRead, _outbox, _hidden, _filter) { state, read, outbox, hidden, filter ->
+        val query = filter.query?.trim().orEmpty()
+        val visible = (state.items + outbox).filter {
+            it.id !in hidden &&
+                (it.createdAt?.time ?: Long.MAX_VALUE) > filter.clearedAt &&
+                (query.isEmpty() || it.text.contains(query, ignoreCase = true) ||
+                    it.fileName.contains(query, ignoreCase = true))
+        }
         ChatUi(
             rows = buildRows(visible, myUid, read),
             hasMessages = visible.isNotEmpty(),

@@ -137,6 +137,9 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.launch
 import online.hamgap.app.R
+import online.hamgap.app.util.readWallpaper
+import online.hamgap.app.util.writeWallpaper
+import androidx.activity.compose.BackHandler
 import online.hamgap.app.data.Message
 import online.hamgap.app.ui.call.CallController
 import online.hamgap.app.ui.chat.composer.MessageComposer
@@ -167,6 +170,18 @@ fun ChatScreen(
     val uploading by viewModel.uploading.collectAsStateWithLifecycle()
 
     var viewerUrl by remember { mutableStateOf<String?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf<String?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var pickWallpaper by remember { mutableStateOf(false) }
+    val closeSearch = {
+        searchQuery = null
+        viewModel.search(null)
+    }
+    BackHandler(enabled = searchQuery != null) { closeSearch() }
+    // ViewModel بعد از چرخش صفحه می‌ماند ولی متن کادر نه؛ هر دو یکی می‌شوند.
+    LaunchedEffect(Unit) { viewModel.search(null) }
     var videoUrl by remember { mutableStateOf<String?>(null) }
     // منوی پیام و تأیید حذف: با نگه‌داشتن انگشت روی هر پیام پر می‌شوند.
     var actionRow by remember { mutableStateOf<MsgRow?>(null) }
@@ -260,6 +275,8 @@ fun ChatScreen(
     val headerHeightDp = with(density) { headerHeightPx.toDp() }
     val headerTopSpaceDp = with(density) { statusBarTopPx.toDp() } + 8.dp
 
+    var wallpaper by remember(chatId) { mutableStateOf(readWallpaper(context, chatId)) }
+
     Scaffold(
         containerColor = chatColors.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -271,6 +288,7 @@ fun ChatScreen(
                 .padding(padding)
                 .onSizeChanged { rootHeightPx = it.height }
         ) {
+            ChatWallpaper(wallpaper)
             when {
                 ui.error != null -> EmptyState(
                     icon = Icons.Outlined.ErrorOutline,
@@ -281,6 +299,10 @@ fun ChatScreen(
                 ui.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
                 }
+                !ui.hasMessages && !searchQuery.isNullOrBlank() -> EmptyState(
+                    icon = Icons.Outlined.ChatBubbleOutline,
+                    title = "چیزی پیدا نشد"
+                )
                 !ui.hasMessages -> EmptyState(
                     icon = Icons.Outlined.ChatBubbleOutline,
                     title = stringResource(R.string.first_message)
@@ -365,7 +387,22 @@ fun ChatScreen(
 
             // سه کارت شناور و جدا در بالای چت: برگشت، اطلاعات کاربر، تماس و سه‌نقطه.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row(
+                if (searchQuery != null) {
+                    ChatSearchBar(
+                        query = searchQuery.orEmpty(),
+                        onQuery = {
+                            searchQuery = it
+                            viewModel.search(it)
+                        },
+                        onClose = { closeSearch() },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
+                            .padding(horizontal = 10.dp)
+                            .padding(top = 8.dp)
+                            .onSizeChanged { headerHeightPx = it.height }
+                    )
+                } else Row(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .statusBarsPadding()
@@ -441,7 +478,7 @@ fun ChatScreen(
                         }
                     }
 
-                    // ۳) کارت تماس و سه‌نقطه — فعلاً فقط ظاهر
+                    // ۳) کارت تماس و سه‌نقطه
                     Surface(
                         shape = RoundedCornerShape(24.dp),
                         color = MaterialTheme.colorScheme.surface,
@@ -469,11 +506,27 @@ fun ChatScreen(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(onClick = {}) {
-                                Icon(
-                                    Icons.Outlined.MoreVert,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            Box {
+                                IconButton(onClick = { menuOpen = true }) {
+                                    Icon(
+                                        Icons.Outlined.MoreVert,
+                                        contentDescription = stringResource(R.string.more),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                ChatMenu(
+                                    expanded = menuOpen,
+                                    peerUid = peerUid,
+                                    onDismiss = { menuOpen = false },
+                                    onVideoCall = {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("تماس ویدیویی هنوز آماده نیست")
+                                        }
+                                    },
+                                    onSearch = { searchQuery = "" },
+                                    onWallpaper = { pickWallpaper = true },
+                                    onClear = { confirmClear = true },
+                                    onDelete = { confirmDelete = true }
                                 )
                             }
                         }
@@ -546,6 +599,41 @@ fun ChatScreen(
                 }
             }
         }
+    }
+
+    if (pickWallpaper) {
+        WallpaperDialog(
+            onPick = {
+                wallpaper = it
+                writeWallpaper(context, chatId, it)
+                pickWallpaper = false
+            },
+            onDismiss = { pickWallpaper = false }
+        )
+    }
+    if (confirmClear) {
+        ConfirmDialog(
+            title = "پاک کردن تاریخچه",
+            text = "پیام‌های این گفت‌وگو فقط روی گوشی خودت پنهان می‌شوند.",
+            action = "پاک کن",
+            onConfirm = {
+                confirmClear = false
+                viewModel.clearHistory()
+            },
+            onDismiss = { confirmClear = false }
+        )
+    }
+    if (confirmDelete) {
+        ConfirmDialog(
+            title = "حذف گفت‌وگو",
+            text = "گفت‌وگو از فهرست تو حذف می‌شود. طرف مقابل پیام‌ها را همچنان دارد.",
+            action = "حذف",
+            onConfirm = {
+                confirmDelete = false
+                viewModel.deleteChat(onBack)
+            },
+            onDismiss = { confirmDelete = false }
+        )
     }
 
     // منوی پیام: با نگه‌داشتن انگشت روی هر پیام (متن، عکس، ویدیو، ویس یا فایل)

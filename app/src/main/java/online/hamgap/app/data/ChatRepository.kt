@@ -332,6 +332,19 @@ class ChatRepository(
         summaryRef(uid, chatId).delete().await()
     }
 
+    /** پیش‌نمایش ردیف خودم در فهرست گفت‌وگوها را خالی می‌کند. */
+    fun clearPreview(chatId: String) {
+        val uid = currentUid() ?: return
+        summaryRef(uid, chatId).update(mapOf("lastText" to "", "unread" to 0))
+            .addOnFailureListener { }
+    }
+
+    /** مثل [deleteChatForMe] ولی بدون انتظار برای سرور. */
+    fun removeFromMyList(chatId: String) {
+        val uid = currentUid() ?: return
+        summaryRef(uid, chatId).delete().addOnFailureListener { }
+    }
+
     /**
      * پیام خودم را برای هر دو طرف پاک می‌کند («حذف برای همه»).
      *

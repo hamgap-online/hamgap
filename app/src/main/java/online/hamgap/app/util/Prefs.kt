@@ -14,14 +14,45 @@ fun writeHideLastSeen(context: Context, hidden: Boolean) {
         .edit().putBoolean(KEY_HIDE_LAST_SEEN, hidden).apply()
 }
 
-/** اعلان‌های یک گفت‌وگو خاموش شده یا نه؛ روی همین گوشی ذخیره می‌شود. */
+private const val KEY_MUTED_UNTIL = "muted_until_"
+private const val KEY_CLEARED_AT = "cleared_at_"
+private const val KEY_WALLPAPER = "wallpaper_"
+
+private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+/** اعلان‌های یک گفت‌وگو خاموش شده یا نه (همیشه یا تا یک زمان مشخص). */
 fun readPeerMuted(context: Context, peerUid: String): Boolean =
-    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        .getBoolean(KEY_MUTED_PEER + peerUid, false)
+    prefs(context).getBoolean(KEY_MUTED_PEER + peerUid, false) ||
+        prefs(context).getLong(KEY_MUTED_UNTIL + peerUid, 0L) > System.currentTimeMillis()
 
 fun writePeerMuted(context: Context, peerUid: String, muted: Boolean) {
-    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        .edit().putBoolean(KEY_MUTED_PEER + peerUid, muted).apply()
+    prefs(context).edit()
+        .putBoolean(KEY_MUTED_PEER + peerUid, muted)
+        .remove(KEY_MUTED_UNTIL + peerUid)
+        .apply()
+}
+
+fun writePeerMutedFor(context: Context, peerUid: String, millis: Long) {
+    prefs(context).edit()
+        .putBoolean(KEY_MUTED_PEER + peerUid, false)
+        .putLong(KEY_MUTED_UNTIL + peerUid, System.currentTimeMillis() + millis)
+        .apply()
+}
+
+/** پیام‌های قدیمی‌تر از این زمان روی همین گوشی نشان داده نمی‌شوند. */
+fun readClearedAt(context: Context, chatId: String): Long =
+    prefs(context).getLong(KEY_CLEARED_AT + chatId, 0L)
+
+fun writeClearedAt(context: Context, chatId: String, at: Long) {
+    prefs(context).edit().putLong(KEY_CLEARED_AT + chatId, at).apply()
+}
+
+/** خالی یعنی پیش‌فرض؛ «color:شماره» یا آدرس عکس گالری. */
+fun readWallpaper(context: Context, chatId: String): String =
+    prefs(context).getString(KEY_WALLPAPER + chatId, "").orEmpty()
+
+fun writeWallpaper(context: Context, chatId: String, value: String) {
+    prefs(context).edit().putString(KEY_WALLPAPER + chatId, value).apply()
 }
 
 private const val KEY_DISMISSED_UPDATE = "dismissed_update"
