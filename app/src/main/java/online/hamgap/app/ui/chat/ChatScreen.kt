@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -100,6 +101,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -172,6 +174,13 @@ fun ChatScreen(
     // bottom to be able to scroll the newest bubble out from under it.
     var composerHeightPx by remember { mutableStateOf(0) }
     val composerHeight = with(LocalDensity.current) { composerHeightPx.toDp() }
+    // ارتفاع کیبورد (منهای نوار ناوبری که از قبل داخل کامپوزر حساب شده). با باز شدن کیبورد،
+    // همین مقدار به فضای پایین لیست اضافه می‌شود تا آخرین پیام هم‌راه فیلد بالا بیاید.
+    val imeBottomDp = with(LocalDensity.current) {
+        (WindowInsets.ime.getBottom(this) - WindowInsets.navigationBars.getBottom(this))
+            .coerceAtLeast(0).toDp()
+    }
+    val imeVisible = imeBottomDp > 0.dp
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -211,6 +220,16 @@ fun ChatScreen(
         }
     }
     val showJumpDown by remember { derivedStateOf { listState.firstVisibleItemIndex > 4 } }
+
+    // با باز شدن کیبورد، اگر کاربر نزدیک آخرین پیام‌هاست، لیست به آخرین پیام برمی‌گردد
+    // (مثل تلگرام)؛ اگر بالاتر در تاریخچه می‌خواند، جای او دست نمی‌خورد.
+    var stickToNewest by remember { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex <= 3 }.collect { stickToNewest = it }
+    }
+    LaunchedEffect(imeBottomDp) {
+        if (stickToNewest) listState.scrollToItem(0)
+    }
 
     // پیام‌های صوتی همین گفت‌وگو یک‌بار در پس‌زمینه ذخیره می‌شوند تا پخش بعدی
     // بدون اینترنت و بدون دانلود دوباره کار کند.
@@ -273,7 +292,7 @@ fun ChatScreen(
                             // behind the floating composer and the newest one can still come out
                             // from under it.
                             item(key = "composer-space") {
-                                Spacer(Modifier.height(composerHeight + 12.dp))
+                                Spacer(Modifier.height(composerHeight + imeBottomDp + 12.dp))
                             }
                             items(ui.rows, key = { it.key }) { row ->
                                 when (row) {
