@@ -109,6 +109,8 @@ data class LinkTarget(
     val chatId: String,
     val type: String,
     val title: String,
+    /** خود لینک؛ برای جست‌وجو و باز کردن دوباره لازم است. */
+    val link: String = "",
     val memberCount: Int,
     /** کاربر از قبل عضو است؟ اگر نه، صفحه‌ی پیش‌نمایش و «عضویت» می‌آید. */
     val joined: Boolean

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.Errors
+import online.hamgap.app.data.LinkTarget
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
 
@@ -33,6 +34,10 @@ class NewChatViewModel : ViewModel() {
     /** Username search results; only used while the box has text. */
     private val _results = MutableStateFlow(ListState<UserProfile>(items = emptyList(), loading = false))
     val results: StateFlow<ListState<UserProfile>> = _results.asStateFlow()
+
+    /** گروه‌ها و کانال‌هایی که نام کاربری‌شان با متن جست‌وجو شروع می‌شود. */
+    private val _channels = MutableStateFlow(ListState<LinkTarget>(items = emptyList(), loading = false))
+    val channels: StateFlow<ListState<LinkTarget>> = _channels.asStateFlow()
 
     /** People from the user's own chats, freshest profile data first. */
     val myPeople: StateFlow<ListState<UserProfile>> = combine(
@@ -74,9 +79,15 @@ class NewChatViewModel : ViewModel() {
     private suspend fun load(term: String) {
         if (term.trim().removePrefix("@").length < 2) {
             _results.value = ListState(emptyList(), loading = false)
+            _channels.value = ListState(emptyList(), loading = false)
             return
         }
         _results.value = _results.value.copy(loading = true, error = null)
+        _channels.value = _channels.value.copy(loading = true, error = null)
+        chatRepository.searchLinks(term).fold(
+            onSuccess = { found -> _channels.value = ListState(found, loading = false) },
+            onFailure = { _channels.value = ListState(emptyList(), loading = false) }
+        )
         userRepository.searchPeople(term).fold(
             onSuccess = { found -> _results.value = ListState(found, loading = false) },
             onFailure = { failure ->

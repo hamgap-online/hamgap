@@ -202,12 +202,7 @@ fun GroupEditScreen(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = ChatLinks.PREFIX,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.width(6.dp))
+                            // مثل تلگرام: پیشوند سمت چپ، فیلد سمت راست
                             TextField(
                                 value = link,
                                 onValueChange = viewModel::onLinkChange,
@@ -216,6 +211,12 @@ fun GroupEditScreen(
                                 singleLine = true,
                                 colors = fieldColors,
                                 modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = ChatLinks.PREFIX,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

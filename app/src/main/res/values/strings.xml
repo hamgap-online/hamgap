@@ -188,6 +188,7 @@
     <string name="selected_count">%1$s نفر انتخاب شده</string>
     <string name="edit_selection">تغییر انتخاب</string>
     <string name="group_members">%1$s عضو</string>
+    <string name="channels_results">گروه‌ها و کانال‌ها</string>
     <string name="channel_subscribers">کانال • %1$s مشترک</string>
     <string name="group_hint">هر عضو گروه می‌تواند پیام بفرستد.</string>
     <string name="channel_hint">در کانال فقط سازنده و مدیرها پیام می‌فرستند.</string>

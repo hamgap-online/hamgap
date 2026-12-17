@@ -291,12 +291,7 @@ fun CreateChatScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = ChatLinks.PREFIX,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.width(6.dp))
+                        // مثل تلگرام: پیشوند سمت چپ، فیلد سمت راست
                         TextField(
                             value = link,
                             onValueChange = viewModel::onLinkChange,
@@ -311,6 +306,12 @@ fun CreateChatScreen(
                                 focusedIndicatorColor = Color.Transparent,
                                 unfocusedIndicatorColor = Color.Transparent
                             )
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = ChatLinks.PREFIX,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Spacer(Modifier.height(14.dp))
