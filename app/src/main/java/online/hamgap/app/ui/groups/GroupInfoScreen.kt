@@ -26,6 +26,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
@@ -98,6 +100,8 @@ fun GroupInfoScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val gone by viewModel.gone.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    // چند نفر همین حالا آنلاین‌اند؛ همان خط «۲٬۹۲۸ عضو، ۱۱۱ آنلاین».
+    val onlineCount = members.count { it.profile.isOnline }
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -151,54 +155,35 @@ fun GroupInfoScreen(
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
             item(key = "head") {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Avatar(name = title, size = 96.dp, photoUrl = info.photoUrl)
-                    Spacer(Modifier.height(12.dp))
-                    Text(
+                    Spacer(Modifier.height(4.dp))
+                    Avatar(name = title, size = 112.dp, photoUrl = info.photoUrl)
+                    Spacer(Modifier.height(14.dp))
+                    // نام و تیک آبی، وسط‌چین مثل پروفایل گروه در تلگرام.
+                    VerifiedName(
                         text = title,
                         style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center
+                        verified = info.verified
                     )
+                    Spacer(Modifier.height(4.dp))
+                    // «۲٬۹۲۸ عضو، ۱۱۱ آنلاین»: تعداد اعضا از سند و آنلاین‌ها از فهرست اعضا.
+                    val membersText = if (isChannel) {
+                        stringResource(R.string.channel_subscribers, info.memberIds.size.fa())
+                    } else {
+                        stringResource(R.string.group_members, info.memberIds.size.fa())
+                    }
+                    val onlineText = if (onlineCount > 0) {
+                        stringResource(R.string.members_online_suffix, onlineCount.fa())
+                    } else {
+                        ""
+                    }
                     Text(
-                        text = if (isChannel) {
-                            stringResource(R.string.channel_subscribers, info.memberIds.size.fa())
-                        } else {
-                            stringResource(R.string.group_members, info.memberIds.size.fa())
-                        },
+                        text = membersText + onlineText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (info.link.isNotBlank()) {
-                        Spacer(Modifier.height(6.dp))
-                        // لینک عمومی: با یک ضربه کپی می‌شود تا کاربر برای دیگری بفرستد.
-                        Text(
-                            text = DeepLinks.shareUrl(info.link),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    clipboard.setText(AnnotatedString(DeepLinks.shareUrl(info.link)))
-                                    scope.launch {
-                                        snackbar.showSnackbar(
-                                            context.getString(R.string.link_copied)
-                                        )
-                                    }
-                                }
-                                .padding(horizontal = 6.dp, vertical = 4.dp)
-                        )
-                    }
-                    if (info.description.isNotBlank()) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = info.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
                     Spacer(Modifier.height(18.dp))
                 }
             }
@@ -208,6 +193,7 @@ fun GroupInfoScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // سه دکمه‌ی پروفایل، مثل تلگرام: پیام، افزودن اعضا، ترک کردن.
                     ActionTile(
                         icon = Icons.AutoMirrored.Outlined.ExitToApp,
                         label = stringResource(
@@ -219,14 +205,67 @@ fun GroupInfoScreen(
                     )
                     if (canManage) {
                         ActionTile(
-                            icon = Icons.Outlined.Edit,
-                            label = stringResource(R.string.edit),
+                            icon = Icons.Outlined.PersonAdd,
+                            label = stringResource(R.string.add_members),
                             modifier = Modifier.weight(1f),
-                            onClick = onEdit
+                            onClick = onAddMembers
                         )
                     }
+                    ActionTile(
+                        icon = Icons.Outlined.ChatBubbleOutline,
+                        label = stringResource(R.string.message_action),
+                        modifier = Modifier.weight(1f),
+                        onClick = onBack
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
+            }
+
+            // توضیحات و لینک دعوت، دو کارت جدا مثل تلگرام.
+            if (info.description.isNotBlank()) {
+                item(key = "about") {
+                    InfoCard(label = stringResource(R.string.about_label)) {
+                        Text(
+                            text = info.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+
+            if (info.link.isNotBlank()) {
+                item(key = "link") {
+                    InfoCard(label = stringResource(R.string.invite_link_label)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    clipboard.setText(AnnotatedString(DeepLinks.shareUrl(info.link)))
+                                    scope.launch {
+                                        snackbar.showSnackbar(context.getString(R.string.link_copied))
+                                    }
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = DeepLinks.shareUrl(info.link),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                Icons.Outlined.QrCode2,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
             }
 
             item(key = "members-card") {
@@ -402,6 +441,32 @@ private fun MemberItem(row: MemberRow, onClick: () -> Unit) {
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * کارت اطلاعات پروفایل: برچسب کوچک خاکستری بالا و محتوا زیرش؛ همان چیدمان
+ * «توضیحات» و «لینک دعوت» در تلگرام.
+ */
+@Composable
+private fun InfoCard(
+    label: String,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(4.dp))
+            content()
         }
     }
 }

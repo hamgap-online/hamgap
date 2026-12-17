@@ -177,6 +177,9 @@
     <string name="add_subscribers">افزودن مشترک</string>
     <string name="group_name">نام گروه</string>
     <string name="channel_name">نام کانال</string>
+    <string name="about_label">توضیحات</string>
+    <string name="invite_link_label">لینک دعوت</string>
+    <string name="members_online_suffix">، %1$s آنلاین</string>
     <string name="group_about">توضیح (اختیاری)</string>
     <string name="public_link">لینک عمومی</string>
     <string name="link_copied">لینک کپی شد</string>
