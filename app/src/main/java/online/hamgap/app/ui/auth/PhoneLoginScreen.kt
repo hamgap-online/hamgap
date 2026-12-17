@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -56,7 +55,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -148,20 +146,15 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
         ) {
             // بالای صفحه خالی می‌ماند تا لوگو و متن‌ها وسط بالا بنشینند.
             Spacer(Modifier.weight(0.9f))
-            Box(
+            // لوگوی رنگی برنامه؛ بدون رنگ‌آمیزی تا همان‌طور که طراحی شده دیده شود.
+            Image(
+                painter = painterResource(R.drawable.ic_logo),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .size(84.dp)
-                    .background(MaterialTheme.colorScheme.primary, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_logo),
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(44.dp)
-                )
-            }
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(24.dp))
+            )
             Spacer(Modifier.height(24.dp))
             Text(
                 text = stringResource(
