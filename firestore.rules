@@ -309,6 +309,11 @@ service cloud.firestore {
         && linkDocOk()
         && (request.resource.data.chatId == resource.data.chatId
             || !exists(/databases/$(database)/documents/chats/$(resource.data.chatId)));
+      // عضو تازه فقط شمار اعضا را روی لینک به‌روز می‌کند؛ بقیه‌ی فیلدها دست‌نخورده.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount'])
+        && request.resource.data.memberCount is int
+        && uid() in get(/databases/$(database)/documents/chats/$(resource.data.chatId)).data.memberIds;
       // سازنده لینکش را پاک می‌کند؛ لینک یتیم (گفت‌وگوی حذف‌شده) را هم هر کاربر
       // واردشده می‌تواند پاک کند تا نام آزاد شود.
       allow delete: if signedIn()
