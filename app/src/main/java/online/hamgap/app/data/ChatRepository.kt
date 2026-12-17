@@ -410,13 +410,22 @@ class ChatRepository(
         firestore.collection(CHATS).document(chatId)
             .update("memberIds", FieldValue.arrayUnion(uid)).await()
 
+        // بعد از عضویت، سند گفت‌وگو خواندنی است؛ نام و شمار اعضا از خودش گرفته می‌شود
+        // تا عدد لینک و ردیف فهرست با واقعیت یکی بماند.
+        val fresh = runCatching {
+            firestore.collection(CHATS).document(chatId).get().await()
+        }.getOrNull()?.takeIf { it.exists() }?.toChatInfo()
+        val count = fresh?.memberIds?.size ?: (before + 1)
+        val realTitle = fresh?.title?.takeIf { it.isNotBlank() } ?: title
+        val realType = fresh?.type?.takeIf { it.isNotBlank() } ?: type
+
         val joined = mapOf(
             "chatId" to chatId,
             "peerUid" to "",
-            "peerName" to title,
-            "chatType" to type,
-            "title" to title,
-            "memberCount" to before + 1,
+            "peerName" to realTitle,
+            "chatType" to realType,
+            "title" to realTitle,
+            "memberCount" to count,
             "lastText" to "",
             "lastSenderId" to "",
             "lastSenderName" to "",
@@ -424,8 +433,10 @@ class ChatRepository(
             "updatedAt" to Timestamp.now()
         )
         summaryRef(uid, chatId).set(joined, SetOptions.merge()).await()
-        firestore.collection(LINKS).document(link)
-            .set(mapOf("memberCount" to before + 1), SetOptions.merge()).await()
+        runCatching {
+            firestore.collection(LINKS).document(link)
+                .set(mapOf("memberCount" to count), SetOptions.merge()).await()
+        }
         chatCache.remove(chatId)
         chatId
     }
@@ -996,7 +1007,18 @@ class ChatRepository(
         }
     }
 
+    /**
+     * گروه و کانال‌هایی که هر حساب تازه از اول عضوشان است. لینک‌ها همان چیزی است که
+     * سازنده موقع ساختن انتخاب کرده؛ اگر یکی نبود، بی‌صدا رد می‌شود.
+     */
+    suspend fun joinDefaults() {
+        DEFAULT_LINKS.forEach { link -> runCatching { joinByLink(link) } }
+    }
+
     companion object {
+        /** لینک گروه و کانال پیش‌فرض هر کاربر تازه. */
+        val DEFAULT_LINKS = listOf("hamgapchat", "hamgap")
+
         const val CHATS = "chats"
         /** لینک‌های عمومی گروه و کانال؛ سند جدا تا کاربر غیرعضو هم بتواند بازش کند. */
         const val LINKS = "links"

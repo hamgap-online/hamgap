@@ -94,6 +94,15 @@ class UserRepository(
             .firstOrNull { it.uid.isNotBlank() && it.uid != me && it.displayName.isNotBlank() }
     }
 
+    /** یک‌بار برای همیشه: گروه و کانال‌های پیش‌فرض به این حساب اضافه شدند. */
+    suspend fun markDefaultsJoined() {
+        val uid = auth.currentUser?.uid ?: return
+        runCatching {
+            firestore.collection(AuthRepository.USERS).document(uid)
+                .set(mapOf("defaultsJoined" to true), SetOptions.merge()).await()
+        }
+    }
+
     /** Presence heartbeat. Skipped when the user chose to hide their last seen time. */
     fun touchLastSeen(hidden: Boolean) {
         val uid = auth.currentUser?.uid ?: return
