@@ -54,7 +54,11 @@ class ChatListViewModel : ViewModel() {
         if (chatId.isBlank() || manyWatchers.containsKey(chatId)) return
         manyWatchers[chatId] = viewModelScope.launch {
             chatRepository.observeChatInfo(chatId).collect { info ->
-                if (info != null) manyInfo.update { it + (chatId to info) }
+                if (info != null) {
+                    manyInfo.update { it + (chatId to info) }
+                    // سازنده: عکس و تیک آبی روی سند لینک هم همگام می‌شود.
+                    chatRepository.syncLinkDoc(info)
+                }
             }
         }
     }

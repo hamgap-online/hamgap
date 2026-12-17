@@ -116,7 +116,9 @@ data class LinkTarget(
     val link: String = "",
     val memberCount: Int,
     /** کاربر از قبل عضو است؟ اگر نه، صفحه‌ی پیش‌نمایش و «عضویت» می‌آید. */
-    val joined: Boolean
+    val joined: Boolean,
+    val photoUrl: String? = null,
+    val verified: Boolean = false
 )
 
 data class ChatSummary(
