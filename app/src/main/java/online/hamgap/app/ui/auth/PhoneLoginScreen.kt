@@ -26,11 +26,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Chat
+import androidx.compose.material.icons.outlined.CallMade
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Send
-import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,6 +38,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,12 +54,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -326,6 +327,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
 
     if (choosing) {
         SendCodeCard(
+            phoneLabel = "+" + country.dial + " " + groupDigits(number),
             busy = busy,
             onWhatsApp = { send() },
             onDismiss = { choosing = false }
@@ -586,97 +588,165 @@ private fun CardFrame(onDismiss: () -> Unit, content: @Composable () -> Unit) {
 }
 
 /**
- * کارت «روش دریافت کد». فقط واتساپ فعال است؛ پیامک و تلگرام دیده می‌شوند ولی مرده‌اند و
- * با «به‌زودی» نشان داده می‌شوند تا کاربر بداند بعداً می‌آیند.
+ * کارت «انتخاب نحوه تأیید کردن»: شیت پایینی با سه ردیف رادیویی، دقیقاً هم‌شکل نمونه.
+ * فقط «دریافت از واتساپ» انتخاب‌شده و فعال است؛ «تماس بی‌پاسخ» و «دریافت پیامک» دیده
+ * می‌شوند ولی مرده‌اند، چون هنوز راهی برایشان نداریم و نباید انتخاب شوند.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SendCodeCard(
+    phoneLabel: String,
     busy: Boolean,
     onWhatsApp: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    CardFrame(onDismiss) {
-        Text(
-            text = stringResource(R.string.channel_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.channel_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(20.dp))
-        ChannelOption(
-            icon = Icons.Outlined.Sms,
-            label = stringResource(R.string.channel_sms),
-            enabled = false,
-            onClick = {}
-        )
-        Spacer(Modifier.height(10.dp))
-        ChannelOption(
-            icon = Icons.Outlined.Chat,
-            label = stringResource(R.string.channel_whatsapp),
-            enabled = !busy,
-            primary = true,
-            onClick = onWhatsApp
-        )
-        Spacer(Modifier.height(10.dp))
-        ChannelOption(
-            icon = Icons.Outlined.Send,
-            label = stringResource(R.string.channel_telegram),
-            enabled = false,
-            onClick = {}
-        )
-        Spacer(Modifier.height(14.dp))
-        TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.not_now))
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.channel_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(18.dp))
+            VerifyChoice(
+                title = stringResource(R.string.channel_missed_call),
+                subtitle = stringResource(R.string.channel_missed_call_hint, phoneLabel),
+                selected = false,
+                enabled = false,
+                onClick = {}
+            ) { tint ->
+                Icon(
+                    Icons.Outlined.CallMade,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            VerifyChoice(
+                title = stringResource(R.string.channel_sms),
+                subtitle = stringResource(R.string.channel_sms_hint, phoneLabel),
+                selected = false,
+                enabled = false,
+                onClick = {}
+            ) { tint ->
+                Icon(
+                    Icons.Outlined.ChatBubbleOutline,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            // تنها گزینه‌ی زنده؛ رادیوش از اول انتخاب‌شده است و «ادامه» همین را می‌فرستد.
+            VerifyChoice(
+                title = stringResource(R.string.channel_whatsapp),
+                subtitle = stringResource(R.string.channel_whatsapp_hint, phoneLabel),
+                selected = true,
+                enabled = !busy,
+                onClick = onWhatsApp
+            ) { tint ->
+                Icon(
+                    painter = painterResource(R.drawable.ic_whatsapp),
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Button(
+                onClick = onWhatsApp,
+                enabled = !busy,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.channel_continue),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                }
+            }
         }
     }
 }
 
-/** یک ردیف گزینه. مرده یعنی کم‌رنگ، بی‌واکنش به لمس و با برچسب «به‌زودی». */
+/**
+ * یک ردیف کارت تأیید: رادیو سمت چپ، عنوان و زیرنویس راست‌چین و آیکون سمت راست، مثل
+ * نمونه. ردیف مرده کم‌رنگ است، به لمس جواب نمی‌دهد و رادیویش هم انتخاب نمی‌شود.
+ */
 @Composable
-private fun ChannelOption(
-    icon: ImageVector,
-    label: String,
+private fun VerifyChoice(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
     enabled: Boolean,
-    primary: Boolean = false,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    icon: @Composable (Color) -> Unit
 ) {
-    val bg = if (enabled && primary) MaterialTheme.colorScheme.primary
-    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-    val fg = when {
-        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-        primary -> MaterialTheme.colorScheme.onPrimary
-        else -> MaterialTheme.colorScheme.onSurface
-    }
+    val titleColor = if (enabled) MaterialTheme.colorScheme.onSurface
+    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val hintColor = MaterialTheme.colorScheme.onSurfaceVariant
+        .copy(alpha = if (enabled) 1f else 0.4f)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(bg)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleSmall,
-            color = fg,
-            modifier = Modifier.weight(1f)
-        )
-        if (!enabled) {
+        // چیدمان راست‌به‌چپ است: آیکون اول یعنی سمت راست، رادیو آخر یعنی سمت چپ.
+        Box(modifier = Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+            icon(hintColor)
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.coming_soon),
-                style = MaterialTheme.typography.bodySmall,
-                color = fg
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = titleColor
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = hintColor
             )
         }
+        Spacer(Modifier.width(12.dp))
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            enabled = enabled,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = MaterialTheme.colorScheme.primary,
+                unselectedColor = MaterialTheme.colorScheme.outlineVariant,
+                disabledSelectedColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                disabledUnselectedColor = MaterialTheme.colorScheme.outlineVariant
+            )
+        )
     }
 }
 
