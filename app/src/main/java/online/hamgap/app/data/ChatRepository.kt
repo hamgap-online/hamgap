@@ -162,8 +162,17 @@ class ChatRepository(
         // هر لینک فقط برای یک گروه یا کانال است؛ قبل از ساختن بررسی می‌شود تا
         // گفت‌وگوی بی‌لینک ساخته نشود. قواعد Firestore هم همین را تضمین می‌کنند.
         if (publicLink.isNotEmpty()) {
-            val taken = firestore.collection(LINKS).document(publicLink).get().await()
-            require(!taken.exists()) { "این لینک قبلاً برای یک گروه یا کانال دیگر گرفته شده است" }
+            val links = firestore.collection(LINKS)
+            val taken = links.document(publicLink).get().await()
+            if (taken.exists()) {
+                // اگر گروه یا کانال قدیمی حذف شده باشد لینکش یتیم مانده است؛ همان‌جا
+                // آزادش می‌کنیم تا نام دوباره برای کانال تازه قابل استفاده باشد.
+                runCatching { links.document(publicLink).delete().await() }
+                val still = links.document(publicLink).get().await()
+                require(!still.exists()) {
+                    "این لینک قبلاً برای یک گروه یا کانال دیگر گرفته شده است"
+                }
+            }
         }
 
         val now = Timestamp.now()
@@ -305,8 +314,11 @@ class ChatRepository(
         val links = firestore.collection(LINKS)
         if (link != info.link) {
             val taken = links.document(link).get().await()
-            require(!taken.exists() || taken.getString("chatId") == chatId) {
-                "این لینک قبلاً گرفته شده است"
+            if (taken.exists() && taken.getString("chatId") != chatId) {
+                // لینک یتیم (گفت‌وگوی حذف‌شده) آزاد می‌شود؛ لینک زنده خطا می‌دهد.
+                runCatching { links.document(link).delete().await() }
+                val still = links.document(link).get().await()
+                require(!still.exists()) { "این لینک قبلاً گرفته شده است" }
             }
             if (info.link.isNotBlank()) {
                 val old = links.document(info.link).get().await()
@@ -496,6 +508,10 @@ class ChatRepository(
         val uid = currentUid() ?: error("وارد حساب نشده‌ای")
         val info = chatInfoOf(chatId) ?: error("این گفت‌وگو پیدا نشد")
         require(uid == info.ownerId) { "فقط سازنده می‌تواند حذف کند" }
+        // لینک عمومی آزاد می‌شود تا گروه یا کانال بعدی بتواند همان نام کاربری را بگیرد.
+        if (info.link.isNotBlank()) {
+            runCatching { firestore.collection(LINKS).document(info.link).delete().await() }
+        }
         val messages = firestore.collection(CHATS).document(chatId).collection("messages")
             .get().await().documents
         messages.chunked(400).forEach { part ->
