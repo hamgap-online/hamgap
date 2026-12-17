@@ -33,6 +33,10 @@ sealed interface GateState {
 class AuthGateViewModel : ViewModel() {
     private val authRepository = ServiceLocator.authRepository
     private val userRepository = ServiceLocator.userRepository
+    private val chatRepository = ServiceLocator.chatRepository
+
+    /** جلوگیری از اجرای دوباره‌ی عضویت پیش‌فرض هنگام تغییر پروفایل. */
+    private var joiningDefaults = false
 
     private val _state = MutableStateFlow<GateState>(GateState.Loading)
     val state: StateFlow<GateState> = _state.asStateFlow()
@@ -69,7 +73,18 @@ class AuthGateViewModel : ViewModel() {
                 // مسدودی از همه چیز جلوتر است، حتی از ثبت‌نام ناتمام.
                 profile.banned -> GateState.Banned
                 profile.needsOnboarding -> GateState.Onboarding
-                else -> GateState.Ready(uid)
+                else -> {
+                    // هر حساب تازه یک‌بار عضو گروه و کانال پیش‌فرض می‌شود.
+                    if (!profile.defaultsJoined && !joiningDefaults) {
+                        joiningDefaults = true
+                        viewModelScope.launch {
+                            runCatching { chatRepository.joinDefaults() }
+                            userRepository.markDefaultsJoined()
+                            joiningDefaults = false
+                        }
+                    }
+                    GateState.Ready(uid)
+                }
             }
         }
     }
