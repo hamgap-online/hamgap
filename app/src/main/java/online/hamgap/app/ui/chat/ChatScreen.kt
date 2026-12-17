@@ -183,7 +183,6 @@ fun ChatScreen(
     val composerTopDp = with(LocalDensity.current) { composerTopPx.toDp() }
     val rootHeightDp = with(LocalDensity.current) { rootHeightPx.toDp() }
     val bottomReserveDp = (rootHeightDp - composerTopDp).coerceAtLeast(composerHeight)
-    val imeVisible = bottomReserveDp > composerHeight + 24.dp
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -302,7 +301,7 @@ fun ChatScreen(
                             item(key = "composer-space") {
                                 Spacer(
                                     Modifier.height(
-                                        bottomReserveDp + if (imeVisible) 4.dp else 12.dp
+                                        bottomReserveDp + 3.dp
                                     )
                                 )
                             }
