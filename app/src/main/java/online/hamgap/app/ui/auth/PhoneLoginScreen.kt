@@ -53,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -146,14 +148,15 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
         ) {
             // بالای صفحه خالی می‌ماند تا لوگو و متن‌ها وسط بالا بنشینند.
             Spacer(Modifier.weight(0.9f))
-            // لوگوی رنگی برنامه؛ بدون رنگ‌آمیزی تا همان‌طور که طراحی شده دیده شود.
+            // لوگوی بدون پس‌زمینه؛ در تم روشن با سبز اصلی برند، در تم تیره با رنگ تأکید
+            // تا روی زمینه‌ی تیره گم نشود.
+            val darkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
             Image(
                 painter = painterResource(R.drawable.ic_logo),
                 contentDescription = null,
+                colorFilter = if (darkSurface) ColorFilter.tint(MaterialTheme.colorScheme.primary) else null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(96.dp)
-                    .clip(RoundedCornerShape(24.dp))
+                modifier = Modifier.size(110.dp)
             )
             Spacer(Modifier.height(24.dp))
             Text(
