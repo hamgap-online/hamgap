@@ -188,7 +188,9 @@ service cloud.firestore {
             || (request.resource.data.link is string
                 && request.resource.data.link.size() >= 5
                 && request.resource.data.link.size() <= 32
-                && request.resource.data.link.matches('[a-z0-9_]+')))
+                && request.resource.data.link.matches('[a-z0-9_]+')
+                // هر لینک فقط یک بار: اگر سندش از قبل هست، ساخت رد می‌شود.
+                && !exists(/databases/$(database)/documents/links/$(request.resource.data.link))))
         && (!request.resource.data.keys().hasAny(['photoUrl'])
             || (request.resource.data.photoUrl is string
                 && request.resource.data.photoUrl.size() <= 500))
@@ -294,7 +296,10 @@ service cloud.firestore {
         && request.resource.data.type in ['group', 'channel']
         && request.resource.data.title is string
         && request.resource.data.title.size() <= 120
-        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.ownerId == uid();
+        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.ownerId == uid()
+        // لینک باید همان لینکی باشد که روی خود گفت‌وگو نشسته؛ کسی نمی‌تواند
+        // لینک دلخواه را برای گفت‌وگوی خودش بگیرد.
+        && get(/databases/$(database)/documents/chats/$(request.resource.data.chatId)).data.link == link;
       allow update: if signedIn()
         && request.resource.data.chatId == resource.data.chatId
         && get(/databases/$(database)/documents/chats/$(resource.data.chatId)).data.ownerId == uid();

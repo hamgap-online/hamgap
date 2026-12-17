@@ -159,6 +159,12 @@ class ChatRepository(
         require(publicLink.isEmpty() || ChatLinks.isValid(publicLink)) {
             "لینک باید ۵ تا ۳۲ نویسه باشد: حروف کوچک انگلیسی، رقم و زیرخط"
         }
+        // هر لینک فقط برای یک گروه یا کانال است؛ قبل از ساختن بررسی می‌شود تا
+        // گفت‌وگوی بی‌لینک ساخته نشود. قواعد Firestore هم همین را تضمین می‌کنند.
+        if (publicLink.isNotEmpty()) {
+            val taken = firestore.collection(LINKS).document(publicLink).get().await()
+            require(!taken.exists()) { "این لینک قبلاً برای یک گروه یا کانال دیگر گرفته شده است" }
+        }
 
         val now = Timestamp.now()
         val chatRef = firestore.collection(CHATS).document()
@@ -338,10 +344,40 @@ class ChatRepository(
             chatId = chatId,
             type = row.getString("type") ?: info?.type.orEmpty(),
             title = row.getString("title")?.takeIf { it.isNotBlank() } ?: info?.title.orEmpty(),
+            link = link,
             memberCount = (row.getLong("memberCount") ?: 0L).toInt(),
             joined = info?.memberIds?.contains(currentUid()) == true
         )
     }.getOrNull()
+
+    /**
+     * جست‌وجوی گروه و کانال با نام کاربری‌شان (همان لینک عمومی).
+     *
+     * از مجموعه‌ی [LINKS] خوانده می‌شود نه از سند گفت‌وگو، چون سند chats برای
+     * کسی که عضو نیست بسته است و کاربر باید بتواند کانال را پیدا کند.
+     */
+    suspend fun searchLinks(term: String): Result<List<LinkTarget>> = runCatching {
+        val query = ChatLinks.normalize(term)
+        if (query.length < 2) return@runCatching emptyList()
+        val snapshot = firestore.collection(LINKS)
+            .orderBy(com.google.firebase.firestore.FieldPath.documentId())
+            .startAt(query).endAt(query + "\uF8FF")
+            .limit(12)
+            .get().await()
+        val me = currentUid()
+        snapshot.documents.mapNotNull { row ->
+            val chatId = row.getString("chatId")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val members = runCatching { chatInfoOf(chatId)?.memberIds }.getOrNull()
+            LinkTarget(
+                chatId = chatId,
+                type = row.getString("type").orEmpty(),
+                title = row.getString("title").orEmpty(),
+                link = row.id,
+                memberCount = (row.getLong("memberCount") ?: 0L).toInt(),
+                joined = me != null && members?.contains(me) == true
+            )
+        }
+    }
 
     /**
      * عضویت با لینک عمومی. کاربر فقط خودش را اضافه می‌کند و ردیف فهرست خودش را

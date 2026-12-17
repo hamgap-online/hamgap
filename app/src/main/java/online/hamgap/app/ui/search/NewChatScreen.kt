@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import online.hamgap.app.R
+import online.hamgap.app.data.ChatLinks
+import online.hamgap.app.data.LinkTarget
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
 import online.hamgap.app.ui.components.Avatar
@@ -78,10 +80,13 @@ import online.hamgap.app.util.lastSeenLabel
 fun NewChatScreen(
     onOpenChat: (String, String) -> Unit,
     onInvite: () -> Unit,
+    /** باز کردن گروه یا کانالِ پیداشده از روی نام کاربری‌اش. */
+    onOpenLink: (String) -> Unit = {},
     viewModel: NewChatViewModel = viewModel()
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val found by viewModel.results.collectAsStateWithLifecycle()
+    val channels by viewModel.channels.collectAsStateWithLifecycle()
     val mine by viewModel.myPeople.collectAsStateWithLifecycle()
     val opened by viewModel.openedChat.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
@@ -168,9 +173,11 @@ fun NewChatScreen(
                 if (searching) {
                     SearchBody(
                         state = found,
+                        channels = channels,
                         query = query,
                         onRetry = viewModel::refresh,
-                        onPick = viewModel::open
+                        onPick = viewModel::open,
+                        onOpenChannel = onOpenLink
                     )
                 } else {
                     LazyColumn(
@@ -253,9 +260,11 @@ fun NewChatScreen(
 @Composable
 private fun SearchBody(
     state: ListState<UserProfile>,
+    channels: ListState<LinkTarget>,
     query: String,
     onRetry: () -> Unit,
-    onPick: (UserProfile) -> Unit
+    onPick: (UserProfile) -> Unit,
+    onOpenChannel: (String) -> Unit
 ) {
     when {
         state.error != null -> EmptyState(
@@ -271,11 +280,11 @@ private fun SearchBody(
             title = stringResource(R.string.search_username_title),
             subtitle = stringResource(R.string.search_username_help)
         )
-        state.loading && state.items.isEmpty() ->
+        state.loading && state.items.isEmpty() && channels.items.isEmpty() ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
             }
-        state.items.isEmpty() -> EmptyState(
+        state.items.isEmpty() && channels.items.isEmpty() -> EmptyState(
             icon = Icons.Outlined.PersonSearch,
             title = stringResource(R.string.no_results),
             subtitle = stringResource(R.string.search_username_help)
@@ -284,16 +293,31 @@ private fun SearchBody(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = bottomBarSpace() + 8.dp)
         ) {
-            item(key = "header") {
-                Text(
-                    text = stringResource(R.string.search_results),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-                )
+            if (channels.items.isNotEmpty()) {
+                item(key = "channels-header") {
+                    Text(
+                        text = stringResource(R.string.channels_results),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    )
+                }
+                items(channels.items, key = { "ch-" + it.chatId }) { target ->
+                    ChannelRow(target = target, onClick = { onOpenChannel(target.link) })
+                }
             }
-            items(state.items, key = { it.uid }) { user ->
-                UserRow(user = user, showUsername = true, onClick = { onPick(user) })
+            if (state.items.isNotEmpty()) {
+                item(key = "header") {
+                    Text(
+                        text = stringResource(R.string.search_results),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    )
+                }
+                items(state.items, key = { it.uid }) { user ->
+                    UserRow(user = user, showUsername = true, onClick = { onPick(user) })
+                }
             }
         }
     }
@@ -363,6 +387,36 @@ internal fun UserRow(user: UserProfile, showUsername: Boolean = false, onClick: 
                     )
                 }
             }
+        }
+    }
+}
+
+/** یک گروه یا کانال در نتیجه‌ی جست‌وجو: نام، نام کاربری و تعداد اعضا. */
+@Composable
+internal fun ChannelRow(target: LinkTarget, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Avatar(name = target.title, size = 46.dp)
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(
+                text = target.title.ifBlank { target.link },
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(
+                text = if (target.type == "channel") {
+                    stringResource(R.string.channel_subscribers, target.memberCount.toString())
+                } else {
+                    stringResource(R.string.group_members, target.memberCount.toString())
+                } + " • " + ChatLinks.PREFIX + target.link,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

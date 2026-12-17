@@ -247,7 +247,8 @@ private fun MainNav(uid: String, deepLink: String? = null, onDeepLinkHandled: ()
                         onOpenChat = { chatId, peerUid ->
                             navController.navigate(Routes.chat(chatId, peerUid))
                         },
-                        onInvite = { navController.navigate(Routes.INVITE) }
+                        onInvite = { navController.navigate(Routes.INVITE) },
+                        onOpenLink = { link -> navController.navigate(Routes.join(link)) }
                     )
                 }
                 composable(Routes.INVITE) {
