@@ -101,7 +101,7 @@ fun GroupInfoScreen(
     val gone by viewModel.gone.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     // چند نفر همین حالا آنلاین‌اند؛ همان خط «۲٬۹۲۸ عضو، ۱۱۱ آنلاین».
-    val onlineCount = members.items.count { it.profile.isOnline }
+    val onlineCount = members.count { it.profile.isOnline }
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -445,7 +445,6 @@ private fun MemberItem(row: MemberRow, onClick: () -> Unit) {
     }
 }
 
-@Composable
 /**
  * کارت اطلاعات پروفایل: برچسب کوچک خاکستری بالا و محتوا زیرش؛ همان چیدمان
  * «توضیحات» و «لینک دعوت» در تلگرام.
@@ -472,6 +471,7 @@ private fun InfoCard(
     }
 }
 
+@Composable
 private fun ActionTile(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
