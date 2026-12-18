@@ -54,7 +54,8 @@ class ChatRepository(
             createdBy = getString("createdBy").orEmpty(),
             photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() },
             description = getString("description").orEmpty(),
-            perms = GroupPerms.from(get("perms") as? Map<*, *>)
+            perms = GroupPerms.from(get("perms") as? Map<*, *>),
+            verified = getBoolean("verified") ?: false
         )
     }
 

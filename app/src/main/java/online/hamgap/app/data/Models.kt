@@ -42,7 +42,9 @@ data class ChatSummary(
     val unread: Int = 0,
     val updatedAt: Date? = null,
     /** فقط برای گروه: عکس گروه که روی ردیف هر عضو می‌نشیند. */
-    val photoUrl: String? = null
+    val photoUrl: String? = null,
+    /** فقط برای گروه: تیک آبی گروه، همان که پنل مدیریت می‌دهد. */
+    val verified: Boolean = false
 ) {
     val isGroup: Boolean get() = isGroupId(chatId)
 }
@@ -94,7 +96,9 @@ data class GroupInfo(
     val createdBy: String = "",
     val photoUrl: String? = null,
     val description: String = "",
-    val perms: GroupPerms = GroupPerms()
+    val perms: GroupPerms = GroupPerms(),
+    /** تیک آبی گروه؛ فقط پنل مدیریت می‌دهد یا می‌گیرد. */
+    val verified: Boolean = false
 )
 
 data class Message(
@@ -187,7 +191,8 @@ fun DocumentSnapshot.toChatSummary(): ChatSummary = ChatSummary(
     lastSenderId = getString("lastSenderId").orEmpty(),
     unread = (getLong("unread") ?: 0L).toInt().coerceAtLeast(0),
     updatedAt = getTimestamp("updatedAt")?.toDate(),
-    photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() }
+    photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() },
+    verified = getBoolean("verified") ?: false
 )
 
 fun DocumentSnapshot.toMessage(): Message = Message(

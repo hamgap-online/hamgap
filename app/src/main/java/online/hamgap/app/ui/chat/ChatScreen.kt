@@ -472,7 +472,8 @@ fun ChatScreen(
                                 VerifiedName(
                                     text = title,
                                     style = MaterialTheme.typography.titleMedium.copy(lineHeight = 20.sp),
-                                    verified = peer?.verified == true,
+                                    verified = if (isGroup) group?.verified == true
+                                    else peer?.verified == true,
                                 )
                                 if (presence.isNotBlank()) {
                                     Text(

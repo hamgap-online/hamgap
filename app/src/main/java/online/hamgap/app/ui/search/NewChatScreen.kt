@@ -397,11 +397,11 @@ private fun GroupRow(chat: ChatSummary, onClick: () -> Unit) {
     ) {
         Avatar(name = name, size = 46.dp)
         Spacer(Modifier.width(12.dp))
-        Text(
+        VerifiedName(
             text = name,
             style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            verified = chat.verified,
+            maxLines = 1
         )
     }
 }

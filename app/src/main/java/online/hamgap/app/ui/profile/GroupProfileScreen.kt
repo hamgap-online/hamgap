@@ -182,12 +182,12 @@ fun GroupProfileScreen(
             Avatar(name = name, size = 108.dp, photoUrl = group?.photoUrl)
 
             Spacer(Modifier.height(12.dp))
-            Text(
+            VerifiedName(
                 text = name,
                 style = MaterialTheme.typography.headlineSmall,
+                verified = group?.verified == true,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 2
             )
             if (members.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))

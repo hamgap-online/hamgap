@@ -6,10 +6,10 @@ import {
   assertSucceeds,
   assertFails
 } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, getDoc, arrayRemove, Timestamp } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, deleteDoc, getDoc, Timestamp } from 'firebase/firestore';
 
 let env;
-const OWNER = 'owner1', M1 = 'member1', M2 = 'member2', OUT = 'outsider';
+const OWNER = 'owner1', M1 = 'member1', M2 = 'member2', OUT = 'outsider', ADMIN = 'admin1';
 const G = 'g_test';
 
 before(async () => {
@@ -23,9 +23,11 @@ after(async () => { await env.cleanup(); });
 beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), 'chats', G), {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'chats', G), {
       memberIds: [OWNER, M1, M2], type: 'group', name: 'Hi', createdBy: OWNER
     });
+    await setDoc(doc(db, 'admins', ADMIN), { email: 'a@b.c' });
   });
 });
 
@@ -109,4 +111,52 @@ test('direct chats are unaffected', async () => {
 
 test('outsider cannot read group', async () => {
   await assertFails(getDoc(doc(db(OUT), 'chats', G)));
+});
+
+// ---- پنل مدیریت: تیک آبی و حذف گروه -------------------------------------
+
+test('admin can give and take the group blue tick', async () => {
+  await assertSucceeds(updateDoc(doc(db(ADMIN), 'chats', G), { verified: true }));
+  await assertSucceeds(updateDoc(doc(db(ADMIN), 'chats', G), { verified: false }));
+});
+
+test('admin cannot touch anything but verified', async () => {
+  await assertFails(updateDoc(doc(db(ADMIN), 'chats', G), { name: 'x' }));
+  await assertFails(updateDoc(doc(db(ADMIN), 'chats', G), { verified: true, name: 'x' }));
+  await assertFails(updateDoc(doc(db(ADMIN), 'chats', G), { memberIds: [OWNER, M1] }));
+});
+
+test('owner and members cannot give themselves the blue tick', async () => {
+  await assertFails(updateDoc(doc(db(OWNER), 'chats', G), { verified: true }));
+  await assertFails(updateDoc(doc(db(M1), 'chats', G), { verified: true }));
+});
+
+test('a new group cannot start verified', async () => {
+  await assertFails(setDoc(doc(db(OWNER), 'chats', 'g_new'), {
+    memberIds: [OWNER, M1], type: 'group', name: 'New', createdBy: OWNER, verified: true
+  }));
+  await assertSucceeds(setDoc(doc(db(OWNER), 'chats', 'g_new2'), {
+    memberIds: [OWNER, M1], type: 'group', name: 'New', createdBy: OWNER
+  }));
+});
+
+test('admin can delete a group and clean member rows; others cannot', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users', M1, 'chats', G), { chatId: G, peerName: 'Hi' });
+  });
+  // عضو ردیف خودش را پاک می‌کند؛ مدیر هم می‌تواند ردیف هر عضو را پاک کند.
+  await assertSucceeds(deleteDoc(doc(db(ADMIN), 'users', M1, 'chats', G)));
+  await assertFails(deleteDoc(doc(db(M1), 'chats', G)));
+  await assertSucceeds(deleteDoc(doc(db(ADMIN), 'chats', G)));
+});
+
+test('admin cannot delete a direct chat', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'chats', 'a_b'), { memberIds: ['a', 'b'], type: 'direct' });
+  });
+  await assertFails(deleteDoc(doc(db(ADMIN), 'chats', 'a_b')));
+});
+
+test('admin reads every group', async () => {
+  await assertSucceeds(getDoc(doc(db(ADMIN), 'chats', G)));
 });
