@@ -192,7 +192,8 @@ service cloud.firestore {
         && request.resource.data.ownerUid == uid()
         && request.resource.data.chatId is string
         && isGroupOwner(request.resource.data.chatId);
-      allow delete: if signedIn() && resource.data.ownerUid == uid();
+      // مدیر هم می‌تواند لینک را آزاد کند (وقتی از پنل گروه را پاک می‌کند).
+      allow delete: if signedIn() && (resource.data.ownerUid == uid() || isAdmin());
       allow update: if false;
     }
 
@@ -213,7 +214,7 @@ service cloud.firestore {
         && request.resource.data.ownerUid == uid()
         && request.resource.data.chatId is string
         && isGroupOwner(request.resource.data.chatId);
-      allow delete: if signedIn() && resource.data.ownerUid == uid();
+      allow delete: if signedIn() && (resource.data.ownerUid == uid() || isAdmin());
       allow update: if false;
     }
 
@@ -297,8 +298,10 @@ service cloud.firestore {
               && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
               && !(uid() in request.resource.data.memberIds))
         );
-      // پاک‌کردن سند گروه فقط کار پنل مدیریت است.
-      allow delete: if isAdmin() && resource.data.get('type', 'direct') == 'group';
+      // پاک‌کردن سند گروه: سازنده‌ی گروه یا مدیر پنل. بدون این، گروه حذف‌شده در
+      // فهرست گروه‌های پنل مدیریت می‌ماند.
+      allow delete: if resource.data.get('type', 'direct') == 'group'
+        && (isAdmin() || (signedIn() && resource.data.get('createdBy', '') == uid()));
 
       match /messages/{messageId} {
         allow read: if isMember(chatId) || isAdmin();
@@ -308,7 +311,10 @@ service cloud.firestore {
         // پیام خودش را برای هر دو طرف پاک کند («حذف برای همه»). پیام طرف مقابل
         // دست‌نخورده می‌ماند و در اپ فقط روی گوشی خودش پنهان می‌شود.
         allow update: if false;
-        allow delete: if isMember(chatId) && resource.data.senderId == uid();
+        // سازنده‌ی گروه هنگام حذف گروه، پیام‌های گروه را هم پاک می‌کند. سند گروه
+        // هنوز هست (پیام‌ها اول پاک می‌شوند) و isGroupOwner همین را می‌خواند.
+        allow delete: if (isMember(chatId) && resource.data.senderId == uid())
+          || isGroupOwner(chatId);
       }
     }
 

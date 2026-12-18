@@ -257,13 +257,39 @@ class ChatRepository(
      * گروه را برای همه می‌بندد: ردیفش از فهرست همه‌ی اعضا پاک می‌شود. خود سند و
      * پیام‌ها می‌مانند (قوانین پاک‌کردن سند را نمی‌دهند)، ولی کسی دیگر راهی به آن ندارد.
      */
+    /**
+     * گروه را کامل پاک می‌کند: پیام‌ها، ردیف فهرست همه‌ی اعضا، لینک عمومی یا دعوت، و
+     * خود سند گروه. اگر سند گروه نماند، گروه از فهرست پنل مدیریت هم می‌رود و اگر لینک
+     * آزاد نشود، همان نام برای همیشه گرفته می‌ماند؛ پس هر دو در همین‌جا انجام می‌شوند.
+     */
     suspend fun deleteGroup(chatId: String): Result<Unit> = runCatching {
         val uid = currentUid() ?: error("وارد حساب نشده‌ای")
         val info = groupInfo(chatId) ?: error("گروه پیدا نشد")
         require(info.createdBy == uid) { "فقط سازنده‌ی گروه می‌تواند آن را حذف کند" }
-        val batch = firestore.batch()
-        info.members.forEach { member -> batch.delete(summaryRef(member, chatId)) }
-        batch.commit().await()
+        val chatRef = firestore.collection(CHATS).document(chatId)
+
+        // پیام‌ها دسته‌دسته، تا هیچ دسته‌ای از سقف ۵۰۰ عملیات رد نشود.
+        chatRef.collection("messages").get().await().documents.chunked(400).forEach { part ->
+            val batch = firestore.batch()
+            part.forEach { batch.delete(it.reference) }
+            batch.commit().await()
+        }
+
+        info.members.chunked(400).forEach { part ->
+            val batch = firestore.batch()
+            part.forEach { member -> batch.delete(summaryRef(member, chatId)) }
+            batch.commit().await()
+        }
+
+        // لینک آزاد می‌شود تا نام دوباره برای گروه دیگری در دسترس باشد.
+        if (info.username.isNotEmpty()) {
+            runCatching { firestore.collection(HANDLES).document(info.username).delete().await() }
+        }
+        if (info.inviteCode.isNotEmpty()) {
+            runCatching { firestore.collection(INVITES).document(info.inviteCode).delete().await() }
+        }
+
+        chatRef.delete().await()
         groupCache.remove(chatId)
     }
 
