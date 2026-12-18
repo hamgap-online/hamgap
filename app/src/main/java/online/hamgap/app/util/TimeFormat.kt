@@ -50,8 +50,20 @@ private fun Date.cal(): Calendar = Calendar.getInstance().also { it.time = this 
 
 private fun Calendar.dayKey(): Int = get(Calendar.YEAR) * 1000 + get(Calendar.DAY_OF_YEAR)
 
-private fun clock(c: Calendar): String =
-    "%02d:%02d".format(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)).toPersianDigits()
+/**
+ * ساعت ۱۲ ساعته با ق.ظ / ب.ظ، مثل «۹:۰۵ ب.ظ». دقیقه دو رقمی است، ساعت نه، و نیمه‌شب
+ * ۱۲ ق.ظ و ظهر ۱۲ ب.ظ حساب می‌شود.
+ */
+private fun clock(c: Calendar): String {
+    val hour24 = c.get(Calendar.HOUR_OF_DAY)
+    val hour = when (val h = hour24 % 12) {
+        0 -> 12
+        else -> h
+    }
+    val minute = "%02d".format(c.get(Calendar.MINUTE))
+    val suffix = if (hour24 < 12) "ق.ظ" else "ب.ظ"
+    return "$hour:$minute $suffix".toPersianDigits()
+}
 
 /** Days since [other] at calendar-day granularity (0 = same day). */
 private fun daysBetween(later: Calendar, earlier: Calendar): Int {
@@ -66,7 +78,7 @@ private fun daysBetween(later: Calendar, earlier: Calendar): Int {
     return ((a.timeInMillis - b.timeInMillis) / 86_400_000L).toInt()
 }
 
-/** Time of a message bubble: ۱۴:۳۲ */
+/** Time of a message bubble: ۹:۰۵ ب.ظ */
 fun Date?.formatMessageTime(): String = this?.let { clock(it.cal()) }.orEmpty()
 
 /** Chat list stamp: time today, "دیروز", weekday inside a week, otherwise short Jalali date. */
