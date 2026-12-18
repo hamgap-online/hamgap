@@ -125,7 +125,9 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.toSize
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
@@ -172,7 +174,7 @@ fun ChatScreen(
 
     var viewerUrl by remember { mutableStateOf<String?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
-    var menuAnchorSize by remember { mutableStateOf(IntSize.Zero) }
+    var menuAnchor by remember { mutableStateOf(Rect.Zero) }
     var searchQuery by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -481,7 +483,11 @@ fun ChatScreen(
                     }
 
                     // ۳) کارت تماس و سه‌نقطه؛ منو از همین کارت بزرگ می‌شود
-                    Box(modifier = Modifier.onSizeChanged { menuAnchorSize = it }) {
+                    Box(
+                        modifier = Modifier.onGloballyPositioned {
+                            menuAnchor = Rect(it.positionInWindow(), it.size.toSize())
+                        }
+                    ) {
                         Surface(
                             shape = RoundedCornerShape(24.dp),
                             color = MaterialTheme.colorScheme.surface,
@@ -518,21 +524,6 @@ fun ChatScreen(
                                 }
                             }
                         }
-                        ChatMenu(
-                            expanded = menuOpen,
-                            peerUid = peerUid,
-                            anchorSize = menuAnchorSize,
-                            onDismiss = { menuOpen = false },
-                            onVideoCall = {
-                                scope.launch {
-                                    snackbarHostState.showSnackbar("تماس ویدیویی هنوز آماده نیست")
-                                }
-                            },
-                            onSearch = { searchQuery = "" },
-                            onWallpaper = { pickWallpaper = true },
-                            onClear = { confirmClear = true },
-                            onDelete = { confirmDelete = true }
-                        )
                     }
                 }
             }
@@ -601,6 +592,23 @@ fun ChatScreen(
                     Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null)
                 }
             }
+
+            // منوی سه‌نقطه: آخرین فرزند، تا روی همه‌ی صفحه و دقیقاً روی کارت تماس/سه‌نقطه بنشیند.
+            ChatMenu(
+                expanded = menuOpen,
+                peerUid = peerUid,
+                anchor = menuAnchor,
+                onDismiss = { menuOpen = false },
+                onVideoCall = {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("تماس ویدیویی هنوز آماده نیست")
+                    }
+                },
+                onSearch = { searchQuery = "" },
+                onWallpaper = { pickWallpaper = true },
+                onClear = { confirmClear = true },
+                onDelete = { confirmDelete = true }
+            )
         }
     }
 
