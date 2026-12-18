@@ -125,6 +125,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
@@ -171,6 +172,7 @@ fun ChatScreen(
 
     var viewerUrl by remember { mutableStateOf<String?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
+    var menuAnchorSize by remember { mutableStateOf(IntSize.Zero) }
     var searchQuery by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -478,35 +480,35 @@ fun ChatScreen(
                         }
                     }
 
-                    // ۳) کارت تماس و سه‌نقطه
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 0.dp,
-                        shadowElevation = 8.dp,
-                        modifier = Modifier.height(headerCardHeight)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxHeight(),
-                            verticalAlignment = Alignment.CenterVertically
+                    // ۳) کارت تماس و سه‌نقطه؛ منو از همین کارت بزرگ می‌شود
+                    Box(modifier = Modifier.onSizeChanged { menuAnchorSize = it }) {
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 0.dp,
+                            shadowElevation = 8.dp,
+                            modifier = Modifier.height(headerCardHeight)
                         ) {
-                            IconButton(
-                                onClick = {
-                                    CallController.call(
-                                        chatId = chatId,
-                                        peerUid = peerUid,
-                                        peerName = title,
-                                        myName = myName
+                            Row(
+                                modifier = Modifier.fillMaxHeight(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        CallController.call(
+                                            chatId = chatId,
+                                            peerUid = peerUid,
+                                            peerName = title,
+                                            myName = myName
+                                        )
+                                    }
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Phone,
+                                        contentDescription = stringResource(R.string.call_action),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Phone,
-                                    contentDescription = stringResource(R.string.call_action),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Box {
                                 IconButton(onClick = { menuOpen = true }) {
                                     Icon(
                                         Icons.Outlined.MoreVert,
@@ -514,22 +516,23 @@ fun ChatScreen(
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                ChatMenu(
-                                    expanded = menuOpen,
-                                    peerUid = peerUid,
-                                    onDismiss = { menuOpen = false },
-                                    onVideoCall = {
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar("تماس ویدیویی هنوز آماده نیست")
-                                        }
-                                    },
-                                    onSearch = { searchQuery = "" },
-                                    onWallpaper = { pickWallpaper = true },
-                                    onClear = { confirmClear = true },
-                                    onDelete = { confirmDelete = true }
-                                )
                             }
                         }
+                        ChatMenu(
+                            expanded = menuOpen,
+                            peerUid = peerUid,
+                            anchorSize = menuAnchorSize,
+                            onDismiss = { menuOpen = false },
+                            onVideoCall = {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("تماس ویدیویی هنوز آماده نیست")
+                                }
+                            },
+                            onSearch = { searchQuery = "" },
+                            onWallpaper = { pickWallpaper = true },
+                            onClear = { confirmClear = true },
+                            onDelete = { confirmDelete = true }
+                        )
                     }
                 }
             }

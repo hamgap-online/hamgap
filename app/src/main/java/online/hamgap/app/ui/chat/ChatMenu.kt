@@ -4,6 +4,26 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -46,11 +66,57 @@ private fun MenuItem(label: String, icon: ImageVector, onClick: () -> Unit) {
     )
 }
 
-/** منوی سه‌نقطه‌ی بالای گفت‌وگو. «بی‌صدا» زیرمنوی خودش را باز می‌کند. */
+// منحنی نرم باز شدن: شروع سریع و فرود آرام، شبیه منوی تلگرام.
+private val MenuOpenEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+private val MenuWidth = 208.dp
+private val MenuShadowPad = 20.dp
+
+/** کارتی که از گوشه‌ی بالا-راست (جای کارت تماس و سه‌نقطه) تا اندازه‌ی کامل باز می‌شود. */
+private class ExpandingCardShape(
+    private val progress: Float,
+    private val startWidth: Float,
+    private val startHeight: Float,
+    private val radius: Float
+) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val width = lerp(minOf(startWidth, size.width), size.width, progress)
+        val height = lerp(minOf(startHeight, size.height), size.height, progress)
+        val corner = minOf(radius, minOf(width, height) / 2f)
+        return Outline.Rounded(
+            RoundRect(
+                left = size.width - width,
+                top = 0f,
+                right = size.width,
+                bottom = height,
+                cornerRadius = CornerRadius(corner, corner)
+            )
+        )
+    }
+}
+
+/** گوشه‌ی بالا-راستِ منو را روی گوشه‌ی بالا-راستِ کارت سه‌نقطه می‌نشاند. */
+private class TopEndPositionProvider(private val padPx: Int) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset = IntOffset(
+        x = anchorBounds.right - popupContentSize.width + padPx,
+        y = anchorBounds.top - padPx
+    )
+}
+
+/**
+ * منوی سه‌نقطه‌ی بالای گفت‌وگو. «بی‌صدا» زیرمنوی خودش را باز می‌کند.
+ * مثل تلگرام: همان کارت تماس/سه‌نقطه نرم بزرگ می‌شود و گزینه‌ها از همان‌جا باز می‌شوند.
+ * [anchorSize] اندازه‌ی کارت تماس و سه‌نقطه است که انیمیشن از آن شروع می‌شود.
+ */
 @Composable
 fun ChatMenu(
     expanded: Boolean,
     peerUid: String,
+    anchorSize: IntSize,
     onDismiss: () -> Unit,
     onVideoCall: () -> Unit,
     onSearch: () -> Unit,
@@ -59,56 +125,100 @@ fun ChatMenu(
     onDelete: () -> Unit
 ) {
     val context = LocalContext.current
-    var muteOpen by remember(expanded) { mutableStateOf(false) }
-    val muted = remember(expanded) { readPeerMuted(context, peerUid) }
+    val density = LocalDensity.current
+    val progress = remember { Animatable(0f) }
+    var shown by remember { mutableStateOf(false) }
+
+    // منو تا پایان انیمیشن بسته‌شدن روی صفحه می‌ماند.
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            shown = true
+            progress.animateTo(1f, tween(durationMillis = 320, easing = MenuOpenEasing))
+        } else if (shown) {
+            progress.animateTo(0f, tween(durationMillis = 200, easing = FastOutLinearInEasing))
+            shown = false
+        }
+    }
+    if (!shown) return
+
+    var muteOpen by remember(shown) { mutableStateOf(false) }
+    val muted = remember(shown) { readPeerMuted(context, peerUid) }
     fun pick(action: () -> Unit) {
         onDismiss()
         action()
     }
 
-    DropdownMenu(
-        expanded = expanded,
+    val padPx = with(density) { MenuShadowPad.roundToPx() }
+    val cornerPx = with(density) { 24.dp.toPx() }
+    val shadowPx = with(density) { 8.dp.toPx() }
+    val surface = MaterialTheme.colorScheme.surface
+
+    Popup(
+        popupPositionProvider = remember(padPx) { TopEndPositionProvider(padPx) },
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.widthIn(min = 230.dp)
+        properties = PopupProperties(focusable = true)
     ) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Column {
-                if (muteOpen) {
-                    MenuItem("بازگشت", Icons.Outlined.ChevronRight) { muteOpen = false }
-                    HorizontalDivider()
-                    MenuItem("۱ ساعت", Icons.Outlined.Schedule) {
-                        pick { writePeerMutedFor(context, peerUid, HOUR) }
+        Box(Modifier.padding(MenuShadowPad)) {
+            Column(
+                modifier = Modifier
+                    .width(MenuWidth)
+                    .animateContentSize(tween(durationMillis = 220, easing = MenuOpenEasing))
+                    .graphicsLayer {
+                        shape = ExpandingCardShape(
+                            progress = progress.value,
+                            startWidth = anchorSize.width.toFloat(),
+                            startHeight = anchorSize.height.toFloat(),
+                            radius = cornerPx
+                        )
+                        clip = true
+                        shadowElevation = shadowPx
                     }
-                    MenuItem("۸ ساعت", Icons.Outlined.Schedule) {
-                        pick { writePeerMutedFor(context, peerUid, 8 * HOUR) }
-                    }
-                    MenuItem("همیشه", Icons.Outlined.VolumeOff) {
-                        pick { writePeerMuted(context, peerUid, true) }
-                    }
-                } else {
-                    DropdownMenuItem(
-                        text = { Text(if (muted) "صدادار" else "بی‌صدا") },
-                        leadingIcon = {
-                            Icon(
-                                if (muted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp,
-                                contentDescription = null
-                            )
-                        },
-                        trailingIcon = {
-                            if (!muted) Icon(Icons.Outlined.ChevronLeft, contentDescription = null)
-                        },
-                        onClick = {
-                            if (muted) pick { writePeerMuted(context, peerUid, false) }
-                            else muteOpen = true
+                    .background(surface)
+            ) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Column(
+                        modifier = Modifier.graphicsLayer {
+                            // گزینه‌ها کمی دیرتر پیدا می‌شوند تا کارت اول جا باز کند.
+                            alpha = ((progress.value - 0.15f) / 0.5f).coerceIn(0f, 1f)
                         }
-                    )
-                    HorizontalDivider(thickness = 6.dp)
-                    MenuItem("تماس ویدیویی", Icons.Outlined.Videocam) { pick(onVideoCall) }
-                    MenuItem("جستجو", Icons.Outlined.Search) { pick(onSearch) }
-                    MenuItem("تغییر پس‌زمینه", Icons.Outlined.Wallpaper) { pick(onWallpaper) }
-                    MenuItem("پاک کردن تاریخچه", Icons.Outlined.CleaningServices) { pick(onClear) }
-                    MenuItem("حذف گفتگو", Icons.Outlined.DeleteOutline) { pick(onDelete) }
+                    ) {
+                        if (muteOpen) {
+                            MenuItem("بازگشت", Icons.Outlined.ChevronRight) { muteOpen = false }
+                            HorizontalDivider()
+                            MenuItem("۱ ساعت", Icons.Outlined.Schedule) {
+                                pick { writePeerMutedFor(context, peerUid, HOUR) }
+                            }
+                            MenuItem("۸ ساعت", Icons.Outlined.Schedule) {
+                                pick { writePeerMutedFor(context, peerUid, 8 * HOUR) }
+                            }
+                            MenuItem("همیشه", Icons.Outlined.VolumeOff) {
+                                pick { writePeerMuted(context, peerUid, true) }
+                            }
+                        } else {
+                            DropdownMenuItem(
+                                text = { Text(if (muted) "صدادار" else "بی‌صدا") },
+                                leadingIcon = {
+                                    Icon(
+                                        if (muted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp,
+                                        contentDescription = null
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (!muted) Icon(Icons.Outlined.ChevronLeft, contentDescription = null)
+                                },
+                                onClick = {
+                                    if (muted) pick { writePeerMuted(context, peerUid, false) }
+                                    else muteOpen = true
+                                }
+                            )
+                            HorizontalDivider(thickness = 6.dp)
+                            MenuItem("تماس ویدیویی", Icons.Outlined.Videocam) { pick(onVideoCall) }
+                            MenuItem("جستجو", Icons.Outlined.Search) { pick(onSearch) }
+                            MenuItem("تغییر پس‌زمینه", Icons.Outlined.Wallpaper) { pick(onWallpaper) }
+                            MenuItem("پاک کردن تاریخچه", Icons.Outlined.CleaningServices) { pick(onClear) }
+                            MenuItem("حذف گفتگو", Icons.Outlined.DeleteOutline) { pick(onDelete) }
+                        }
+                    }
                 }
             }
         }
