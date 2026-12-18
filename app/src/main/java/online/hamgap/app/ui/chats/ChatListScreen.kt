@@ -28,11 +28,9 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -60,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -112,34 +111,22 @@ fun ChatListScreen(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        // مثل تلگرام: پایین-چپ، دوربین کوچک روی دکمه‌ی گفت‌وگوی تازه. فعلاً فقط ظاهرشان
-        // هست و کاری نمی‌کنند. بالای نوار پایین می‌نشینند تا زیرش نروند.
+        // پایین-چپ، بالای نوار پایین تا زیرش نرود. فعلاً فقط ظاهر است و کاری نمی‌کند.
         floatingActionButton = {
             if (!searching) {
-                Column(
-                    modifier = Modifier.padding(bottom = bottomBarSpace()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                FloatingActionButton(
+                    onClick = { },
+                    shape = CircleShape,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.padding(bottom = bottomBarSpace())
                 ) {
-                    SmallFloatingActionButton(
-                        onClick = { },
-                        shape = CircleShape,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ) {
-                        Icon(Icons.Outlined.PhotoCamera, contentDescription = null)
-                    }
-                    FloatingActionButton(
-                        onClick = { },
-                        shape = CircleShape,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ) {
-                        Icon(
-                            Icons.Outlined.AddComment,
-                            contentDescription = stringResource(R.string.start_chat)
-                        )
-                    }
+                    Icon(
+                        Icons.Outlined.AddComment,
+                        contentDescription = stringResource(R.string.start_chat),
+                        // دُمِ حباب به سمت چپ
+                        modifier = Modifier.graphicsLayer { scaleX = -1f }
+                    )
                 }
             }
         },
