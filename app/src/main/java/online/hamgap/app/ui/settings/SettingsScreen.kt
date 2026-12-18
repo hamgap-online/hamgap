@@ -461,14 +461,6 @@ fun SettingsScreen(
                             ),
                             style = MaterialTheme.typography.titleSmall
                         )
-                        if (availableUpdate.notes.isNotBlank()) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = availableUpdate.notes,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                         if (updateProgress >= 0) {
                             Spacer(Modifier.height(10.dp))
                             LinearProgressIndicator(
