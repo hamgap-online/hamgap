@@ -31,13 +31,14 @@ import online.hamgap.app.R
 
 /**
  * «پیام جدید»: مخاطبین واقعی (کسانی که با آن‌ها گفت‌وگو داریم) به ترتیب آخرین بازدید.
- * «گروه جدید» و «کانال جدید» فعلاً فقط ظاهرند و پیام «به‌زودی» نشان می‌دهند.
+ * «گروه جدید» صفحه‌ی ساخت گروه را باز می‌کند؛ «کانال جدید» فعلاً فقط پیام «به‌زودی» نشان می‌دهد.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewMessageScreen(
     onBack: () -> Unit,
     onOpenChat: (String, String) -> Unit,
+    onNewGroup: () -> Unit,
     viewModel: NewChatViewModel = viewModel()
 ) {
     val mine by viewModel.myPeople.collectAsStateWithLifecycle()
@@ -143,7 +144,7 @@ fun NewMessageScreen(
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    ActionRow(Icons.Outlined.Groups, Color(0xFF2196F3), "گروه جدید", soon)
+                    ActionRow(Icons.Outlined.Groups, Color(0xFF2196F3), "گروه جدید", onNewGroup)
                     ActionRow(Icons.Outlined.Campaign, Color(0xFF4CAF50), "کانال جدید", soon)
                 }
             }

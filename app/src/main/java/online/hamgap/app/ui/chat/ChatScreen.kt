@@ -262,7 +262,11 @@ fun ChatScreen(
     }
     LaunchedEffect(voiceNotes) { VoicePlayer.prefetch(voiceNotes) }
 
-    val title = peer?.displayName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.chat)
+    val isGroup = viewModel.isGroup
+    val group by viewModel.group.collectAsStateWithLifecycle()
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val title = if (isGroup) group?.name ?: stringResource(R.string.chat)
+    else peer?.displayName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.chat)
 
     // هدر شناور بالای چت، مثل فیلد پیام: با فاصله از لبه‌ی بالای گوشی و محوشدگی ملایم بالای آن.
     val density = LocalDensity.current
@@ -336,6 +340,8 @@ fun ChatScreen(
                                     is DayRow -> DaySeparator(row.label)
                                     is MsgRow -> MessageBubble(
                                         row = row,
+                                        senderName = if (isGroup && !row.mine && row.firstInGroup)
+                                            profiles[row.message.senderId]?.displayName else null,
                                         onOpenImage = { viewerUrl = it },
                                         onOpenFile = { url, name ->
                                             FileSaver.start(context, url, name)
@@ -446,7 +452,7 @@ fun ChatScreen(
                             .weight(1f)
                             .heightIn(min = 44.dp)
                             .clip(RoundedCornerShape(24.dp))
-                            .clickable(onClick = onOpenProfile)
+                            .clickable(enabled = !isGroup, onClick = onOpenProfile)
                             .onSizeChanged { headerCardHeightPx = it.height }
                     ) {
                         Row(
@@ -499,7 +505,8 @@ fun ChatScreen(
                                 modifier = Modifier.fillMaxHeight(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                IconButton(
+                                // تماس گروهی فعلاً نیست.
+                                if (!isGroup) IconButton(
                                     onClick = {
                                         CallController.call(
                                             chatId = chatId,
@@ -833,7 +840,8 @@ private fun MessageBubble(
     onOpenVideo: (String) -> Unit = {},
     onLongPress: (MsgRow) -> Unit,
     onRetry: (String) -> Unit,
-    onCallBack: () -> Unit
+    onCallBack: () -> Unit,
+    senderName: String? = null
 ) {
     val message = row.message
     val colors = LocalChatColors.current
@@ -888,6 +896,15 @@ private fun MessageBubble(
                         .combinedClickable(onClick = {}, onLongClick = { onLongPress(row) })
                         .padding(start = 12.dp, end = 12.dp, top = 7.dp, bottom = 5.dp)
                 ) {
+                    if (!senderName.isNullOrBlank()) {
+                        Text(
+                            text = senderName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
                         text = message.text,
                         style = MaterialTheme.typography.bodyLarge.copy(

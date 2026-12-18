@@ -9,7 +9,10 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +40,55 @@ class ChatRepository(
 ) {
     private var cachedName: String? = null
     private var cachedFor: String? = null
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val groupCache = java.util.concurrent.ConcurrentHashMap<String, GroupInfo>()
+
+    private fun DocumentSnapshot.toGroupInfo(): GroupInfo? {
+        if (!exists()) return null
+        val members = (get("memberIds") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+        return GroupInfo(getString("name").orEmpty().ifBlank { "گروه" }, members)
+    }
+
+    /** نام و اعضای گروه؛ هر بار که عوض شوند تازه می‌رسد. */
+    fun observeGroup(chatId: String): Flow<GroupInfo?> = callbackFlow {
+        val registration = firestore.collection(CHATS).document(chatId)
+            .addSnapshotListener { snapshot, _ ->
+                val info = snapshot?.toGroupInfo()
+                if (info != null) groupCache[chatId] = info
+                trySend(info)
+            }
+        awaitClose { registration.remove() }
+    }
+
+    private suspend fun groupInfo(chatId: String): GroupInfo? {
+        groupCache[chatId]?.let { return it }
+        val info = firestore.collection(CHATS).document(chatId).get().await().toGroupInfo()
+        if (info != null) groupCache[chatId] = info
+        return info
+    }
+
+    /** گروه تازه می‌سازد و ردیفش را برای همه‌ی اعضا در فهرست گفت‌وگوها می‌گذارد. */
+    suspend fun createGroup(name: String, others: List<String>): Result<String> = runCatching {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        val clean = name.trim().take(60)
+        require(clean.isNotEmpty()) { "نام گروه را بنویس" }
+        val members = (listOf(uid) + others).distinct()
+        require(members.size in 2..200) { "گروه باید از ۲ تا ۲۰۰ عضو داشته باشد" }
+        val chatId = GROUP_PREFIX + firestore.collection(CHATS).document().id
+        // اول سند گروه، بعد ردیف‌ها: قاعده‌ی ردیف‌ها عضویت را از همین سند می‌خواند.
+        firestore.collection(CHATS).document(chatId).set(
+            mapOf("memberIds" to members, "type" to "group", "name" to clean, "createdBy" to uid)
+        ).await()
+        val now = Timestamp.now()
+        val batch = firestore.batch()
+        members.forEach { member ->
+            batch.set(summaryRef(member, chatId), summary(chatId, chatId, clean, "", "", now, 0))
+        }
+        batch.commit().await()
+        groupCache[chatId] = GroupInfo(clean, members)
+        chatId
+    }
 
     fun currentUid(): String? = auth.currentUser?.uid
 
@@ -419,6 +471,10 @@ class ChatRepository(
     ) {
         val uid = currentUid() ?: error("وارد حساب نشده‌ای")
         val now = Timestamp.now()
+        if (isGroupId(chatId)) {
+            sendGroupMessage(uid, chatId, now, message, preview, onFailure)
+            return
+        }
         val myName = myDisplayNameBlocking(uid)
         val chatRef = firestore.collection(CHATS).document(chatId)
         val messageRef = chatRef.collection(MESSAGES).document()
@@ -441,6 +497,43 @@ class ChatRepository(
         )
         // Not awaited on purpose: the local cache already has the message.
         batch.commit().addOnFailureListener(onFailure)
+    }
+
+    /** پیام گروه: برای همه‌ی اعضا ردیف فهرست به‌روز می‌شود و شمارنده‌ی نخوانده یکی بالا می‌رود. */
+    private fun sendGroupMessage(
+        uid: String,
+        chatId: String,
+        now: Timestamp,
+        message: Map<String, Any>,
+        preview: String,
+        onFailure: (Throwable) -> Unit
+    ) {
+        scope.launch {
+            val info = runCatching { groupInfo(chatId) }.getOrNull()
+            if (info == null) {
+                onFailure(IllegalStateException("گروه پیدا نشد"))
+                return@launch
+            }
+            val chatRef = firestore.collection(CHATS).document(chatId)
+            val batch = firestore.batch()
+            batch.set(
+                chatRef.collection(MESSAGES).document(),
+                message + mapOf("senderId" to uid, "createdAt" to now)
+            )
+            batch.update(
+                chatRef,
+                mapOf("lastText" to preview, "lastSenderId" to uid, "updatedAt" to now)
+            )
+            info.members.forEach { member ->
+                val unread: Any = if (member == uid) 0 else FieldValue.increment(1)
+                batch.set(
+                    summaryRef(member, chatId),
+                    summary(chatId, chatId, info.name, preview, uid, now, unread),
+                    SetOptions.merge()
+                )
+            }
+            batch.commit().addOnFailureListener(onFailure)
+        }
     }
 
     private fun summary(

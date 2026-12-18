@@ -24,6 +24,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.Errors
+import online.hamgap.app.data.GroupInfo
+import online.hamgap.app.data.isGroupId
+import kotlinx.coroutines.flow.flowOf
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.Message
 import online.hamgap.app.data.NetworkFailure
@@ -56,13 +59,26 @@ class ChatViewModel(
     private val chatRepository = ServiceLocator.chatRepository
     private val userRepository = ServiceLocator.userRepository
 
+    val isGroup = isGroupId(chatId)
+
+    /** نام و اعضای گروه؛ برای گفت‌وگوی دو نفره همیشه null است. */
+    val group: StateFlow<GroupInfo?> =
+        (if (isGroup) chatRepository.observeGroup(chatId) else flowOf(null))
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** نام اعضا برای نوشتن بالای پیام‌های گروه. */
+    val profiles = userRepository.profiles
+
     val myUid: String? get() = chatRepository.currentUid()
 
     private val messages = chatRepository.observeMessages(chatId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ListState())
 
     private val peerRead = chatRepository.observeReadMarks(chatId)
-        .map { it[peerUid] }
+        // در گروه: تازه‌ترین زمانی که یکی از بقیه چت را دیده است.
+        .map { marks ->
+            if (isGroup) marks.filterKeys { it != myUid }.values.maxOrNull() else marks[peerUid]
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
@@ -138,8 +154,9 @@ class ChatViewModel(
     }
 
     /** "آنلاین" or "آخرین بازدید ..." for the header; empty when unknown or hidden. */
-    val presence: StateFlow<String> = combine(peer, ticker) { profile, _ ->
-        if (profile == null) "" else lastSeenLabel(profile.lastSeen, profile.hideLastSeen, profile.isOnline)
+    val presence: StateFlow<String> = combine(peer, ticker, group) { profile, _, info ->
+        if (info != null) "${info.members.size} عضو"
+        else if (profile == null) "" else lastSeenLabel(profile.lastSeen, profile.hideLastSeen, profile.isOnline)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
     val online: StateFlow<Boolean> = combine(peer, ticker) { profile, _ -> profile?.isOnline == true }
@@ -156,6 +173,9 @@ class ChatViewModel(
 
     init {
         userRepository.watch(peerUid)
+        if (isGroup) viewModelScope.launch {
+            group.collect { info -> info?.members?.forEach(userRepository::watch) }
+        }
         viewModelScope.launch { restore() }
         watchNetwork()
         viewModelScope.launch {

@@ -320,12 +320,12 @@ private fun ShortcutRow(icon: ImageVector, tint: Color, title: String, onClick: 
 }
 
 @Composable
-internal fun UserRow(user: UserProfile, showUsername: Boolean = false, onClick: () -> Unit) {
+internal fun UserRow(user: UserProfile, showUsername: Boolean = false, onClick: (() -> Unit)?) {
     val status = lastSeenLabel(user.lastSeen, user.hideLastSeen, user.isOnline)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

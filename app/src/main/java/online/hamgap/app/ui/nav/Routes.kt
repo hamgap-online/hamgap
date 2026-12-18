@@ -35,6 +35,9 @@ object Routes {
     /** صفحه‌ی «پیام جدید»: با دکمه‌ی شناور فهرست گفت‌وگوها باز می‌شود. */
     const val NEW_MESSAGE = "new_message"
 
+    /** انتخاب اعضا و نام برای گروه تازه. */
+    const val NEW_GROUP = "new_group"
+
     const val CHAT = "chat/{chatId}/{peerUid}"
 
     fun chat(chatId: String, peerUid: String) = "chat/$chatId/$peerUid"

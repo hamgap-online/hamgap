@@ -41,7 +41,17 @@ data class ChatSummary(
     val lastSenderId: String = "",
     val unread: Int = 0,
     val updatedAt: Date? = null
-)
+) {
+    val isGroup: Boolean get() = isGroupId(chatId)
+}
+
+/** شناسه‌ی گروه‌ها همیشه با این پیشوند شروع می‌شود؛ شناسه‌ی گفت‌وگوی دو نفره هیچ‌وقت. */
+const val GROUP_PREFIX = "g_"
+
+fun isGroupId(chatId: String) = chatId.startsWith(GROUP_PREFIX)
+
+/** نام و اعضای یک گروه. */
+data class GroupInfo(val name: String, val members: List<String>)
 
 data class Message(
     val id: String = "",
