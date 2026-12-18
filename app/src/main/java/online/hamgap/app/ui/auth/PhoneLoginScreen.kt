@@ -64,7 +64,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -201,11 +204,13 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                     }
                 }
             } else {
+                // مثل سروش+: وسط‌چین، با فاصله‌ی کنار و فاصله‌ی خط بیشتر تا متن دو‌خطی و آرام بنشیند.
                 Text(
                     text = stringResource(R.string.phone_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 28.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp)
                 )
             }
 
@@ -275,12 +280,28 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                     }
                 }
                 Spacer(Modifier.height(20.dp))
+                // مثل سروش+: «حریم خصوصی» و «قوانین هم‌گپ» آبی‌اند و متن وسط‌چین و دو‌خطی است.
+                val linkBlue = if (darkSurface) Color(0xFF7DB4FF) else Color(0xFF1A6FE8)
+                val termsBefore = stringResource(R.string.phone_terms_before)
+                val termsPrivacy = stringResource(R.string.phone_terms_privacy)
+                val termsAnd = stringResource(R.string.phone_terms_and)
+                val termsRules = stringResource(R.string.phone_terms_rules)
+                val termsAfter = stringResource(R.string.phone_terms_after)
+                val termsText = buildAnnotatedString {
+                    append(termsBefore)
+                    withStyle(SpanStyle(color = linkBlue)) { append(termsPrivacy) }
+                    append(termsAnd)
+                    withStyle(SpanStyle(color = linkBlue)) { append(termsRules) }
+                    append(termsAfter)
+                }
                 Text(
-                    text = stringResource(R.string.phone_terms),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = termsText,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 28.sp),
+                    color = MaterialTheme.colorScheme.onBackground,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 32.dp)
                 )
             } else {
                 Box(
