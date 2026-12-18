@@ -76,8 +76,9 @@ test('perms off: member blocked, owner allowed', async () => {
     });
   });
   await assertFails(setDoc(doc(db(M1), 'chats', G, 'messages', 'a'), msg(M1)));
-  await assertFails(setDoc(doc(db(M1), 'chats', G, 'messages', 'b'),
-    msg(M1, { type: 'image', imageUrl: 'https://x/i.jpg', text: undefined })));
+  await assertFails(setDoc(doc(db(M1), 'chats', G, 'messages', 'b'), {
+    senderId: M1, createdAt: Timestamp.now(), type: 'image', imageUrl: 'https://x/i.jpg'
+  }));
   await assertSucceeds(setDoc(doc(db(OWNER), 'chats', G, 'messages', 'c'), msg(OWNER)));
 });
 
