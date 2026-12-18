@@ -55,7 +55,8 @@ class ChatRepository(
             photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() },
             description = getString("description").orEmpty(),
             perms = GroupPerms.from(get("perms") as? Map<*, *>),
-            verified = getBoolean("verified") ?: false
+            verified = getBoolean("verified") ?: false,
+            username = getString("username").orEmpty()
         )
     }
 
@@ -141,6 +142,50 @@ class ChatRepository(
             perms = perms,
             photoUrl = photoUrl ?: info.photoUrl
         )
+    }
+
+
+    /** نام عمومی گروه‌ها: ۵ تا ۳۲ نویسه از a-z، ۰-۹ و _ . */
+    fun isValidGroupHandle(handle: String): Boolean = GROUP_HANDLE_REGEX.matches(handle)
+
+    /**
+     * آیا این نام عمومی برای گروه [chatId] آزاد است؟ اگر خود همین گروه آن را دارد هم
+     * «آزاد» حساب می‌شود تا ذخیره‌ی دوباره خطا ندهد.
+     */
+    suspend fun isGroupHandleFree(handle: String, chatId: String): Result<Boolean> = runCatching {
+        val doc = firestore.collection(HANDLES).document(handle).get().await()
+        !doc.exists() || doc.getString("chatId") == chatId
+    }
+
+    /**
+     * نام عمومی گروه را می‌گذارد، عوض می‌کند یا (با رشته‌ی خالی) برمی‌دارد. گرفتن نام با
+     * تراکنش انجام می‌شود تا دو نفر هم‌زمان یک نام را نگیرند؛ نام قبلی هم آزاد می‌شود.
+     */
+    suspend fun setGroupHandle(chatId: String, raw: String): Result<Unit> = runCatching {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        val info = groupInfo(chatId) ?: error("گروه پیدا نشد")
+        require(info.createdBy == uid) { "فقط سازنده‌ی گروه می‌تواند لینک عمومی بگذارد" }
+        val handle = raw.trim().removePrefix("@").lowercase()
+        require(handle.isEmpty() || isValidGroupHandle(handle)) {
+            "لینک باید ۵ تا ۳۲ نویسه از a-z، ۰-۹ و _ باشد"
+        }
+        val old = info.username
+        if (handle == old) return@runCatching
+        val chatRef = firestore.collection(CHATS).document(chatId)
+        firestore.runTransaction { tx ->
+            if (handle.isNotEmpty()) {
+                val ref = firestore.collection(HANDLES).document(handle)
+                val existing = tx.get(ref)
+                if (existing.exists() && existing.getString("chatId") != chatId) {
+                    throw IllegalStateException("این لینک قبلاً گرفته شده")
+                }
+                tx.set(ref, mapOf("chatId" to chatId, "ownerUid" to uid))
+            }
+            if (old.isNotEmpty()) tx.delete(firestore.collection(HANDLES).document(old))
+            tx.update(chatRef, "username", handle)
+            null
+        }.await()
+        groupCache[chatId] = info.copy(username = handle)
     }
 
     /** از گروه بیرون می‌روی: از اعضا کم می‌شوی و ردیفش از فهرست خودت پاک می‌شود. */
@@ -674,6 +719,8 @@ class ChatRepository(
         const val CHATS = "chats"
         const val MESSAGES = "messages"
         const val MY_CHATS = "chats"
+        const val HANDLES = "handles"
+        val GROUP_HANDLE_REGEX = Regex("^[a-z0-9_]{5,32}$")
 
         /** پیش‌نمایش ردیف تماس در فهرست گفت‌وگوها. */
         const val CALL_PREVIEW = "📞 تماس صوتی"

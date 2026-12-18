@@ -218,6 +218,10 @@
     <string name="coming_soon">به‌زودی</string>
     <string name="group_name">نام گروه</string>
     <string name="group_description_hint">توضیحات (اختیاری)</string>
+    <string name="group_public_link">لینک عمومی</string>
+    <string name="group_link_help">با این لینک هر کسی می‌تواند گروه را در هم‌گپ باز کند. خالی بگذاری، گروه خصوصی می‌ماند. ۵ تا ۳۲ نویسه از a–z، ۰–۹ و _</string>
+    <string name="group_link_checking">در حال بررسی نام…</string>
+    <string name="group_link_free">%1$s در دسترس است.</string>
     <string name="group_type">نوع گروه</string>
     <string name="group_private">خصوصی</string>
     <string name="chat_history">تاریخچه گفتگو</string>

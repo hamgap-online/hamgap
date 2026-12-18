@@ -178,6 +178,25 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------
+    // نام عمومی گروه‌ها (لینک hamgap.online/نام)
+    // ------------------------------------------------------------------
+
+    // هر نام عمومی یک سند است و شناسه‌ی سند خودِ نام است؛ پس یکتا بودنش را
+    // خود Firestore تضمین می‌کند. فقط سازنده‌ی گروه نام را می‌گیرد، عوض می‌کند
+    // یا رها می‌کند. نام باید ۵ تا ۳۲ نویسه از a-z، ۰-۹ و _ باشد.
+    match /handles/{handle} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && handle.matches('^[a-z0-9_]{5,32}$')
+        && request.resource.data.keys().hasOnly(['chatId', 'ownerUid'])
+        && request.resource.data.ownerUid == uid()
+        && request.resource.data.chatId is string
+        && isGroupOwner(request.resource.data.chatId);
+      allow delete: if signedIn() && resource.data.ownerUid == uid();
+      allow update: if false;
+    }
+
+    // ------------------------------------------------------------------
     // گفت‌وگوها و پیام‌ها
     // ------------------------------------------------------------------
 
@@ -200,7 +219,10 @@ service cloud.firestore {
             && request.resource.data.name.size() > 0
             && request.resource.data.name.size() <= 60
             // تیک آبی فقط از پنل مدیریت می‌آید، نه از سازنده‌ی گروه.
-            && request.resource.data.get('verified', false) == false)
+            && request.resource.data.get('verified', false) == false
+            // گروه تازه هنوز نام عمومی ندارد؛ آن را بعد از ساخت و با گرفتن
+            // سند handles/{نام} می‌گذارد.
+            && !request.resource.data.keys().hasAny(['username']))
         );
       // اعضا پیش‌نمایش و تیک خوانده‌شدن را به‌روز می‌کنند، ولی هیچ‌وقت اعضا را
       // عوض نمی‌کنند. مقایسه دوطرفه است تا ترتیب فهرست مهم نباشد.
@@ -231,8 +253,10 @@ service cloud.firestore {
               || (resource.data.createdBy == uid()
                   && request.resource.data.diff(resource.data).affectedKeys()
                        .hasOnly(['lastText', 'lastSenderId', 'updatedAt', 'lastRead',
-                                 'name', 'description', 'photoUrl', 'perms'])
+                                 'name', 'description', 'photoUrl', 'perms', 'username'])
                   && request.resource.data.name is string
+                  && request.resource.data.get('username', '') is string
+                  && request.resource.data.get('username', '').size() <= 32
                   && request.resource.data.name.size() > 0
                   && request.resource.data.name.size() <= 60
                   && request.resource.data.get('description', '') is string

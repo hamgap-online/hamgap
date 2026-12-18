@@ -98,7 +98,9 @@ data class GroupInfo(
     val description: String = "",
     val perms: GroupPerms = GroupPerms(),
     /** تیک آبی گروه؛ فقط پنل مدیریت می‌دهد یا می‌گیرد. */
-    val verified: Boolean = false
+    val verified: Boolean = false,
+    /** نام عمومی گروه برای لینک hamgap.online/نام؛ خالی یعنی گروه خصوصی است. */
+    val username: String = ""
 )
 
 data class Message(

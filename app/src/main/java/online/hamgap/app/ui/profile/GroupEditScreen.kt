@@ -101,6 +101,8 @@ fun GroupEditScreen(
     val name by viewModel.name.collectAsStateWithLifecycle()
     val description by viewModel.description.collectAsStateWithLifecycle()
     val perms by viewModel.perms.collectAsStateWithLifecycle()
+    val handle by viewModel.handle.collectAsStateWithLifecycle()
+    val handleStatus by viewModel.handleStatus.collectAsStateWithLifecycle()
     val newPhoto by viewModel.newPhoto.collectAsStateWithLifecycle()
     val uploading by viewModel.uploading.collectAsStateWithLifecycle()
     val saving by viewModel.saving.collectAsStateWithLifecycle()
@@ -113,7 +115,7 @@ fun GroupEditScreen(
     val soon = stringResource(R.string.coming_soon)
 
     LaunchedEffect(group) {
-        group?.let { viewModel.seed(it.name, it.description, it.perms) }
+        group?.let { viewModel.seed(it.name, it.description, it.perms, it.username) }
     }
     LaunchedEffect(done) { if (done) onBack() }
     LaunchedEffect(closed) { if (closed) onClosed() }
@@ -276,6 +278,43 @@ fun GroupEditScreen(
                         colors = plainFieldColors(),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
                     )
+                }
+
+
+                // ---- لینک عمومی: hamgap.online/نام ----
+                Card {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text(
+                            stringResource(R.string.group_public_link),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        TextField(
+                            value = handle.orEmpty(),
+                            onValueChange = viewModel::onHandleTyped,
+                            singleLine = true,
+                            prefix = { Text("hamgap.online/") },
+                            placeholder = { Text("link") },
+                            colors = plainFieldColors(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        val (statusText, statusColor) = when (val st = handleStatus) {
+                            GroupEditViewModel.HandleStatus.Checking ->
+                                stringResource(R.string.group_link_checking) to MaterialTheme.colorScheme.onSurfaceVariant
+                            GroupEditViewModel.HandleStatus.Free ->
+                                stringResource(R.string.group_link_free, handle.orEmpty()) to Color(0xFF2E7D32)
+                            is GroupEditViewModel.HandleStatus.Problem ->
+                                st.text to MaterialTheme.colorScheme.error
+                            GroupEditViewModel.HandleStatus.None ->
+                                stringResource(R.string.group_link_help) to MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Text(
+                            statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = statusColor,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                    }
                 }
 
                 // ---- نوع، تاریخچه، موضوع‌ها: فعلاً فقط چیدمان ----
