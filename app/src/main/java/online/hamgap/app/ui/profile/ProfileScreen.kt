@@ -57,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -87,6 +88,8 @@ fun ProfileScreen(
     val scope = rememberCoroutineScope()
 
     var showQr by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var menuAnchor by remember { mutableStateOf(Rect.Zero) }
     val shareTitle = stringResource(R.string.share_profile)
     val copiedText = stringResource(R.string.username_copied)
 
@@ -121,28 +124,8 @@ fun ProfileScreen(
             // دو گزینه‌ی بالای صفحه مثل تلگرام: کد QR سمت چپ، سه‌نقطه سمت راست.
             ProfileTopBar(
                 onShowQr = { showQr = true },
-                onShareProfile = {
-                    val text = profileShareText(
-                        name = profile?.displayName.orEmpty(),
-                        username = profile?.username.orEmpty(),
-                        phone = viewModel.phone
-                    )
-                    val send = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, text)
-                    }
-                    context.startActivity(Intent.createChooser(send, shareTitle))
-                },
-                onCopyUsername = {
-                    val handle = profile?.username.orEmpty()
-                    if (handle.isNotBlank()) {
-                        clipboard.setText(AnnotatedString("@" + handle))
-                        scope.launch { snackbar.showSnackbar(copiedText) }
-                    }
-                },
-                onEditInfo = onEditInfo,
-                onOpenSettings = onOpenSettings,
-                canCopyUsername = !profile?.username.isNullOrBlank()
+                onMenuClick = { menuOpen = true },
+                onMenuAnchor = { menuAnchor = it }
             )
 
             Column(
@@ -242,6 +225,35 @@ fun ProfileScreen(
             )
             }
         }
+
+        // منوی سه‌نقطه: از کارت سه‌نقطه‌ی بالا-راست باز می‌شود.
+        ProfileMenu(
+            expanded = menuOpen,
+            anchor = menuAnchor,
+            onDismiss = { menuOpen = false },
+            onShareProfile = {
+                    val text = profileShareText(
+                        name = profile?.displayName.orEmpty(),
+                        username = profile?.username.orEmpty(),
+                        phone = viewModel.phone
+                    )
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    context.startActivity(Intent.createChooser(send, shareTitle))
+                },
+                onCopyUsername = {
+                    val handle = profile?.username.orEmpty()
+                    if (handle.isNotBlank()) {
+                        clipboard.setText(AnnotatedString("@" + handle))
+                        scope.launch { snackbar.showSnackbar(copiedText) }
+                    }
+                },
+                onEditInfo = onEditInfo,
+                onOpenSettings = onOpenSettings,
+            canCopyUsername = !profile?.username.isNullOrBlank()
+        )
 
         if (showQr) {
             ProfileQrDialog(

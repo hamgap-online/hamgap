@@ -22,8 +22,6 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,13 +36,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.google.zxing.BarcodeFormat
@@ -52,6 +54,8 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import online.hamgap.app.R
+import online.hamgap.app.ui.components.ExpandingMenu
+import online.hamgap.app.ui.components.ExpandingMenuItem
 
 /**
  * Top of the profile page: the QR card on the left and the "more" card on the right, both their
@@ -61,14 +65,9 @@ import online.hamgap.app.R
 @Composable
 fun ProfileTopBar(
     onShowQr: () -> Unit,
-    onShareProfile: () -> Unit,
-    onCopyUsername: () -> Unit,
-    onEditInfo: () -> Unit,
-    onOpenSettings: () -> Unit,
-    canCopyUsername: Boolean = true
+    onMenuClick: () -> Unit,
+    onMenuAnchor: (Rect) -> Unit
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier = Modifier
@@ -90,9 +89,14 @@ fun ProfileTopBar(
                 )
             }
 
-            Box {
+            // جای این کارت به صفحه خبر داده می‌شود تا منو دقیقاً از همین کارت باز شود.
+            Box(
+                modifier = Modifier.onGloballyPositioned {
+                    onMenuAnchor(Rect(it.positionInWindow(), it.size.toSize()))
+                }
+            ) {
                 FloatingIconCard(
-                    onClick = { menuOpen = true },
+                    onClick = onMenuClick,
                     description = stringResource(R.string.more)
                 ) {
                     Icon(
@@ -101,57 +105,46 @@ fun ProfileTopBar(
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
-
-                // منوی فارسی، پس داخل خودش راست‌به‌چپ می‌مانیم.
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    DropdownMenu(
-                        expanded = menuOpen,
-                        onDismissRequest = { menuOpen = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.edit_info)) },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.Edit, contentDescription = null)
-                            },
-                            onClick = {
-                                menuOpen = false
-                                onEditInfo()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.share_profile)) },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.Share, contentDescription = null)
-                            },
-                            onClick = {
-                                menuOpen = false
-                                onShareProfile()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.copy_username)) },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.ContentCopy, contentDescription = null)
-                            },
-                            enabled = canCopyUsername,
-                            onClick = {
-                                menuOpen = false
-                                onCopyUsername()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.settings)) },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.Settings, contentDescription = null)
-                            },
-                            onClick = {
-                                menuOpen = false
-                                onOpenSettings()
-                            }
-                        )
-                    }
-                }
             }
+        }
+    }
+}
+
+/**
+ * منوی سه‌نقطه‌ی صفحه‌ی پروفایل؛ از همان کارت سه‌نقطه باز می‌شود و همرنگ آن است.
+ * باید آخرین فرزندِ جعبه‌ی تمام‌صفحه‌ی پروفایل باشد ([ExpandingMenu]).
+ */
+@Composable
+fun ProfileMenu(
+    expanded: Boolean,
+    anchor: Rect,
+    onDismiss: () -> Unit,
+    onShareProfile: () -> Unit,
+    onCopyUsername: () -> Unit,
+    onEditInfo: () -> Unit,
+    onOpenSettings: () -> Unit,
+    canCopyUsername: Boolean = true
+) {
+    fun pick(action: () -> Unit) {
+        onDismiss()
+        action()
+    }
+    ExpandingMenu(expanded = expanded, anchor = anchor, onDismiss = onDismiss, width = 232.dp) {
+        ExpandingMenuItem(stringResource(R.string.edit_info), Icons.Outlined.Edit) {
+            pick(onEditInfo)
+        }
+        ExpandingMenuItem(stringResource(R.string.share_profile), Icons.Outlined.Share) {
+            pick(onShareProfile)
+        }
+        ExpandingMenuItem(
+            label = stringResource(R.string.copy_username),
+            icon = Icons.Outlined.ContentCopy,
+            enabled = canCopyUsername
+        ) {
+            pick(onCopyUsername)
+        }
+        ExpandingMenuItem(stringResource(R.string.settings), Icons.Outlined.Settings) {
+            pick(onOpenSettings)
         }
     }
 }
