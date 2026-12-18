@@ -32,6 +32,9 @@ object Routes {
      */
     const val CINEMA = "cinema"
 
+    /** صفحه‌ی «پیام جدید»: با دکمه‌ی شناور فهرست گفت‌وگوها باز می‌شود. */
+    const val NEW_MESSAGE = "new_message"
+
     const val CHAT = "chat/{chatId}/{peerUid}"
 
     fun chat(chatId: String, peerUid: String) = "chat/$chatId/$peerUid"

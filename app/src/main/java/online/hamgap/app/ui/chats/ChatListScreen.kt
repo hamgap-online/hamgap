@@ -115,7 +115,7 @@ fun ChatListScreen(
         floatingActionButton = {
             if (!searching) {
                 FloatingActionButton(
-                    onClick = { },
+                    onClick = onNewChat,
                     shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,

@@ -320,7 +320,7 @@ private fun ShortcutRow(icon: ImageVector, tint: Color, title: String, onClick: 
 }
 
 @Composable
-private fun UserRow(user: UserProfile, showUsername: Boolean = false, onClick: () -> Unit) {
+internal fun UserRow(user: UserProfile, showUsername: Boolean = false, onClick: () -> Unit) {
     val status = lastSeenLabel(user.lastSeen, user.hideLastSeen, user.isOnline)
     Row(
         modifier = Modifier

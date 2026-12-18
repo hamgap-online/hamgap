@@ -57,6 +57,7 @@ import online.hamgap.app.ui.profile.PeerProfileScreen
 import online.hamgap.app.ui.profile.ProfileScreen
 import online.hamgap.app.ui.profile.UsernameScreen
 import online.hamgap.app.ui.search.NewChatScreen
+import online.hamgap.app.ui.search.NewMessageScreen
 import online.hamgap.app.ui.settings.SettingsScreen
 
 /**
@@ -153,7 +154,7 @@ private fun MainNav(uid: String) {
                         onOpenChat = { chatId, peerUid ->
                             navController.navigate(Routes.chat(chatId, peerUid))
                         },
-                        onNewChat = { openTab(Routes.CONTACTS) }
+                        onNewChat = { navController.navigate(Routes.NEW_MESSAGE) }
                     )
                 }
                 composable(Routes.CONTACTS) {
@@ -162,6 +163,16 @@ private fun MainNav(uid: String) {
                             navController.navigate(Routes.chat(chatId, peerUid))
                         },
                         onInvite = { navController.navigate(Routes.INVITE) }
+                    )
+                }
+                composable(Routes.NEW_MESSAGE) {
+                    NewMessageScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenChat = { chatId, peerUid ->
+                            navController.navigate(Routes.chat(chatId, peerUid)) {
+                                popUpTo(Routes.NEW_MESSAGE) { inclusive = true }
+                            }
+                        }
                     )
                 }
                 composable(Routes.INVITE) {
