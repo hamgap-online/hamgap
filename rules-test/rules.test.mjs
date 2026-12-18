@@ -15,7 +15,7 @@ const G = 'g_test';
 before(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-hamgap',
-    firestore: { rules: fs.readFileSync('../firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 }
+    firestore: { rules: fs.readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 }
   });
 });
 after(async () => { await env.cleanup(); });

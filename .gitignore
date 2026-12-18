@@ -12,3 +12,5 @@ app/build
 
 # کلید امضا فقط در سکرت گیت‌هاب می‌ماند، نه در مخزن
 ci/*.p12
+rules-test/firestore.rules
+rules-test/node_modules
