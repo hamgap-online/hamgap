@@ -3,6 +3,7 @@ package online.hamgap.app.ui.chats
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.ChatSummary
@@ -45,9 +47,25 @@ class ChatListViewModel : ViewModel() {
         }
     }
 
+    /**
+     * تیک آبی گروه‌ها. ردیف فهرست هر عضو این فیلد را ندارد (پنل مدیریت فقط سند اصلی
+     * گروه را عوض می‌کند)، پس سند گروه را زنده می‌خوانیم.
+     */
+    private val groupVerified = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    private val groupWatchers = HashMap<String, Job>()
+
+    private fun watchGroup(chatId: String) {
+        if (groupWatchers.containsKey(chatId)) return
+        groupWatchers[chatId] = viewModelScope.launch {
+            chatRepository.observeGroup(chatId).collect { info ->
+                if (info != null) groupVerified.update { it + (chatId to info.verified) }
+            }
+        }
+    }
+
     val rows: StateFlow<ListState<ChatRowUi>> = combine(
-        chats, userRepository.profiles, _query, ticker
-    ) { state, profiles, query, _ ->
+        chats, userRepository.profiles, _query, ticker, groupVerified
+    ) { state, profiles, query, _, groupTicks ->
         val needle = query.trim()
         val items = state.items
             .map { chat ->
@@ -58,7 +76,8 @@ class ChatListViewModel : ViewModel() {
                         ?: chat.peerName.ifBlank { "گفت‌وگو" },
                     photoUrl = if (chat.isGroup) chat.photoUrl else profile?.photoUrl,
                     online = profile?.isOnline == true,
-                    verified = profile?.verified == true
+                    verified = if (chat.isGroup) (groupTicks[chat.chatId] ?: chat.verified)
+                    else profile?.verified == true
                 )
             }
             .filter { needle.isEmpty() || it.name.contains(needle, ignoreCase = true) }
@@ -75,7 +94,9 @@ class ChatListViewModel : ViewModel() {
 
     init {
         viewModelScope.launch {
-            chats.collect { state -> state.items.forEach { if (!it.isGroup) userRepository.watch(it.peerUid) } }
+            chats.collect { state -> state.items.forEach {
+                    if (it.isGroup) watchGroup(it.chatId) else userRepository.watch(it.peerUid)
+                } }
         }
     }
 
