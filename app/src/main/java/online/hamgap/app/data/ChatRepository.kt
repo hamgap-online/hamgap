@@ -48,7 +48,11 @@ class ChatRepository(
     private fun DocumentSnapshot.toGroupInfo(): GroupInfo? {
         if (!exists()) return null
         val members = (get("memberIds") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
-        return GroupInfo(getString("name").orEmpty().ifBlank { "گروه" }, members)
+        return GroupInfo(
+            getString("name").orEmpty().ifBlank { "گروه" },
+            members,
+            getString("createdBy").orEmpty()
+        )
     }
 
     /** نام و اعضای گروه؛ هر بار که عوض شوند تازه می‌رسد. */
@@ -87,7 +91,7 @@ class ChatRepository(
             batch.set(summaryRef(member, chatId), summary(chatId, chatId, clean, "", "", now, 0))
         }
         batch.commit().await()
-        groupCache[chatId] = GroupInfo(clean, members)
+        groupCache[chatId] = GroupInfo(clean, members, uid)
         chatId
     }
 

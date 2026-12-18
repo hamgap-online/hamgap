@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -32,8 +33,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.ListState
+import online.hamgap.app.data.isGroupId
 import online.hamgap.app.data.UserProfile
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -53,6 +56,7 @@ import online.hamgap.app.ui.discover.MiniAppScreen
 import online.hamgap.app.ui.invite.InviteScreen
 import online.hamgap.app.ui.nav.Routes
 import online.hamgap.app.ui.profile.EditInfoScreen
+import online.hamgap.app.ui.profile.GroupProfileScreen
 import online.hamgap.app.ui.profile.PeerProfileScreen
 import online.hamgap.app.ui.profile.ProfileScreen
 import online.hamgap.app.ui.profile.UsernameScreen
@@ -266,9 +270,43 @@ private fun MainNav(uid: String) {
                         onBack = { navController.popBackStack() },
                         // لمس کارت بالای گفت‌وگو پروفایل همان کاربر را باز می‌کند.
                         onOpenProfile = {
+                            val chatArg = entry.arguments?.getString("chatId").orEmpty()
+                            // گروه: صفحه‌ی اطلاعات گروه؛ گفت‌وگوی دو نفره: پروفایل طرف مقابل.
                             navController.navigate(
-                                Routes.peerProfile(entry.arguments?.getString("peerUid").orEmpty())
+                                if (isGroupId(chatArg)) Routes.groupProfile(chatArg)
+                                else Routes.peerProfile(entry.arguments?.getString("peerUid").orEmpty())
                             )
+                        }
+                    )
+                }
+                composable(
+                    route = Routes.GROUP_PROFILE,
+                    enterTransition = {
+                        slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(240))
+                    },
+                    exitTransition = { fadeOut(tween(120)) },
+                    popEnterTransition = { fadeIn(tween(150)) },
+                    popExitTransition = {
+                        slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(200))
+                    }
+                ) { entry ->
+                    val groupChatId = entry.arguments?.getString("chatId").orEmpty()
+                    val scope = rememberCoroutineScope()
+                    GroupProfileScreen(
+                        chatId = groupChatId,
+                        onBack = { navController.popBackStack() },
+                        onMessage = { navController.popBackStack() },
+                        // لمس عضو: گفت‌وگوی خصوصی با او باز (یا ساخته) می‌شود.
+                        onOpenMember = { member ->
+                            scope.launch {
+                                ServiceLocator.chatRepository.openDirectChat(member).onSuccess { id ->
+                                    navController.navigate(Routes.chat(id, member.uid))
+                                }.onFailure {
+                                    snackbarHostState.showSnackbar(
+                                        it.message?.takeIf { m -> m.isNotBlank() } ?: "باز نشد"
+                                    )
+                                }
+                            }
                         }
                     )
                 }

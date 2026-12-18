@@ -47,6 +47,11 @@ object Routes {
 
     fun peerProfile(peerUid: String) = "peer/$peerUid"
 
+    /** صفحه‌ی اطلاعات گروه؛ با لمس کارت بالای گفت‌وگوی گروهی باز می‌شود. */
+    const val GROUP_PROFILE = "group/{chatId}"
+
+    fun groupProfile(chatId: String) = "group/$chatId"
+
     /**
      * مرورگر داخلی مینی‌اپ‌ها: لینک و عنوانش به‌صورت پارامتر مسیر می‌آیند تا هر کارت
      * کشف بتواند بدون باز کردن کروم، همان صفحه را تمام‌صفحه داخل اپ نشان دهد.

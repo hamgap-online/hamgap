@@ -51,7 +51,12 @@ const val GROUP_PREFIX = "g_"
 fun isGroupId(chatId: String) = chatId.startsWith(GROUP_PREFIX)
 
 /** نام و اعضای یک گروه. */
-data class GroupInfo(val name: String, val members: List<String>)
+data class GroupInfo(
+    val name: String,
+    val members: List<String>,
+    /** سازنده‌ی گروه؛ همان «مالک» که قلم ویرایش را می‌بیند. */
+    val createdBy: String = ""
+)
 
 data class Message(
     val id: String = "",

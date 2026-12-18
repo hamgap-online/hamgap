@@ -213,6 +213,10 @@
     <string name="video_action">ویدیو</string>
     <string name="mute_chat">بی‌صدا کردن</string>
     <string name="unmute_chat">صدا روشن</string>
+    <string name="owner">مالک</string>
+    <string name="edit_group">ویرایش گروه</string>
+    <string name="members_count">%d عضو</string>
+    <string name="groups">گروه‌ها</string>
     <string name="chat_muted">اعلان‌های این گفت‌وگو خاموش شد</string>
     <string name="chat_unmuted">اعلان‌های این گفت‌وگو روشن شد</string>
     <string name="call_not_ready">تماس صوتی هنوز فعال نشده</string>

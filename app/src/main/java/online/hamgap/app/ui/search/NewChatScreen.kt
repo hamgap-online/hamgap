@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import online.hamgap.app.R
+import online.hamgap.app.data.ChatSummary
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
 import online.hamgap.app.ui.components.Avatar
@@ -83,6 +84,7 @@ fun NewChatScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val found by viewModel.results.collectAsStateWithLifecycle()
     val mine by viewModel.myPeople.collectAsStateWithLifecycle()
+    val groups by viewModel.myGroups.collectAsStateWithLifecycle()
     val opened by viewModel.openedChat.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -184,6 +186,23 @@ fun NewChatScreen(
                                 title = stringResource(R.string.invite_friends),
                                 onClick = onInvite
                             )
+                        }
+                        if (groups.isNotEmpty()) {
+                            item(key = "groups-header") {
+                                Text(
+                                    text = stringResource(R.string.groups),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                                )
+                            }
+                            // گروه مثل یک مخاطب مستقل است: لمس آن گفت‌وگوی خود گروه را باز می‌کند.
+                            items(groups, key = { "group-" + it.chatId }) { group ->
+                                GroupRow(
+                                    chat = group,
+                                    onClick = { onOpenChat(group.chatId, group.chatId) }
+                                )
+                            }
                         }
                         when {
                             mine.error != null -> item(key = "error") {
@@ -362,5 +381,27 @@ internal fun UserRow(user: UserProfile, showUsername: Boolean = false, onClick: 
                 }
             }
         }
+    }
+}
+
+/** یک ردیف گروه در مخاطبین: حرف اول نام روی رنگ ثابت و نام گروه. */
+@Composable
+private fun GroupRow(chat: ChatSummary, onClick: () -> Unit) {
+    val name = chat.peerName.ifBlank { "گروه" }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Avatar(name = name, size = 46.dp)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = name,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

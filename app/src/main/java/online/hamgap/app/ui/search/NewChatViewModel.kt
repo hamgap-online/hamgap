@@ -10,10 +10,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import online.hamgap.app.ServiceLocator
+import online.hamgap.app.data.ChatSummary
 import online.hamgap.app.data.Errors
 import online.hamgap.app.data.ListState
 import online.hamgap.app.data.UserProfile
@@ -39,13 +41,19 @@ class NewChatViewModel : ViewModel() {
         chatRepository.observeChats(), userRepository.profiles
     ) { chats, profiles ->
         val people = chats.items.mapNotNull { chat ->
-            if (chat.peerUid.isBlank()) return@mapNotNull null
+            // گروه آدم نیست: شناسه‌اش g_... است و جایش بخش «گروه‌ها» است.
+            if (chat.isGroup || chat.peerUid.isBlank()) return@mapNotNull null
             profiles[chat.peerUid]
                 ?: UserProfile(uid = chat.peerUid, displayName = chat.peerName.ifBlank { "کاربر" })
         }.distinctBy { it.uid }
             .sortedBy { it.displayName.lowercase() }
         ListState(people, loading = chats.loading, error = chats.error)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ListState())
+
+    /** گروه‌هایی که کاربر عضو آن‌هاست؛ با لمس هر کدام خود گروه مثل یک گفت‌وگو باز می‌شود. */
+    val myGroups: StateFlow<List<ChatSummary>> = chatRepository.observeChats()
+        .map { state -> state.items.filter { it.isGroup }.sortedBy { it.peerName.lowercase() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
@@ -67,7 +75,7 @@ class NewChatViewModel : ViewModel() {
 
     private suspend fun myPeopleWatcher() {
         chatRepository.observeChats().collect { state ->
-            state.items.forEach { userRepository.watch(it.peerUid) }
+            state.items.forEach { if (!it.isGroup) userRepository.watch(it.peerUid) }
         }
     }
 

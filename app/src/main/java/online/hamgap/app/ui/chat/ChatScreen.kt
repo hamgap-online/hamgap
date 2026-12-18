@@ -452,7 +452,7 @@ fun ChatScreen(
                             .weight(1f)
                             .heightIn(min = 44.dp)
                             .clip(RoundedCornerShape(24.dp))
-                            .clickable(enabled = !isGroup, onClick = onOpenProfile)
+                            .clickable(onClick = onOpenProfile)
                             .onSizeChanged { headerCardHeightPx = it.height }
                     ) {
                         Row(
