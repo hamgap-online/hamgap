@@ -108,7 +108,9 @@ data class Message(
 data class ListState<T>(
     val items: List<T> = emptyList(),
     val loading: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    /** داده فعلاً از حافظه‌ی گوشی آمده و هنوز سرور تأییدش نکرده (یعنی در حال به‌روزرسانی). */
+    val fromCache: Boolean = false
 )
 
 fun DocumentSnapshot.toUserProfile(): UserProfile = UserProfile(

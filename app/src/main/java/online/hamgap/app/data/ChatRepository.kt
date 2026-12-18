@@ -64,12 +64,18 @@ class ChatRepository(
                 val registration = firestore.collection(AuthRepository.USERS).document(uid)
                     .collection(MY_CHATS)
                     .orderBy("updatedAt", Query.Direction.DESCENDING)
-                    .addSnapshotListener { snapshot, error ->
+                    .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                         if (error != null) {
                             trySend(ListState(emptyList(), loading = false, error = Errors.firestore(error)))
                         } else {
                             val items = snapshot?.documents?.map { it.toChatSummary() }.orEmpty()
-                            trySend(ListState(items, loading = false))
+                            trySend(
+                                ListState(
+                                    items,
+                                    loading = false,
+                                    fromCache = snapshot?.metadata?.isFromCache == true
+                                )
+                            )
                         }
                     }
                 awaitClose { registration.remove() }

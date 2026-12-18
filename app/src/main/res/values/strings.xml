@@ -10,6 +10,8 @@
     <string name="phone_title">شماره تلفن خود را وارد کنید</string>
     <string name="phone_subtitle">لطفا پس از بررسی کد کشور، شماره تلفن خود را وارد کنید.</string>
     <string name="next">بعدی</string>
+    <string name="status_connecting">در حال اتصال...</string>
+    <string name="status_updating">در حال به‌روزرسانی...</string>
     <string name="phone_terms_before">ورود و ادامه به معنی موافقت با</string>
     <string name="phone_terms_privacy">حریم خصوصی</string>
     <string name="phone_terms_and">و</string>

@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import online.hamgap.app.ServiceLocator
 import online.hamgap.app.data.ChatSummary
 import online.hamgap.app.data.ListState
+import online.hamgap.app.util.NetworkStatus
 
 /** A chat row with the peer's live name, photo and presence already resolved. */
 data class ChatRowUi(
@@ -61,8 +62,16 @@ class ChatListViewModel : ViewModel() {
                 )
             }
             .filter { needle.isEmpty() || it.name.contains(needle, ignoreCase = true) }
-        ListState(items, state.loading, state.error)
+        ListState(items, state.loading, state.error, state.fromCache)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ListState())
+
+    /** اینترنت گوشی وصل است یا نه؛ برای نوشته‌ی بالای صفحه («در حال اتصال...»). */
+    val connected: StateFlow<Boolean> = NetworkStatus.observe(ServiceLocator.appContext)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            NetworkStatus.isConnected(ServiceLocator.appContext)
+        )
 
     init {
         viewModelScope.launch {

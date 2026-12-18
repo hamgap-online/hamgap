@@ -81,6 +81,7 @@ fun ChatListScreen(
 ) {
     val state by viewModel.rows.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val connected by viewModel.connected.collectAsStateWithLifecycle()
     val updateRelease by updateViewModel.release.collectAsStateWithLifecycle()
     val updateMandatory by updateViewModel.mandatory.collectAsStateWithLifecycle()
     val updateDismissed by updateViewModel.dismissed.collectAsStateWithLifecycle()
@@ -125,8 +126,15 @@ fun ChatListScreen(
                             )
                         )
                     } else {
+                        // مثل تلگرام: بدون اینترنت «در حال اتصال...»، وقتی لیست هنوز با سرور
+                        // هماهنگ نشده «در حال به‌روزرسانی...»، وگرنه نام برنامه.
+                        val titleRes = when {
+                            !connected -> R.string.status_connecting
+                            state.loading || state.fromCache -> R.string.status_updating
+                            else -> R.string.app_name
+                        }
                         Text(
-                            text = stringResource(R.string.app_name),
+                            text = stringResource(titleRes),
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
