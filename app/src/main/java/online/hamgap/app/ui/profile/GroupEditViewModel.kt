@@ -1,0 +1,141 @@
+package online.hamgap.app.ui.profile
+
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import online.hamgap.app.ServiceLocator
+import online.hamgap.app.data.DriveUploader
+import online.hamgap.app.data.GroupPerms
+import online.hamgap.app.util.ImageCompressor
+
+/**
+ * صفحه‌ی «ویرایش گروه» (فقط سازنده). تغییرها اول روی همین صفحه می‌مانند و با «ذخیره»
+ * یک‌جا نوشته می‌شوند؛ «اختیارات» هم روی همین حالت کار می‌کند تا ذخیره‌ی آن هم یکی باشد.
+ */
+class GroupEditViewModel(private val chatId: String) : ViewModel() {
+
+    private val chatRepository = ServiceLocator.chatRepository
+
+    val myUid: String? get() = chatRepository.currentUid()
+
+    val group = chatRepository.observeGroup(chatId)
+
+    private val _name = MutableStateFlow<String?>(null)
+    val name: StateFlow<String?> = _name.asStateFlow()
+
+    private val _description = MutableStateFlow<String?>(null)
+    val description: StateFlow<String?> = _description.asStateFlow()
+
+    private val _perms = MutableStateFlow<GroupPerms?>(null)
+    val perms: StateFlow<GroupPerms?> = _perms.asStateFlow()
+
+    /** عکس تازه‌ای که هنوز ذخیره نشده؛ وقتی null است همان عکس فعلی گروه می‌ماند. */
+    private val _newPhoto = MutableStateFlow<String?>(null)
+    val newPhoto: StateFlow<String?> = _newPhoto.asStateFlow()
+
+    private val _uploading = MutableStateFlow(false)
+    val uploading: StateFlow<Boolean> = _uploading.asStateFlow()
+
+    private val _saving = MutableStateFlow(false)
+    val saving: StateFlow<Boolean> = _saving.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val _done = MutableStateFlow(false)
+    val done: StateFlow<Boolean> = _done.asStateFlow()
+
+    private val _closed = MutableStateFlow(false)
+    /** گروه حذف شد یا ازش بیرون آمدی؛ صفحه باید تا فهرست گفت‌وگوها برگردد. */
+    val closed: StateFlow<Boolean> = _closed.asStateFlow()
+
+    /** اولین باری که گروه می‌رسد، فیلدها را با مقدار فعلی پر می‌کند. */
+    fun seed(name: String, description: String, perms: GroupPerms) {
+        if (_name.value == null) _name.value = name
+        if (_description.value == null) _description.value = description
+        if (_perms.value == null) _perms.value = perms
+    }
+
+    fun setName(value: String) { _name.value = value.take(60) }
+
+    fun setDescription(value: String) { _description.value = value.take(255) }
+
+    fun setPerms(value: GroupPerms) { _perms.value = value }
+
+    fun changePhoto(context: Context, uri: Uri) {
+        if (_uploading.value) return
+        viewModelScope.launch {
+            _uploading.value = true
+            try {
+                val image = withContext(Dispatchers.IO) {
+                    ImageCompressor.compress(context, uri, maxDimension = 512, maxBytes = 90 * 1024)
+                }
+                if (image == null) {
+                    _message.value = "عکس خوانده نشد، یکی دیگر انتخاب کن"
+                    return@launch
+                }
+                val fileName = "group-" + System.currentTimeMillis() + ".jpg"
+                val uploaded = withContext(Dispatchers.IO) {
+                    DriveUploader.upload(image.bytes, fileName, "image/jpeg")
+                }.getOrElse {
+                    _message.value = it.message ?: ERROR_GENERIC
+                    return@launch
+                }
+                _newPhoto.value = uploaded.imageUrl ?: uploaded.url
+            } finally {
+                _uploading.value = false
+            }
+        }
+    }
+
+    fun save() {
+        if (_saving.value || _uploading.value) return
+        val currentName = _name.value.orEmpty()
+        if (currentName.isBlank()) {
+            _message.value = "نام گروه را بنویس"
+            return
+        }
+        viewModelScope.launch {
+            _saving.value = true
+            chatRepository.updateGroup(
+                chatId = chatId,
+                name = currentName,
+                description = _description.value.orEmpty(),
+                perms = _perms.value ?: GroupPerms(),
+                photoUrl = _newPhoto.value
+            ).fold(
+                onSuccess = { _done.value = true },
+                onFailure = { _message.value = it.message?.takeIf { m -> m.isNotBlank() } ?: ERROR_GENERIC }
+            )
+            _saving.value = false
+        }
+    }
+
+    fun deleteGroup() {
+        viewModelScope.launch {
+            chatRepository.deleteGroup(chatId).fold(
+                onSuccess = { _closed.value = true },
+                onFailure = { _message.value = it.message?.takeIf { m -> m.isNotBlank() } ?: ERROR_GENERIC }
+            )
+        }
+    }
+
+    fun clearMessage() { _message.value = null }
+
+    companion object {
+        private const val ERROR_GENERIC = "ذخیره نشد، دوباره تلاش کن"
+
+        fun factory(chatId: String) = viewModelFactory {
+            initializer { GroupEditViewModel(chatId) }
+        }
+    }
+}

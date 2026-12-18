@@ -54,9 +54,9 @@ class ChatListViewModel : ViewModel() {
                 val profile = profiles[chat.peerUid]
                 ChatRowUi(
                     chat = chat,
-                    name = profile?.displayName?.takeIf { it.isNotBlank() }
+                    name = (if (chat.isGroup) null else profile?.displayName?.takeIf { it.isNotBlank() })
                         ?: chat.peerName.ifBlank { "گفت‌وگو" },
-                    photoUrl = profile?.photoUrl,
+                    photoUrl = if (chat.isGroup) chat.photoUrl else profile?.photoUrl,
                     online = profile?.isOnline == true,
                     verified = profile?.verified == true
                 )
@@ -75,7 +75,7 @@ class ChatListViewModel : ViewModel() {
 
     init {
         viewModelScope.launch {
-            chats.collect { state -> state.items.forEach { userRepository.watch(it.peerUid) } }
+            chats.collect { state -> state.items.forEach { if (!it.isGroup) userRepository.watch(it.peerUid) } }
         }
     }
 

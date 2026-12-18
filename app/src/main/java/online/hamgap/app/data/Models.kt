@@ -40,7 +40,9 @@ data class ChatSummary(
     val lastText: String = "",
     val lastSenderId: String = "",
     val unread: Int = 0,
-    val updatedAt: Date? = null
+    val updatedAt: Date? = null,
+    /** فقط برای گروه: عکس گروه که روی ردیف هر عضو می‌نشیند. */
+    val photoUrl: String? = null
 ) {
     val isGroup: Boolean get() = isGroupId(chatId)
 }
@@ -50,12 +52,49 @@ const val GROUP_PREFIX = "g_"
 
 fun isGroupId(chatId: String) = chatId.startsWith(GROUP_PREFIX)
 
-/** نام و اعضای یک گروه. */
+/**
+ * اختیارات اعضای عادی گروه. سازنده‌ی گروه همیشه همه‌چیز را می‌تواند؛ این‌ها فقط برای
+ * بقیه‌ی اعضا حساب می‌شوند. مقدار پیش‌فرض همه «مجاز» است تا گروه‌های قدیمی مثل قبل کار کنند.
+ */
+data class GroupPerms(
+    val sendText: Boolean = true,
+    val sendMedia: Boolean = true,
+    val addUsers: Boolean = true,
+    val pinMessages: Boolean = true,
+    val changeInfo: Boolean = false
+) {
+    fun toMap(): Map<String, Boolean> = mapOf(
+        "sendText" to sendText,
+        "sendMedia" to sendMedia,
+        "addUsers" to addUsers,
+        "pinMessages" to pinMessages,
+        "changeInfo" to changeInfo
+    )
+
+    companion object {
+        fun from(map: Map<*, *>?): GroupPerms {
+            if (map == null) return GroupPerms()
+            fun flag(key: String, default: Boolean) = (map[key] as? Boolean) ?: default
+            return GroupPerms(
+                sendText = flag("sendText", true),
+                sendMedia = flag("sendMedia", true),
+                addUsers = flag("addUsers", true),
+                pinMessages = flag("pinMessages", true),
+                changeInfo = flag("changeInfo", false)
+            )
+        }
+    }
+}
+
+/** نام، اعضا، سازنده، عکس، توضیحات و اختیارات یک گروه. */
 data class GroupInfo(
     val name: String,
     val members: List<String>,
     /** سازنده‌ی گروه؛ همان «مالک» که قلم ویرایش را می‌بیند. */
-    val createdBy: String = ""
+    val createdBy: String = "",
+    val photoUrl: String? = null,
+    val description: String = "",
+    val perms: GroupPerms = GroupPerms()
 )
 
 data class Message(
@@ -147,7 +186,8 @@ fun DocumentSnapshot.toChatSummary(): ChatSummary = ChatSummary(
     lastText = getString("lastText").orEmpty(),
     lastSenderId = getString("lastSenderId").orEmpty(),
     unread = (getLong("unread") ?: 0L).toInt().coerceAtLeast(0),
-    updatedAt = getTimestamp("updatedAt")?.toDate()
+    updatedAt = getTimestamp("updatedAt")?.toDate(),
+    photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() }
 )
 
 fun DocumentSnapshot.toMessage(): Message = Message(

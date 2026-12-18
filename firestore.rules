@@ -28,6 +28,30 @@ service cloud.firestore {
         && uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.memberIds;
     }
 
+
+    // ---- گروه ---------------------------------------------------------
+    // سازنده‌ی گروه همیشه همه‌چیز را می‌تواند؛ بقیه‌ی اعضا طبق اختیارات (perms)
+    // که سازنده تعیین کرده. نبودن perms یعنی همه‌چیز مجاز (گروه‌های قدیمی).
+    function isGroupOwner(chatId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/chats/$(chatId)).data.get('createdBy', '') == uid();
+    }
+
+    function groupPerm(chatId, key, fallback) {
+      return get(/databases/$(database)/documents/chats/$(chatId)).data
+        .get('perms', {}).get(key, fallback);
+    }
+
+    // گفت‌وگوی دو نفره یا گروه: فرستادن این نوع پیام برای این کاربر مجاز است؟
+    function mayPost(chatId, type) {
+      let chat = get(/databases/$(database)/documents/chats/$(chatId)).data;
+      return chat.get('type', 'direct') != 'group'
+        || isGroupOwner(chatId)
+        || (type == 'text' && groupPerm(chatId, 'sendText', true))
+        || (type in ['image', 'file', 'voice', 'video'] && groupPerm(chatId, 'sendMedia', true))
+        || type == 'call';
+    }
+
     // هر پیوست (فایل یا ویس): فایل در درایو می‌ماند و فقط لینکش ثبت می‌شود.
     function attachmentOk(d) {
       return d.fileUrl is string
@@ -174,17 +198,51 @@ service cloud.firestore {
             && request.resource.data.name.size() <= 60)
         );
       // اعضا پیش‌نمایش و تیک خوانده‌شدن را به‌روز می‌کنند، ولی هیچ‌وقت اعضا را
-      // عوض نمی‌کنند (افزودن و حذف عضو گروه بعداً با قاعده‌ی جدا می‌آید). مقایسه دوطرفه است تا ترتیب فهرست مهم نباشد.
+      // عوض نمی‌کنند. مقایسه دوطرفه است تا ترتیب فهرست مهم نباشد.
+      //
+      // گروه، سه حالت دارد:
+      //  ۱) هر عضو: فقط پیش‌نمایش و تیک خوانده‌شدن (lastText، lastSenderId، updatedAt،
+      //     lastRead) را عوض می‌کند؛ نام، عکس، توضیحات و اختیارات دست‌نخورده می‌مانند.
+      //  ۲) سازنده: علاوه بر آن نام (۱ تا ۶۰ نویسه)، توضیحات (تا ۲۵۵) ،عکس و اختیارات.
+      //  ۳) هر عضو فقط خودش را می‌تواند از memberIds حذف کند («ترک گروه»).
       allow update: if signedIn()
         && uid() in resource.data.memberIds
         && request.resource.data.get('type', 'direct') == resource.data.get('type', 'direct')
-        && request.resource.data.memberIds.hasAll(resource.data.memberIds)
-        && resource.data.memberIds.hasAll(request.resource.data.memberIds);
+        && (
+          // گفت‌وگوی دو نفره و حالت ۱ و ۲ (اعضا ثابت)
+          (request.resource.data.memberIds.hasAll(resource.data.memberIds)
+            && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+            && (
+              resource.data.get('type', 'direct') != 'group'
+              || request.resource.data.diff(resource.data).affectedKeys()
+                   .hasOnly(['lastText', 'lastSenderId', 'updatedAt', 'lastRead'])
+              || (resource.data.createdBy == uid()
+                  && request.resource.data.diff(resource.data).affectedKeys()
+                       .hasOnly(['lastText', 'lastSenderId', 'updatedAt', 'lastRead',
+                                 'name', 'description', 'photoUrl', 'perms'])
+                  && request.resource.data.name is string
+                  && request.resource.data.name.size() > 0
+                  && request.resource.data.name.size() <= 60
+                  && request.resource.data.get('description', '') is string
+                  && request.resource.data.get('description', '').size() <= 255
+                  && request.resource.data.get('photoUrl', '') is string
+                  && request.resource.data.get('photoUrl', '').size() <= 2000
+                  && request.resource.data.get('perms', {}) is map)
+            ))
+          // حالت ۳: ترک گروه؛ فقط خودم کم می‌شوم و سازنده نمی‌تواند برود.
+          || (resource.data.get('type', 'direct') == 'group'
+              && resource.data.createdBy != uid()
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+              && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+              && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
+              && !(uid() in request.resource.data.memberIds))
+        );
       allow delete: if false;
 
       match /messages/{messageId} {
         allow read: if isMember(chatId) || isAdmin();
-        allow create: if isMember(chatId) && validMessage();
+        allow create: if isMember(chatId) && validMessage()
+          && mayPost(chatId, request.resource.data.type);
         // پیام‌ها برای همه، حتی مدیر، تغییرناپذیرند. تنها استثنا: فرستنده می‌تواند
         // پیام خودش را برای هر دو طرف پاک کند («حذف برای همه»). پیام طرف مقابل
         // دست‌نخورده می‌ماند و در اپ فقط روی گوشی خودش پنهان می‌شود.

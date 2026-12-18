@@ -464,7 +464,7 @@ fun ChatScreen(
                             Avatar(
                                 name = title,
                                 size = 36.dp,
-                                photoUrl = peer?.photoUrl,
+                                photoUrl = if (isGroup) group?.photoUrl else peer?.photoUrl,
                                 online = online
                             )
                             Spacer(Modifier.width(9.dp))
@@ -569,17 +569,53 @@ fun ChatScreen(
                     .imePadding()
                     .onGloballyPositioned { composerTopPx = it.positionInParent().y.toInt() }
             ) {
-                MessageComposer(
+                // سازنده‌ی گروه همیشه می‌نویسد؛ بقیه‌ی اعضا طبق اختیاراتی که سازنده داده.
+                val perms = group?.perms
+                val isOwner = group?.createdBy == viewModel.myUid
+                val mayText = !isGroup || isOwner || perms?.sendText != false
+                val mayMedia = !isGroup || isOwner || perms?.sendMedia != false
+                val mediaBlocked = stringResource(R.string.media_blocked)
+                if (!mayText) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 8.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .onSizeChanged { composerHeightPx = it.height }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.text_blocked),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+                        )
+                    }
+                } else MessageComposer(
                     modifier = Modifier.onSizeChanged { composerHeightPx = it.height },
-                uploading = uploading > 0,
-                onSendText = { viewModel.send(it) },
-                onSendImage = { viewModel.sendImage(context.applicationContext, it) },
-                onSendVideo = { viewModel.sendVideo(context.applicationContext, it) },
-                onSendFile = { viewModel.sendAttachment(context.applicationContext, it) },
-                onSendVoice = { viewModel.sendVoice(it) },
-                onError = { message ->
-                    scope.launch { snackbarHostState.showSnackbar(message) }
-                }
+                    uploading = uploading > 0,
+                    onSendText = { viewModel.send(it) },
+                    onSendImage = {
+                        if (mayMedia) viewModel.sendImage(context.applicationContext, it)
+                        else scope.launch { snackbarHostState.showSnackbar(mediaBlocked) }
+                    },
+                    onSendVideo = {
+                        if (mayMedia) viewModel.sendVideo(context.applicationContext, it)
+                        else scope.launch { snackbarHostState.showSnackbar(mediaBlocked) }
+                    },
+                    onSendFile = {
+                        if (mayMedia) viewModel.sendAttachment(context.applicationContext, it)
+                        else scope.launch { snackbarHostState.showSnackbar(mediaBlocked) }
+                    },
+                    onSendVoice = {
+                        if (mayMedia) viewModel.sendVoice(it)
+                        else scope.launch { snackbarHostState.showSnackbar(mediaBlocked) }
+                    },
+                    onError = { message ->
+                        scope.launch { snackbarHostState.showSnackbar(message) }
+                    }
                 )
             }
 

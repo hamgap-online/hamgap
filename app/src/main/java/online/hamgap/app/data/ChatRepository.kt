@@ -49,9 +49,12 @@ class ChatRepository(
         if (!exists()) return null
         val members = (get("memberIds") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
         return GroupInfo(
-            getString("name").orEmpty().ifBlank { "گروه" },
-            members,
-            getString("createdBy").orEmpty()
+            name = getString("name").orEmpty().ifBlank { "گروه" },
+            members = members,
+            createdBy = getString("createdBy").orEmpty(),
+            photoUrl = getString("photoUrl")?.takeIf { it.isNotBlank() },
+            description = getString("description").orEmpty(),
+            perms = GroupPerms.from(get("perms") as? Map<*, *>)
         )
     }
 
@@ -93,6 +96,75 @@ class ChatRepository(
         batch.commit().await()
         groupCache[chatId] = GroupInfo(clean, members, uid)
         chatId
+    }
+
+
+    /**
+     * نام، عکس، توضیحات و اختیارات گروه را عوض می‌کند (فقط سازنده؛ قاعده‌ی Firestore هم
+     * همین را اجبار می‌کند). نام و عکس روی ردیف همه‌ی اعضا هم می‌نشیند تا فهرست‌شان
+     * به‌روز شود.
+     */
+    suspend fun updateGroup(
+        chatId: String,
+        name: String,
+        description: String,
+        perms: GroupPerms,
+        photoUrl: String?
+    ): Result<Unit> = runCatching {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        val info = groupInfo(chatId) ?: error("گروه پیدا نشد")
+        require(info.createdBy == uid) { "فقط سازنده‌ی گروه می‌تواند آن را ویرایش کند" }
+        val cleanName = name.trim().take(60)
+        require(cleanName.isNotEmpty()) { "نام گروه را بنویس" }
+        val cleanDesc = description.trim().take(255)
+
+        val chatRef = firestore.collection(CHATS).document(chatId)
+        val patch = mutableMapOf<String, Any>(
+            "name" to cleanName,
+            "description" to cleanDesc,
+            "perms" to perms.toMap()
+        )
+        if (photoUrl != null) patch["photoUrl"] = photoUrl
+        chatRef.update(patch).await()
+
+        val rowPatch = mutableMapOf<String, Any>("peerName" to cleanName)
+        if (photoUrl != null) rowPatch["photoUrl"] = photoUrl
+        val batch = firestore.batch()
+        info.members.forEach { member ->
+            batch.set(summaryRef(member, chatId), rowPatch, SetOptions.merge())
+        }
+        batch.commit().await()
+        groupCache[chatId] = info.copy(
+            name = cleanName,
+            description = cleanDesc,
+            perms = perms,
+            photoUrl = photoUrl ?: info.photoUrl
+        )
+    }
+
+    /** از گروه بیرون می‌روی: از اعضا کم می‌شوی و ردیفش از فهرست خودت پاک می‌شود. */
+    suspend fun leaveGroup(chatId: String): Result<Unit> = runCatching {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        val info = groupInfo(chatId) ?: error("گروه پیدا نشد")
+        require(info.createdBy != uid) { "سازنده نمی‌تواند بیرون برود؛ گروه را حذف کن" }
+        firestore.collection(CHATS).document(chatId)
+            .update("memberIds", FieldValue.arrayRemove(uid)).await()
+        groupCache.remove(chatId)
+        summaryRef(uid, chatId).delete().await()
+    }
+
+    /**
+     * گروه را برای همه می‌بندد: ردیفش از فهرست همه‌ی اعضا پاک می‌شود. خود سند و
+     * پیام‌ها می‌مانند (قوانین پاک‌کردن سند را نمی‌دهند)، ولی کسی دیگر راهی به آن ندارد.
+     */
+    suspend fun deleteGroup(chatId: String): Result<Unit> = runCatching {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        val info = groupInfo(chatId) ?: error("گروه پیدا نشد")
+        require(info.createdBy == uid) { "فقط سازنده‌ی گروه می‌تواند آن را حذف کند" }
+        val batch = firestore.batch()
+        info.members.forEach { member -> batch.delete(summaryRef(member, chatId)) }
+        batch.commit().await()
+        groupCache.remove(chatId)
     }
 
     fun currentUid(): String? = auth.currentUser?.uid

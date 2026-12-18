@@ -52,6 +52,11 @@ object Routes {
 
     fun groupProfile(chatId: String) = "group/$chatId"
 
+    /** ویرایش و مدیریت گروه (فقط سازنده)؛ با قلم صفحه‌ی اطلاعات گروه باز می‌شود. */
+    const val GROUP_EDIT = "group_edit/{chatId}"
+
+    fun groupEdit(chatId: String) = "group_edit/$chatId"
+
     /**
      * مرورگر داخلی مینی‌اپ‌ها: لینک و عنوانش به‌صورت پارامتر مسیر می‌آیند تا هر کارت
      * کشف بتواند بدون باز کردن کروم، همان صفحه را تمام‌صفحه داخل اپ نشان دهد.

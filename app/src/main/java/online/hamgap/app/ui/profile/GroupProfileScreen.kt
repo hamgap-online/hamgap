@@ -60,6 +60,8 @@ import online.hamgap.app.R
 import online.hamgap.app.data.UserProfile
 import online.hamgap.app.ui.components.Avatar
 import online.hamgap.app.ui.components.ProfileActionTile
+import online.hamgap.app.ui.components.ProfileInfoCard
+import online.hamgap.app.ui.components.ProfileInfoEntry
 import online.hamgap.app.ui.components.VerifiedName
 import online.hamgap.app.util.lastSeenLabel
 import online.hamgap.app.util.readPeerMuted
@@ -71,8 +73,7 @@ import online.hamgap.app.util.writePeerMuted
  * عکس (حرف اول نام)، نام گروه، شمار اعضا، دکمه‌های «پیام» و «بی‌صدا کردن» و فهرست
  * اعضا با برچسب «مالک» برای سازنده. لمس هر عضو گفت‌وگوی خصوصی با او را باز می‌کند.
  *
- * قلم بالا فقط برای سازنده‌ی گروه دیده می‌شود؛ جای مدیریت و ویرایش گروه (عکس، نام و ...)
- * است و فعلاً کاری نمی‌کند.
+ * قلم بالا فقط برای سازنده‌ی گروه دیده می‌شود و صفحه‌ی ویرایش و مدیریت گروه را باز می‌کند.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,6 +81,7 @@ fun GroupProfileScreen(
     chatId: String,
     onBack: () -> Unit = {},
     onMessage: () -> Unit = {},
+    onEdit: () -> Unit = {},
     onOpenMember: (UserProfile) -> Unit = {},
     viewModel: GroupProfileViewModel = viewModel(
         key = chatId,
@@ -142,7 +144,7 @@ fun GroupProfileScreen(
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    // قلم مدیریت و ویرایش گروه: فقط برای سازنده. فعلاً کاری نمی‌کند.
+                    // قلم مدیریت و ویرایش گروه: فقط برای سازنده.
                     if (isOwner) {
                         Surface(
                             shape = CircleShape,
@@ -152,7 +154,7 @@ fun GroupProfileScreen(
                             modifier = Modifier.size(44.dp)
                         ) {
                             IconButton(
-                                onClick = { /* مدیریت و ویرایش گروه بعداً اینجا می‌آید. */ },
+                                onClick = onEdit,
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 Icon(
@@ -177,7 +179,7 @@ fun GroupProfileScreen(
                 .padding(top = 8.dp, bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Avatar(name = name, size = 108.dp)
+            Avatar(name = name, size = 108.dp, photoUrl = group?.photoUrl)
 
             Spacer(Modifier.height(12.dp))
             Text(
@@ -231,6 +233,14 @@ fun GroupProfileScreen(
             }
 
             Spacer(Modifier.height(14.dp))
+
+            val about = group?.description.orEmpty()
+            if (about.isNotBlank()) {
+                ProfileInfoCard(
+                    rows = listOf(ProfileInfoEntry(value = about, label = stringResource(R.string.description)))
+                )
+                Spacer(Modifier.height(14.dp))
+            }
 
             if (group == null) {
                 CircularProgressIndicator(

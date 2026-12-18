@@ -56,6 +56,7 @@ import online.hamgap.app.ui.discover.MiniAppScreen
 import online.hamgap.app.ui.invite.InviteScreen
 import online.hamgap.app.ui.nav.Routes
 import online.hamgap.app.ui.profile.EditInfoScreen
+import online.hamgap.app.ui.profile.GroupEditScreen
 import online.hamgap.app.ui.profile.GroupProfileScreen
 import online.hamgap.app.ui.profile.PeerProfileScreen
 import online.hamgap.app.ui.profile.ProfileScreen
@@ -296,6 +297,7 @@ private fun MainNav(uid: String) {
                         chatId = groupChatId,
                         onBack = { navController.popBackStack() },
                         onMessage = { navController.popBackStack() },
+                        onEdit = { navController.navigate(Routes.groupEdit(groupChatId)) },
                         // لمس عضو: گفت‌وگوی خصوصی با او باز (یا ساخته) می‌شود.
                         onOpenMember = { member ->
                             scope.launch {
@@ -308,6 +310,24 @@ private fun MainNav(uid: String) {
                                 }
                             }
                         }
+                    )
+                }
+                composable(
+                    route = Routes.GROUP_EDIT,
+                    enterTransition = {
+                        slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(240))
+                    },
+                    exitTransition = { fadeOut(tween(120)) },
+                    popEnterTransition = { fadeIn(tween(150)) },
+                    popExitTransition = {
+                        slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(200))
+                    }
+                ) { entry ->
+                    GroupEditScreen(
+                        chatId = entry.arguments?.getString("chatId").orEmpty(),
+                        onBack = { navController.popBackStack() },
+                        // گروه حذف شد: همه‌ی صفحه‌های گروه را ببند و به فهرست گفت‌وگوها برگرد.
+                        onClosed = { navController.popBackStack(Routes.CHATS, inclusive = false) }
                     )
                 }
                 composable(
