@@ -10,10 +10,10 @@
     <string name="phone_title">شماره تلفن خود را وارد کنید</string>
     <string name="phone_subtitle">لطفا پس از بررسی کد کشور، شماره تلفن خود را وارد کنید.</string>
     <string name="next">بعدی</string>
-    <string name="phone_terms_before">ورود و ادامه به معنی موافقت با </string>
-    <string name="phone_terms_privacy">حریم خصوصی</string>
+    <string name="phone_terms_before">ورود و ادامه به معنی موافقت با  </string>
+    <string name="phone_terms_privacy">حریم خصوصی </string>
     <string name="phone_terms_and"> و </string>
-    <string name="phone_terms_rules">قوانین هم‌گپ</string>
+    <string name="phone_terms_rules">قوانین هم‌گپ </string>
     <string name="phone_terms_after"> است.</string>
     <string name="otp_title">کد فعال‌سازی در واتساپ ارسال شد</string>
     <string name="otp_subtitle">کد فعال‌سازی ارسال‌شده به واتساپ این شماره را وارد کنید:</string>
