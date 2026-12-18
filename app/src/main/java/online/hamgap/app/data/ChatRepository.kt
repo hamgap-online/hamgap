@@ -56,7 +56,8 @@ class ChatRepository(
             description = getString("description").orEmpty(),
             perms = GroupPerms.from(get("perms") as? Map<*, *>),
             verified = getBoolean("verified") ?: false,
-            username = getString("username").orEmpty()
+            username = getString("username").orEmpty(),
+            inviteCode = getString("inviteCode").orEmpty()
         )
     }
 
@@ -187,6 +188,59 @@ class ChatRepository(
         }.await()
         groupCache[chatId] = info.copy(username = handle)
     }
+
+    /** کد تصادفی ۲۲ نویسه‌ای برای لینک دعوت خصوصی. */
+    private fun newInviteCode(): String {
+        val chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+        val random = java.security.SecureRandom()
+        return buildString { repeat(22) { append(chars[random.nextInt(chars.length)]) } }
+    }
+
+    /**
+     * لینک دعوت خصوصی گروه را می‌سازد؛ اگر [renew] درست باشد، لینک قبلی باطل و یکی تازه
+     * ساخته می‌شود. کد برگردانده‌شده همان است که پشت `hamgap.online/+` می‌نشیند.
+     */
+    suspend fun createInviteLink(
+        chatId: String,
+        renew: Boolean = false,
+        presetCode: String? = null
+    ): Result<String> = runCatching {
+        val uid = currentUid() ?: error("وارد حساب نشده‌ای")
+        val info = groupInfo(chatId) ?: error("گروه پیدا نشد")
+        require(info.createdBy == uid) { "فقط سازنده‌ی گروه می‌تواند لینک دعوت بسازد" }
+        if (info.inviteCode.isNotEmpty() && !renew) return@runCatching info.inviteCode
+        val code = presetCode ?: newInviteCode()
+        val chatRef = firestore.collection(CHATS).document(chatId)
+        firestore.runTransaction { tx ->
+            tx.set(firestore.collection(INVITES).document(code), mapOf("chatId" to chatId, "ownerUid" to uid))
+            if (info.inviteCode.isNotEmpty()) tx.delete(firestore.collection(INVITES).document(info.inviteCode))
+            tx.update(chatRef, "inviteCode", code)
+            null
+        }.await()
+        groupCache[chatId] = info.copy(inviteCode = code)
+        code
+    }
+
+    /**
+     * گروه تازه را با تنظیمات لینکش می‌سازد: عمومی ([publicHandle] پر) یا خصوصی (لینک دعوت
+     * تصادفی). گروه همیشه اول ساخته می‌شود؛ اگر گرفتن لینک نشد، گروه می‌ماند و
+     * [CreatedGroup.linkError] دلیلش را می‌گوید.
+     */
+    suspend fun createGroupWithLink(
+        name: String,
+        others: List<String>,
+        isPublic: Boolean,
+        publicHandle: String,
+        inviteCode: String? = null
+    ): Result<CreatedGroup> = runCatching {
+        val chatId = createGroup(name, others).getOrThrow()
+        val linkResult = if (isPublic) setGroupHandle(chatId, publicHandle)
+        else createInviteLink(chatId, presetCode = inviteCode).map { }
+        CreatedGroup(chatId, linkResult.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+            ?: linkResult.exceptionOrNull()?.let { "لینک ساخته نشد" })
+    }
+
+    data class CreatedGroup(val chatId: String, val linkError: String?)
 
     /** از گروه بیرون می‌روی: از اعضا کم می‌شوی و ردیفش از فهرست خودت پاک می‌شود. */
     suspend fun leaveGroup(chatId: String): Result<Unit> = runCatching {
@@ -720,6 +774,7 @@ class ChatRepository(
         const val MESSAGES = "messages"
         const val MY_CHATS = "chats"
         const val HANDLES = "handles"
+        const val INVITES = "invites"
         val GROUP_HANDLE_REGEX = Regex("^[a-z0-9_]{5,32}$")
 
         /** پیش‌نمایش ردیف تماس در فهرست گفت‌وگوها. */

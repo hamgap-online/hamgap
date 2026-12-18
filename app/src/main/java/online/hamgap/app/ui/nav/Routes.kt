@@ -38,6 +38,13 @@ object Routes {
     /** انتخاب اعضا و نام برای گروه تازه. */
     const val NEW_GROUP = "new_group"
 
+    /**
+     * «تنظیمات گروه» پیش از ساخت (عمومی یا خصوصی و لینکش). نام و اعضا از صفحه‌ی قبل
+     * می‌آیند و گروه فقط با ✓ همین صفحه ساخته می‌شود؛ پس این‌ها در ViewModel مشترک
+     * نیستند و از [GroupDraft] خوانده می‌شوند.
+     */
+    const val GROUP_SETTINGS = "group_settings"
+
     const val CHAT = "chat/{chatId}/{peerUid}"
 
     fun chat(chatId: String, peerUid: String) = "chat/$chatId/$peerUid"

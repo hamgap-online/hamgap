@@ -20,7 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,9 +65,20 @@ import online.hamgap.app.ui.profile.PeerProfileScreen
 import online.hamgap.app.ui.profile.ProfileScreen
 import online.hamgap.app.ui.profile.UsernameScreen
 import online.hamgap.app.ui.search.NewChatScreen
+import online.hamgap.app.ui.search.GroupSettingsScreen
 import online.hamgap.app.ui.search.NewGroupScreen
 import online.hamgap.app.ui.search.NewMessageScreen
 import online.hamgap.app.ui.settings.SettingsScreen
+
+/** پیش‌نویس گروه تازه (نام و اعضا) میان «گروه جدید» و «تنظیمات گروه». */
+data class GroupDraft(val name: String, val members: List<String>) {
+    companion object {
+        val Saver = androidx.compose.runtime.saveable.Saver<GroupDraft?, List<String>>(
+            save = { d -> if (d == null) emptyList() else listOf(d.name) + d.members },
+            restore = { l -> if (l.isEmpty()) null else GroupDraft(l.first(), l.drop(1)) }
+        )
+    }
+}
 
 /**
  * The three doors of the app, in order: the number login form, the first entry form that asks
@@ -93,6 +107,8 @@ fun HamgapRoot(gate: AuthGateViewModel = viewModel()) {
 @Composable
 private fun MainNav(uid: String) {
     val navController = rememberNavController()
+    // نام و اعضای گروهی که هنوز ساخته نشده؛ با چرخش گوشی هم می‌ماند.
+    var groupDraft by rememberSaveable(stateSaver = GroupDraft.Saver) { mutableStateOf<GroupDraft?>(null) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
     val isTab = route != null && Routes.tabs.any { it == route }
@@ -185,12 +201,30 @@ private fun MainNav(uid: String) {
                 composable(Routes.NEW_GROUP) {
                     NewGroupScreen(
                         onBack = { navController.popBackStack() },
-                        onCreated = { chatId ->
-                            navController.navigate(Routes.chat(chatId, chatId)) {
-                                popUpTo(Routes.NEW_MESSAGE) { inclusive = true }
-                            }
+                        onNext = { name, members ->
+                            groupDraft = GroupDraft(name, members)
+                            navController.navigate(Routes.GROUP_SETTINGS)
                         }
                     )
+                }
+                composable(Routes.GROUP_SETTINGS) {
+                    val draft = groupDraft
+                    if (draft == null) {
+                        // پردازش اپ بعد از چرخش یا بستن از نو ساخته شده و پیش‌نویس گم شده است.
+                        LaunchedEffect(Unit) { navController.popBackStack(Routes.NEW_MESSAGE, inclusive = false) }
+                    } else {
+                        GroupSettingsScreen(
+                            name = draft.name,
+                            members = draft.members,
+                            onBack = { navController.popBackStack() },
+                            onCreated = { chatId ->
+                                groupDraft = null
+                                navController.navigate(Routes.chat(chatId, chatId)) {
+                                    popUpTo(Routes.NEW_MESSAGE) { inclusive = true }
+                                }
+                            }
+                        )
+                    }
                 }
                 composable(Routes.INVITE) {
                     InviteScreen(onBack = { navController.popBackStack() })

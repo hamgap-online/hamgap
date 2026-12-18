@@ -17,8 +17,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.launch
-import online.hamgap.app.ServiceLocator
 
 private const val MAX_MEMBERS = 199 // با سازنده ۲۰۰ نفر
 
@@ -27,30 +25,14 @@ private const val MAX_MEMBERS = 199 // با سازنده ۲۰۰ نفر
 @Composable
 fun NewGroupScreen(
     onBack: () -> Unit,
-    onCreated: (String) -> Unit,
+    onNext: (name: String, members: List<String>) -> Unit,
     viewModel: NewChatViewModel = viewModel()
 ) {
     val mine by viewModel.myPeople.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(setOf<String>()) }
-    var busy by remember { mutableStateOf(false) }
-    val canCreate = name.isNotBlank() && selected.isNotEmpty() && !busy
-
-    val create = {
-        busy = true
-        scope.launch {
-            ServiceLocator.chatRepository.createGroup(name, selected.toList()).fold(
-                onSuccess = { onCreated(it) },
-                onFailure = {
-                    busy = false
-                    snackbar.showSnackbar(it.message?.takeIf { m -> m.isNotBlank() } ?: "ساخت گروه شکست خورد")
-                }
-            )
-        }
-        Unit
-    }
+    val canCreate = name.isNotBlank() && selected.isNotEmpty()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -78,7 +60,7 @@ fun NewGroupScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { if (canCreate) create() },
+                onClick = { if (canCreate) onNext(name.trim(), selected.toList()) },
                 shape = CircleShape,
                 containerColor = if (canCreate) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.surfaceVariant,
@@ -86,8 +68,7 @@ fun NewGroupScreen(
                 else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.navigationBarsPadding()
             ) {
-                if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                else Icon(Icons.Outlined.Check, contentDescription = "ساخت گروه")
+                Icon(Icons.Outlined.Check, contentDescription = "ادامه")
             }
         }
     ) { padding ->

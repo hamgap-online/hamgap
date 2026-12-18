@@ -100,7 +100,9 @@ data class GroupInfo(
     /** تیک آبی گروه؛ فقط پنل مدیریت می‌دهد یا می‌گیرد. */
     val verified: Boolean = false,
     /** نام عمومی گروه برای لینک hamgap.online/نام؛ خالی یعنی گروه خصوصی است. */
-    val username: String = ""
+    val username: String = "",
+    /** کد تصادفی لینک دعوت خصوصی (hamgap.online/+کد)؛ خالی یعنی لینکی ساخته نشده. */
+    val inviteCode: String = ""
 )
 
 data class Message(

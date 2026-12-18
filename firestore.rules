@@ -197,6 +197,27 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------
+    // لینک دعوت خصوصی گروه‌ها (hamgap.online/+کد)
+    // ------------------------------------------------------------------
+
+    // شناسه‌ی سند همان کد تصادفی لینک است (۱۶ تا ۳۲ نویسه از حروف و عدد). هر گروه
+    // حداکثر یک لینک دعوت دارد؛ فقط سازنده‌ی گروه می‌سازد و باطل می‌کند. خواندن برای
+    // هر کاربر واردشده باز است، چون کد خودش راز است: هر که لینک را دارد می‌تواند
+    // گروه را پیدا کند. فهرست‌کردن مجموعه ممنوع است (فقط get).
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && code.matches('^[A-Za-z0-9]{16,32}$')
+        && request.resource.data.keys().hasOnly(['chatId', 'ownerUid'])
+        && request.resource.data.ownerUid == uid()
+        && request.resource.data.chatId is string
+        && isGroupOwner(request.resource.data.chatId);
+      allow delete: if signedIn() && resource.data.ownerUid == uid();
+      allow update: if false;
+    }
+
+    // ------------------------------------------------------------------
     // گفت‌وگوها و پیام‌ها
     // ------------------------------------------------------------------
 
@@ -222,7 +243,7 @@ service cloud.firestore {
             && request.resource.data.get('verified', false) == false
             // گروه تازه هنوز نام عمومی ندارد؛ آن را بعد از ساخت و با گرفتن
             // سند handles/{نام} می‌گذارد.
-            && !request.resource.data.keys().hasAny(['username']))
+            && !request.resource.data.keys().hasAny(['username', 'inviteCode']))
         );
       // اعضا پیش‌نمایش و تیک خوانده‌شدن را به‌روز می‌کنند، ولی هیچ‌وقت اعضا را
       // عوض نمی‌کنند. مقایسه دوطرفه است تا ترتیب فهرست مهم نباشد.
@@ -253,10 +274,13 @@ service cloud.firestore {
               || (resource.data.createdBy == uid()
                   && request.resource.data.diff(resource.data).affectedKeys()
                        .hasOnly(['lastText', 'lastSenderId', 'updatedAt', 'lastRead',
-                                 'name', 'description', 'photoUrl', 'perms', 'username'])
+                                 'name', 'description', 'photoUrl', 'perms', 'username',
+                                 'inviteCode'])
                   && request.resource.data.name is string
                   && request.resource.data.get('username', '') is string
                   && request.resource.data.get('username', '').size() <= 32
+                  && request.resource.data.get('inviteCode', '') is string
+                  && request.resource.data.get('inviteCode', '').size() <= 32
                   && request.resource.data.name.size() > 0
                   && request.resource.data.name.size() <= 60
                   && request.resource.data.get('description', '') is string
