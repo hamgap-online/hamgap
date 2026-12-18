@@ -109,6 +109,14 @@ private fun MainNav(uid: String) {
     val navController = rememberNavController()
     // نام و اعضای گروهی که هنوز ساخته نشده؛ با چرخش گوشی هم می‌ماند.
     var groupDraft by rememberSaveable(stateSaver = GroupDraft.Saver) { mutableStateOf<GroupDraft?>(null) }
+    // میانبر گروه از صفحه‌ی اصلی گوشی: همان گروه را باز می‌کند.
+    val pendingChat by online.hamgap.app.PendingOpen.chatId.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingChat) {
+        pendingChat?.let { id ->
+            online.hamgap.app.PendingOpen.chatId.value = null
+            navController.navigate(Routes.chat(id, id)) { launchSingleTop = true }
+        }
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
     val isTab = route != null && Routes.tabs.any { it == route }
@@ -332,6 +340,8 @@ private fun MainNav(uid: String) {
                         onBack = { navController.popBackStack() },
                         onMessage = { navController.popBackStack() },
                         onEdit = { navController.navigate(Routes.groupEdit(groupChatId)) },
+                        // ترک گروه: همه‌ی صفحه‌های گروه را ببند و به فهرست گفت‌وگوها برگرد.
+                        onLeft = { navController.popBackStack(Routes.CHATS, inclusive = false) },
                         // لمس عضو: گفت‌وگوی خصوصی با او باز (یا ساخته) می‌شود.
                         onOpenMember = { member ->
                             scope.launch {

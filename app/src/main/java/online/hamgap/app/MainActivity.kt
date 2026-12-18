@@ -1,6 +1,7 @@
 package online.hamgap.app
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.net.ConnectivityManager
 import android.net.Network
@@ -63,8 +64,23 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    /** میانبر گروه روی صفحه‌ی اصلی: شناسه‌ی گروه را برای ناوبری نگه می‌دارد. */
+    private fun rememberShortcutTarget(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_CHAT_ID)?.takeIf { it.isNotBlank() }?.let {
+            PendingOpen.chatId.value = it
+            intent.removeExtra(EXTRA_CHAT_ID)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        rememberShortcutTarget(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        rememberShortcutTarget(intent)
         // صف ارسال و بقیه‌ی بخش‌هایی که به حافظه‌ی اپ نیاز دارند.
         ServiceLocator.init(this)
         // پیوست‌هایی که دفعه‌ی قبل نرفتند، همین حالا و با برگشتن اینترنت می‌روند؛
@@ -143,7 +159,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
-        const val HEARTBEAT_MS = 120_000L
+    companion object {
+        private const val HEARTBEAT_MS = 120_000L
+
+        /** شناسه‌ی گروهی که میانبر صفحه‌ی اصلی باید باز کند. */
+        const val EXTRA_CHAT_ID = "online.hamgap.app.extra.CHAT_ID"
     }
+}
+
+/** گروهی که با میانبر باید باز شود؛ [online.hamgap.app.ui.HamgapRoot] آن را مصرف می‌کند. */
+object PendingOpen {
+    val chatId = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }

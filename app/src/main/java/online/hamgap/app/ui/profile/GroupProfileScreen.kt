@@ -1,5 +1,22 @@
 package online.hamgap.app.ui.profile
 
+import android.content.Intent
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.outlined.AddBox
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
+import online.hamgap.app.MainActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -83,6 +100,7 @@ fun GroupProfileScreen(
     onMessage: () -> Unit = {},
     onEdit: () -> Unit = {},
     onOpenMember: (UserProfile) -> Unit = {},
+    onLeft: () -> Unit = {},
     viewModel: GroupProfileViewModel = viewModel(
         key = chatId,
         factory = GroupProfileViewModel.factory(chatId)
@@ -113,6 +131,42 @@ fun GroupProfileScreen(
                     { it.displayName.lowercase() }
                 )
             )
+    }
+
+    val clipboard = LocalClipboardManager.current
+    val leaving by viewModel.leaving.collectAsStateWithLifecycle()
+    val left by viewModel.left.collectAsStateWithLifecycle()
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    var menuOpen by remember { mutableStateOf(false) }
+    var askLeave by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val shownMembers = remember(sortedMembers, query) {
+        val needle = query.trim()
+        if (needle.isEmpty()) sortedMembers
+        else sortedMembers.filter {
+            it.displayName.contains(needle, ignoreCase = true) ||
+                it.username.contains(needle.removePrefix("@"), ignoreCase = true)
+        }
+    }
+    // سازنده نمی‌تواند برود؛ برای او «ترک کردن» نشان داده نمی‌شود.
+    val canLeave = group != null && !isOwner
+
+    // لینک دعوت: عمومی یا خصوصی. خصوصی فقط برای سازنده دیده می‌شود (کد راز است).
+    val inviteLink: String? = group?.let { g ->
+        when {
+            g.username.isNotEmpty() -> "hamgap.online/" + g.username
+            g.inviteCode.isNotEmpty() && isOwner -> "hamgap.online/+" + g.inviteCode
+            else -> null
+        }
+    }
+
+    LaunchedEffect(left) { if (left) onLeft() }
+    LaunchedEffect(message) {
+        message?.let {
+            snackbar.showSnackbar(it)
+            viewModel.clearMessage()
+        }
     }
 
     Scaffold(
@@ -162,6 +216,68 @@ fun GroupProfileScreen(
                                     contentDescription = stringResource(R.string.edit_group),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    // منوی ⋮ : جستجوی اعضا، افزودن به صفحه اصلی، ترک گروه.
+                    Box {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 0.dp,
+                            shadowElevation = 8.dp,
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            IconButton(onClick = { menuOpen = true }, modifier = Modifier.fillMaxSize()) {
+                                Icon(
+                                    Icons.Outlined.MoreVert,
+                                    contentDescription = stringResource(R.string.more_options),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.search_members)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                                    onClick = { menuOpen = false; searching = true }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.add_to_home)) },
+                                    leadingIcon = { Icon(Icons.Outlined.AddBox, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        val ok = pinGroupShortcut(context, chatId, name)
+                                        scope.launch {
+                                            snackbar.showSnackbar(
+                                                context.getString(
+                                                    if (ok) R.string.added_to_home_asked
+                                                    else R.string.home_shortcut_unsupported
+                                                )
+                                            )
+                                        }
+                                    }
+                                )
+                                if (canLeave) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(R.string.leave_group),
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.AutoMirrored.Outlined.ExitToApp,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        },
+                                        onClick = { menuOpen = false; askLeave = true }
+                                    )
+                                }
                             }
                         }
                     }
@@ -230,16 +346,59 @@ fun GroupProfileScreen(
                     labelStyle = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.weight(1f)
                 )
+                if (canLeave) {
+                    ProfileActionTile(
+                        icon = Icons.AutoMirrored.Outlined.ExitToApp,
+                        label = stringResource(R.string.leave_action),
+                        onClick = { askLeave = true },
+                        labelStyle = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             Spacer(Modifier.height(14.dp))
 
             val about = group?.description.orEmpty()
-            if (about.isNotBlank()) {
-                ProfileInfoCard(
-                    rows = listOf(ProfileInfoEntry(value = about, label = stringResource(R.string.description)))
-                )
+            val infoRows = buildList {
+                if (about.isNotBlank()) {
+                    add(ProfileInfoEntry(value = about, label = stringResource(R.string.description)))
+                }
+                if (inviteLink != null) {
+                    add(ProfileInfoEntry(value = inviteLink, label = stringResource(R.string.invite_link)))
+                }
+            }
+            if (infoRows.isNotEmpty()) {
+                // لمس کارت لینک دعوت را کپی می‌کند.
+                Box(
+                    modifier = Modifier.clickable(enabled = inviteLink != null) {
+                        inviteLink?.let {
+                            clipboard.setText(AnnotatedString("https://$it"))
+                            scope.launch { snackbar.showSnackbar(context.getString(R.string.link_copied)) }
+                        }
+                    }
+                ) {
+                    ProfileInfoCard(rows = infoRows)
+                }
                 Spacer(Modifier.height(14.dp))
+            }
+
+            // جستجوی اعضا (از منوی ⋮)
+            if (searching) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.search_members_hint)) },
+                    trailingIcon = {
+                        IconButton(onClick = { searching = false; query = "" }) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.back))
+                        }
+                    },
+                    shape = RoundedCornerShape(26.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(10.dp))
             }
 
             if (group == null) {
@@ -257,7 +416,15 @@ fun GroupProfileScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column {
-                        sortedMembers.forEachIndexed { index, member ->
+                        if (shownMembers.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.no_member_found),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(20.dp)
+                            )
+                        }
+                        shownMembers.forEachIndexed { index, member ->
                             if (index > 0) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(horizontal = 18.dp),
@@ -279,6 +446,44 @@ fun GroupProfileScreen(
             }
         }
     }
+
+    if (askLeave) {
+        AlertDialog(
+            onDismissRequest = { if (!leaving) askLeave = false },
+            text = { Text(stringResource(R.string.leave_group_confirm)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !leaving,
+                    onClick = { askLeave = false; viewModel.leave() }
+                ) {
+                    Text(stringResource(R.string.leave_group), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { askLeave = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+}
+
+/**
+ * میانبر گروه را روی صفحه‌ی اصلی گوشی می‌گذارد (اندروید از کاربر تأیید می‌گیرد).
+ * درست‌بودن یعنی درخواست رفت؛ نه اینکه کاربر تأیید کرده باشد.
+ */
+private fun pinGroupShortcut(context: android.content.Context, chatId: String, label: String): Boolean {
+    if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) return false
+    val open = Intent(context, MainActivity::class.java).apply {
+        action = Intent.ACTION_VIEW
+        putExtra(MainActivity.EXTRA_CHAT_ID, chatId)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    }
+    val shortcut = ShortcutInfoCompat.Builder(context, "group_$chatId")
+        .setShortLabel(label.take(24))
+        .setLongLabel(label)
+        .setIcon(IconCompat.createWithResource(context, online.hamgap.app.R.mipmap.ic_launcher))
+        .setIntent(open)
+        .build()
+    return ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
 }
 
 @Composable
