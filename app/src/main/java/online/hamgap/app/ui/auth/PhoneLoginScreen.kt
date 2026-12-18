@@ -288,10 +288,15 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                 val termsRules = stringResource(R.string.phone_terms_rules)
                 val termsAfter = stringResource(R.string.phone_terms_after)
                 val termsText = buildAnnotatedString {
+                    // فاصله‌ها در کد‌اند چون اندروید فاصله‌ی اول و آخر متن‌های strings.xml را حذف می‌کند.
                     append(termsBefore)
+                    append(' ')
                     withStyle(SpanStyle(color = linkBlue)) { append(termsPrivacy) }
+                    append(' ')
                     append(termsAnd)
+                    append(' ')
                     withStyle(SpanStyle(color = linkBlue)) { append(termsRules) }
+                    append(' ')
                     append(termsAfter)
                 }
                 Text(
