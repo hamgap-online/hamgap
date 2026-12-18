@@ -147,6 +147,9 @@ fun ChatMenu(
     val shadowPx = with(density) { 8.dp.toPx() }
     val surface = MaterialTheme.colorScheme.surface
 
+    // ریشه‌ی صفحه راست‌به‌چپ است و offset در RTL افقی را برعکس می‌کند؛ پس جای‌گذاری با
+    // مختصات مطلق پنجره در محیط چپ‌به‌راست انجام می‌شود. گزینه‌ها پایین‌تر دوباره RTL‌اند.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -167,7 +170,6 @@ fun ChatMenu(
                     )
                 }
                 .width(MenuWidth)
-                .animateContentSize(tween(durationMillis = 220, easing = MenuOpenEasing))
                 .graphicsLayer {
                     shape = ExpandingCardShape(
                         progress = progress.value,
@@ -178,6 +180,9 @@ fun ChatMenu(
                     clip = true
                     shadowElevation = shadowPx
                 }
+                // باید بعد از graphicsLayer باشد: animateContentSize محتوا را می‌بُرد و اگر
+                // پیش از آن بیاید، سایه‌ی کارت را هم به مستطیل می‌برد (گوشه‌های خاکستری).
+                .animateContentSize(tween(durationMillis = 220, easing = MenuOpenEasing))
                 .background(surface)
                 // لمس داخل کارت نباید منو را ببندد.
                 .pointerInput(Unit) { detectTapGestures { } }
@@ -228,6 +233,7 @@ fun ChatMenu(
                 }
             }
         }
+    }
     }
 }
 
