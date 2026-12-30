@@ -17,34 +17,34 @@ import androidx.compose.ui.unit.sp
 import online.hamgap.app.R
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF0F766E),
+    primary = Color(0xFF3069EC),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFCCFBF1),
-    onPrimaryContainer = Color(0xFF04322E),
-    secondary = Color(0xFF14B8A6),
-    background = Color(0xFFF7FAF9),
-    onBackground = Color(0xFF101817),
+    primaryContainer = Color(0xFFDCE6FF),
+    onPrimaryContainer = Color(0xFF0A1F52),
+    secondary = Color(0xFF5A87F0),
+    background = Color(0xFFF7F9FE),
+    onBackground = Color(0xFF10141D),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF101817),
-    surfaceVariant = Color(0xFFEDF2F1),
-    onSurfaceVariant = Color(0xFF54605E),
-    outlineVariant = Color(0xFFDDE6E4),
+    onSurface = Color(0xFF10141D),
+    surfaceVariant = Color(0xFFEDF1FA),
+    onSurfaceVariant = Color(0xFF545B6B),
+    outlineVariant = Color(0xFFDDE3F1),
     error = Color(0xFFB3261E)
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF5EEAD4),
-    onPrimary = Color(0xFF00332E),
-    primaryContainer = Color(0xFF115E59),
-    onPrimaryContainer = Color(0xFFCCFBF1),
-    secondary = Color(0xFF2DD4BF),
-    background = Color(0xFF0B1211),
-    onBackground = Color(0xFFE6EFED),
-    surface = Color(0xFF141C1B),
-    onSurface = Color(0xFFE6EFED),
-    surfaceVariant = Color(0xFF1F2A28),
-    onSurfaceVariant = Color(0xFFB7C4C1),
-    outlineVariant = Color(0xFF2A3735),
+    primary = Color(0xFF3069EC),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF1E46A8),
+    onPrimaryContainer = Color(0xFFDCE6FF),
+    secondary = Color(0xFF7DA2F5),
+    background = Color(0xFF0B0F18),
+    onBackground = Color(0xFFE6EAF5),
+    surface = Color(0xFF141A26),
+    onSurface = Color(0xFFE6EAF5),
+    surfaceVariant = Color(0xFF1F2738),
+    onSurfaceVariant = Color(0xFFB7BFD3),
+    outlineVariant = Color(0xFF2A344A),
     error = Color(0xFFF2B8B5)
 )
 
@@ -60,23 +60,23 @@ data class ChatColors(
 )
 
 private val LightChat = ChatColors(
-    background = Color(0xFFE8F0EE),
+    background = Color(0xFFE8EDF9),
     bubbleOther = Color(0xFFFFFFFF),
-    onBubbleOther = Color(0xFF101817),
-    bubbleMineStart = Color(0xFF0F766E),
-    bubbleMineEnd = Color(0xFF0D9488),
+    onBubbleOther = Color(0xFF10141D),
+    bubbleMineStart = Color(0xFF3069EC),
+    bubbleMineEnd = Color(0xFF2A5FD9),
     onBubbleMine = Color(0xFFFFFFFF),
-    tickSeen = Color(0xFF9CF4E8)
+    tickSeen = Color(0xFFC4E4FF)
 )
 
 private val DarkChat = ChatColors(
-    background = Color(0xFF0B1211),
-    bubbleOther = Color(0xFF1B2523),
-    onBubbleOther = Color(0xFFE6EFED),
-    bubbleMineStart = Color(0xFF0F766E),
-    bubbleMineEnd = Color(0xFF0B857B),
-    onBubbleMine = Color(0xFFF2FFFD),
-    tickSeen = Color(0xFF9CF4E8)
+    background = Color(0xFF0B0F18),
+    bubbleOther = Color(0xFF1B2333),
+    onBubbleOther = Color(0xFFE6EAF5),
+    bubbleMineStart = Color(0xFF3069EC),
+    bubbleMineEnd = Color(0xFF2857C9),
+    onBubbleMine = Color(0xFFF5F8FF),
+    tickSeen = Color(0xFFC4E4FF)
 )
 
 val LocalChatColors = staticCompositionLocalOf { LightChat }

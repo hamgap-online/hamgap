@@ -152,7 +152,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
         ) {
             // بالای صفحه خالی می‌ماند تا لوگو و متن‌ها وسط بالا بنشینند.
             Spacer(Modifier.weight(0.9f))
-            // لوگوی بدون پس‌زمینه؛ در تم روشن با سبز اصلی برند، در تم تیره با رنگ تأکید
+            // لوگوی بدون پس‌زمینه؛ در تم روشن با آبی اصلی برند، در تم تیره با رنگ تأکید
             // تا روی زمینه‌ی تیره گم نشود.
             val darkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
             Image(

@@ -702,13 +702,13 @@ private fun HeroCard(film: CinemaFilm, onClick: () -> Unit, onPlay: () -> Unit) 
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
                         contentDescription = null,
-                        tint = Color(0xFF101817),
+                        tint = Color(0xFF10141D),
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = stringResource(R.string.cinema_play),
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color(0xFF101817),
+                        color = Color(0xFF10141D),
                         fontWeight = FontWeight.Bold
                     )
                 }

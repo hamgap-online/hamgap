@@ -23,7 +23,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 
 private val palette = listOf(
-    Color(0xFF0F766E), Color(0xFF2563EB), Color(0xFF7C3AED), Color(0xFFDB2777),
+    Color(0xFF3069EC), Color(0xFF2563EB), Color(0xFF7C3AED), Color(0xFFDB2777),
     Color(0xFFEA580C), Color(0xFF4D7C0F), Color(0xFF0891B2), Color(0xFFB45309)
 )
 
