@@ -356,4 +356,10 @@
     <string name="msg_delete_body">این پیام برای هر دو طرف پاک می‌شود.</string>
     <string name="msg_hide_title">حذف از این گوشی؟</string>
     <string name="msg_hide_body">این پیام فقط از گوشی تو پاک می‌شود؛ برای طرف مقابل می‌ماند.</string>
+    <string name="channel_name_whatsapp">واتساپ</string>
+    <string name="otp_sent_title">کد فعال‌سازی در %1$s ارسال شد</string>
+    <string name="otp_sent_line">کد فعال‌سازی ارسال شده به %1$s</string>
+    <string name="otp_sent_suffix">را وارد کنید.</string>
+    <string name="resend_seconds">%1$s ثانیه</string>
+    <string name="resend_suffix">تا ارسال کد جدید</string>
 </resources>

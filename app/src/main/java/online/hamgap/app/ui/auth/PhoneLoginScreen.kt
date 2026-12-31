@@ -1,6 +1,10 @@
 package online.hamgap.app.ui.auth
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.automirrored.outlined.Backspace
@@ -155,7 +159,18 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
         ) {
             // بالای صفحه خالی می‌ماند تا لوگو و متن‌ها وسط بالا بنشینند.
             Spacer(Modifier.weight(0.5f))
-            Spacer(Modifier.height(40.dp))
+            Box(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 6.dp)) {
+                if (codeStep) {
+                    // در چیدمان راست‌به‌چپ سمت راست می‌نشیند و فلشش رو به راست است.
+                    IconButton(
+                        onClick = { confirmEdit = true },
+                        enabled = !busy,
+                        modifier = Modifier.align(Alignment.CenterStart)
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "بازگشت")
+                    }
+                }
+            }
             // لوگوی بدون پس‌زمینه؛ در تم روشن با آبی اصلی برند، در تم تیره با رنگ تأکید
             // تا روی زمینه‌ی تیره گم نشود.
             val darkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -167,46 +182,49 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                 modifier = Modifier.size(64.dp)
             )
             Spacer(Modifier.height(24.dp))
+            // فعلاً تنها راه ارسال واتساپ است؛ با افزودن راه‌های دیگر همین نام عوض می‌شود.
+            val channel = stringResource(R.string.channel_name_whatsapp)
             Text(
-                text = stringResource(
-                    if (codeStep) R.string.otp_title else R.string.phone_title
-                ),
+                text = if (codeStep) stringResource(R.string.otp_sent_title, channel)
+                else stringResource(R.string.phone_title),
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 17.sp),
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(12.dp))
             if (codeStep) {
+                val grey = MaterialTheme.colorScheme.onSurfaceVariant
+                val small = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 22.sp)
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = !busy) { confirmEdit = true }
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(R.string.otp_sent_line, channel), style = small, color = grey)
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        Icons.Outlined.Edit,
+                        contentDescription = stringResource(R.string.edit_number),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                val suffix = stringResource(R.string.otp_sent_suffix)
+                val blue = MaterialTheme.colorScheme.primary
                 Text(
-                    text = stringResource(R.string.otp_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = blue, fontWeight = FontWeight.Bold)) {
+                            // شماره چپ‌به‌راست می‌ماند.
+                            append("\u2066+" + persianDigits(country.dial + " " + number) + "\u2069")
+                        }
+                        append(" " + suffix)
+                    },
+                    style = small,
+                    color = grey,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(6.dp))
-                // شماره همیشه چپ‌به‌راست و با رنگ تأکید، مثل نمونه.
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(enabled = !busy) { confirmEdit = true }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Outlined.Edit,
-                            contentDescription = stringResource(R.string.edit_number),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "+" + country.dial + " " + groupDigits(number),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
             } else {
                 // مثل سروش+: وسط‌چین، با فاصله‌ی کنار و فاصله‌ی خط بیشتر تا متن دو‌خطی و آرام بنشیند.
                 Text(
@@ -232,12 +250,10 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                     code = code,
                     enabled = !busy,
                     isError = error != null,
-                    resetKey = rejected,
-                    onCode = { typed ->
-                        code = typed
-                        // با اولین رقم تازه، پیام و کادر قرمز برداشته می‌شود.
-                        if (typed.isNotEmpty() && error != null) viewModel.clearMessages()
-                        if (typed.length == OTP_LENGTH) verify(typed)
+                    onPaste = { pasted ->
+                        code = pasted
+                        if (error != null) viewModel.clearMessages()
+                        if (pasted.length == OTP_LENGTH) verify(pasted)
                     }
                 )
             }
@@ -312,34 +328,45 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                         .padding(horizontal = 32.dp)
                 )
             } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(28.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+                Spacer(Modifier.height(20.dp))
+                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
                     if (busy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp
-                        )
+                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                     } else if (wait > 0) {
+                        val seconds = stringResource(R.string.resend_seconds, persianDigits(wait.toString()))
+                        val suffix = stringResource(R.string.resend_suffix)
+                        val blue = MaterialTheme.colorScheme.primary
                         Text(
-                            text = stringResource(R.string.resend_in, wait),
+                            text = buildAnnotatedString {
+                                withStyle(SpanStyle(color = blue)) { append(seconds) }
+                                append(" " + suffix)
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-                }
-                if (!busy && wait == 0) {
-                    TextButton(onClick = { code = ""; send() }) {
-                        Text(stringResource(R.string.resend_code))
+                    } else {
+                        TextButton(onClick = { code = ""; send() }) {
+                            Text(stringResource(R.string.resend_code))
+                        }
                     }
                 }
             }
 
             if (codeStep) {
-                Spacer(Modifier.weight(2.4f))
+                Spacer(Modifier.weight(1.2f))
+                NumberPad(
+                    enabled = !busy,
+                    onDigit = { d ->
+                        if (code.length < OTP_LENGTH) {
+                            code += d.toString()
+                            if (error != null) viewModel.clearMessages()
+                            if (code.length == OTP_LENGTH) verify(code)
+                        }
+                    },
+                    onDelete = { code = code.dropLast(1) },
+                    onClear = { code = "" }
+                )
+                Spacer(Modifier.height(10.dp))
             } else {
                 Spacer(Modifier.weight(0.45f))
                 NumberPad(
@@ -504,72 +531,48 @@ private fun NumberPad(enabled: Boolean, onDigit: (Int) -> Unit, onDelete: () -> 
     }
 }
 
-/** شش خانه‌ی گرد برای کد؛ یک فیلد نامرئی ورودی را می‌گیرد تا چسباندن و کدِ خودکار کار کند. */
+/** خانه‌های کد؛ عدد از کیبورد داخل صفحه می‌آید و با نگه‌داشتن، کدِ کپی‌شده جای‌گذاری می‌شود. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun OtpBoxes(
-    code: String,
-    enabled: Boolean,
-    isError: Boolean,
-    resetKey: Int,
-    onCode: (String) -> Unit
-) {
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-
-    // بعد از خالی شدن خانه‌ها فوکوس و کیبورد برمی‌گردد تا کاربر بی‌درنگ دوباره بنویسد.
-    LaunchedEffect(resetKey, enabled) {
-        if (resetKey > 0 && enabled) focusRequester.requestFocus()
-    }
-
+private fun OtpBoxes(code: String, enabled: Boolean, isError: Boolean, onPaste: (String) -> Unit) {
+    val clipboard = LocalClipboardManager.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        BasicTextField(
-            value = code,
-            onValueChange = { typed -> onCode(typed.filter { it in '0'..'9' }.take(OTP_LENGTH)) },
-            enabled = enabled,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.NumberPassword,
-                imeAction = ImeAction.Done
+        Row(
+            modifier = Modifier.fillMaxWidth().combinedClickable(
+                enabled = enabled,
+                onClick = {},
+                onLongClick = {
+                    val digits = clipboard.getText()?.text.orEmpty()
+                        .filter { it.isDigit() }.map { Character.digit(it, 10) }.joinToString("")
+                    if (digits.length == OTP_LENGTH) onPaste(digits)
+                }
             ),
-            modifier = Modifier.focusRequester(focusRequester),
-            decorationBox = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+        ) {
+            repeat(OTP_LENGTH) { index ->
+                val active = enabled && index == code.length
+                val border = when {
+                    isError -> MaterialTheme.colorScheme.error
+                    active -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .width(44.dp)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(FieldBg)
+                        .border(BorderStroke(1.dp, border), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    repeat(OTP_LENGTH) { index ->
-                        val char = code.getOrNull(index)
-                        val active = enabled && index == code.length.coerceAtMost(OTP_LENGTH - 1)
-                        val border = when {
-                            isError -> MaterialTheme.colorScheme.error
-                            active -> MaterialTheme.colorScheme.primary
-                            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(62.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(FieldBg)
-                                .border(
-                                    BorderStroke(if (active) 1.5.dp else 1.dp, border),
-                                    RoundedCornerShape(14.dp)
-                                )
-                                .clickable(enabled = enabled) { focusRequester.requestFocus() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = char?.toString().orEmpty(),
-                                style = TextStyle(
-                                    fontSize = 24.sp,
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-                            )
-                        }
-                    }
+                    Text(
+                        text = code.getOrNull(index)?.let { persianDigits(it.toString()) }.orEmpty(),
+                        style = TextStyle(fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
+                    )
                 }
             }
-        )
+        }
     }
 }
 
