@@ -116,7 +116,11 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     var confirmEdit by rememberSaveable { mutableStateOf(false) }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
-    val country = Countries.firstOrNull { it.iso == countryIso } ?: DefaultCountry
+    // کد کشور دستی هم ویرایش می‌شود؛ پرچم از روی کد پیدا می‌شود (برای کدِ مشترک، انتخابِ لیست می‌ماند).
+    var dial by rememberSaveable { mutableStateOf(DefaultCountry.dial) }
+    var editingDial by rememberSaveable { mutableStateOf(false) }
+    val country = Countries.firstOrNull { it.iso == countryIso && it.dial == dial }
+        ?: Countries.firstOrNull { it.dial == dial }
 
     // هر بار که این صفحه از نو باز می‌شود (مثلاً بلافاصله بعد از خروج از حساب) فرم خالی
     // است و روی قدم شماره می‌ایستد. چرخاندن گوشی این پرچم را از دست نمی‌دهد.
@@ -137,14 +141,14 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
     // «بعدی» اول کارت انتخاب روش را باز می‌کند؛ شماره‌ی ناقص کارت را باز نمی‌کند.
     val askChannel = {
         focus.clearFocus()
-        val problem = viewModel.phoneProblem(country.dial, number)
+        val problem = viewModel.phoneProblem(dial, number)
         localError = problem
         if (problem == null) choosing = true
     }
     // فعلاً تنها راه فعال همین است؛ پیامک و تلگرام در کارت مرده‌اند.
     val send = {
         choosing = false
-        viewModel.sendCode(country.dial, number)
+        viewModel.sendCode(dial, number)
     }
     val verify = { entered: String ->
         focus.clearFocus()
@@ -224,7 +228,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                     text = buildAnnotatedString {
                         withStyle(SpanStyle(color = blue, fontWeight = FontWeight.Bold)) {
                             // شماره چپ‌به‌راست می‌ماند.
-                            append("\u2066+" + persianDigits(country.dial + " " + number) + "\u2069")
+                            append("\u2066+" + persianDigits(dial + " " + number) + "\u2069")
                         }
                         append(" " + suffix)
                     },
@@ -248,6 +252,10 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
             if (!codeStep) {
                 Box(Modifier.padding(horizontal = 16.dp)) { PhoneField(
                     country = country,
+                    dial = dial,
+                    editingDial = editingDial,
+                    onEditDial = { editingDial = true },
+                    onEditNumber = { editingDial = false },
                     number = number,
                     enabled = !busy,
                     onPickCountry = { picking = true },
@@ -281,7 +289,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
             if (!codeStep) {
                 Button(
                     onClick = { askChannel() },
-                    enabled = number.length >= 6 && !busy,
+                    enabled = country != null && number.length >= 6 && !busy,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         disabledContainerColor = if (darkSurface) Color(0xFF2A344A) else Color(0xFFD8D9DE),
@@ -380,11 +388,23 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                     enabled = !busy,
                     onDigit = { d ->
                         // صفر اول پذیرفته نمی‌شود.
-                        if (number.length < 14 && !(number.isEmpty() && d == 0)) number += d.toString()
+                        if (editingDial) {
+                            if (dial.length < 4 && !(dial.isEmpty() && d == 0)) dial += d.toString()
+                            // اگر کد کامل و یکتا شد، خودکار به شماره می‌رود.
+                            if (Countries.any { it.dial == dial } &&
+                                Countries.none { it.dial != dial && it.dial.startsWith(dial) }
+                            ) editingDial = false
+                        } else if (number.length < 14 && !(number.isEmpty() && d == 0)) {
+                            number += d.toString()
+                        }
                         localError = null
                     },
-                    onDelete = { number = number.dropLast(1); localError = null },
-                    onClear = { number = ""; localError = null }
+                    onDelete = {
+                        if (!editingDial && number.isEmpty()) editingDial = true
+                        if (editingDial) dial = dial.dropLast(1) else number = number.dropLast(1)
+                        localError = null
+                    },
+                    onClear = { if (editingDial) dial = "" else number = ""; localError = null }
                 )
                 Spacer(Modifier.height(10.dp))
             }
@@ -393,7 +413,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
 
     if (confirmEdit) {
         EditNumberCard(
-            number = "+" + country.dial + " " + groupDigits(number),
+            number = "+" + dial + " " + groupDigits(number),
             onYes = {
                 confirmEdit = false
                 code = ""
@@ -405,7 +425,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
 
     if (choosing) {
         SendCodeCard(
-            phoneLabel = "+" + country.dial + " " + groupDigits(number),
+            phoneLabel = "+" + dial + " " + groupDigits(number),
             busy = busy,
             onWhatsApp = { send() },
             onDismiss = { choosing = false }
@@ -414,9 +434,11 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
 
     if (picking) {
         CountryPickerSheet(
-            selected = country,
+            selected = country ?: DefaultCountry,
             onPick = {
                 countryIso = it.iso
+                dial = it.dial
+                editingDial = false
                 picking = false
             },
             onDismiss = { picking = false }
@@ -429,7 +451,16 @@ private fun persianDigits(s: String) =
 
 /** کادر شماره: پرچم و «+کد» سمت چپ و شماره بعد از آن؛ ورودی از کیبورد داخل صفحه می‌آید. */
 @Composable
-private fun PhoneField(country: Country, number: String, enabled: Boolean, onPickCountry: () -> Unit) {
+private fun PhoneField(
+    country: Country?,
+    dial: String,
+    editingDial: Boolean,
+    onEditDial: () -> Unit,
+    onEditNumber: () -> Unit,
+    number: String,
+    enabled: Boolean,
+    onPickCountry: () -> Unit
+) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier = Modifier.fillMaxWidth().height(46.dp)
@@ -441,7 +472,9 @@ private fun PhoneField(country: Country, number: String, enabled: Boolean, onPic
                     .padding(start = 10.dp, end = 8.dp).height(46.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = country.flag, fontSize = 22.sp)
+                Box(Modifier.width(30.dp), contentAlignment = Alignment.Center) {
+                    Text(text = country?.flag.orEmpty(), fontSize = 22.sp)
+                }
                 Spacer(Modifier.width(10.dp))
                 Icon(
                     Icons.Outlined.KeyboardArrowDown,
@@ -451,29 +484,46 @@ private fun PhoneField(country: Country, number: String, enabled: Boolean, onPic
                 )
             }
             Box(Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.outlineVariant))
-            Text(
-                text = "+" + persianDigits(country.dial),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(start = 12.dp, end = 10.dp)
-            )
-            if (number.isNotEmpty()) {
+            Row(
+                modifier = Modifier.height(46.dp).clickable(enabled = enabled, onClick = onEditDial)
+                    .padding(start = 12.dp, end = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = persianDigits(groupDigits(number)),
+                    text = "+" + persianDigits(dial),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
+                if (editingDial) FieldCursor()
             }
-            Box(Modifier.width(2.dp).height(20.dp).background(MaterialTheme.colorScheme.primary))
-            if (number.isEmpty()) {
-                Text(
-                    text = "--- --- ---",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                )
+            Row(
+                modifier = Modifier.weight(1f).height(46.dp).clickable(enabled = enabled, onClick = onEditNumber)
+                    .padding(start = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (number.isNotEmpty()) {
+                    Text(
+                        text = persianDigits(groupDigits(number)),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                if (!editingDial) FieldCursor()
+                if (number.isEmpty() && country != null) {
+                    Text(
+                        text = "--- --- ---",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun FieldCursor() {
+    Box(Modifier.width(2.dp).height(20.dp).background(MaterialTheme.colorScheme.primary))
 }
 
 private val PadLetters = listOf("+", "", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ")
