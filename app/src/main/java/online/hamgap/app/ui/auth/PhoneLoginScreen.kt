@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -594,7 +595,8 @@ private fun CountryPickerSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+        // ارتفاع ثابت: با دستگیره‌ی بالا حدود سه‌چهارم صفحه، و لیست داخل آن اسکرول می‌شود.
+        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.70f).navigationBarsPadding().imePadding()) {
             Text(
                 text = stringResource(R.string.pick_country),
                 style = MaterialTheme.typography.titleLarge,
