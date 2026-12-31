@@ -1,6 +1,9 @@
 package online.hamgap.app.ui.auth
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -147,11 +150,12 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // بالای صفحه خالی می‌ماند تا لوگو و متن‌ها وسط بالا بنشینند.
-            Spacer(Modifier.weight(0.9f))
+            Spacer(Modifier.weight(0.5f))
+            Spacer(Modifier.height(40.dp))
             // لوگوی بدون پس‌زمینه؛ در تم روشن با آبی اصلی برند، در تم تیره با رنگ تأکید
             // تا روی زمینه‌ی تیره گم نشود.
             val darkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -160,7 +164,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                 contentDescription = null,
                 colorFilter = if (darkSurface) ColorFilter.tint(MaterialTheme.colorScheme.primary) else null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(110.dp)
+                modifier = Modifier.size(64.dp)
             )
             Spacer(Modifier.height(24.dp))
             Text(
@@ -217,17 +221,12 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
             Spacer(Modifier.weight(1f))
 
             if (!codeStep) {
-                PhoneField(
+                Box(Modifier.padding(horizontal = 16.dp)) { PhoneField(
                     country = country,
                     number = number,
                     enabled = !busy,
                     onPickCountry = { picking = true },
-                    onNumber = {
-                        number = it
-                        localError = null
-                    },
-                    onDone = { if (number.isNotBlank()) askChannel() }
-                )
+                ) }
             } else {
                 OtpBoxes(
                     code = code,
@@ -254,17 +253,21 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(23.dp))
 
             if (!codeStep) {
                 Button(
                     onClick = { askChannel() },
                     enabled = number.length >= 6 && !busy,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        disabledContainerColor = if (darkSurface) Color(0xFF2A344A) else Color(0xFFD8D9DE),
+                        disabledContentColor = Color.White
+                    ),
                     modifier = Modifier
+                        .padding(horizontal = 16.dp)
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(46.dp)
                 ) {
                     if (busy) {
                         CircularProgressIndicator(
@@ -279,7 +282,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                         )
                     }
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(18.dp))
                 // مثل سروش+: «حریم خصوصی» و «قوانین هم‌گپ» آبی‌اند و متن وسط‌چین و دو‌خطی است.
                 val linkBlue = if (darkSurface) Color(0xFF7DB4FF) else Color(0xFF1A6FE8)
                 val termsBefore = stringResource(R.string.phone_terms_before)
@@ -335,7 +338,22 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                 }
             }
 
-            Spacer(Modifier.weight(if (codeStep) 2.4f else 1.2f))
+            if (codeStep) {
+                Spacer(Modifier.weight(2.4f))
+            } else {
+                Spacer(Modifier.weight(0.45f))
+                NumberPad(
+                    enabled = !busy,
+                    onDigit = { d ->
+                        // صفر اول پذیرفته نمی‌شود.
+                        if (number.length < 14 && !(number.isEmpty() && d == 0)) number += d.toString()
+                        localError = null
+                    },
+                    onDelete = { number = number.dropLast(1); localError = null },
+                    onClear = { number = ""; localError = null }
+                )
+                Spacer(Modifier.height(10.dp))
+            }
         }
     }
 
@@ -372,90 +390,115 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
     }
 }
 
-/**
- * کادر شماره: پرچم و فلش لیست و «+کد» سمت چپ، شماره سمت راستِ آن. کل کادر چپ‌به‌راست
- * چیده می‌شود تا هم‌شکل نمونه باشد، حتی وقتی بقیه‌ی صفحه راست‌به‌چپ است.
- */
-@Composable
-private fun PhoneField(
-    country: Country,
-    number: String,
-    enabled: Boolean,
-    onPickCountry: () -> Unit,
-    onNumber: (String) -> Unit,
-    onDone: () -> Unit
-) {
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+private fun persianDigits(s: String) =
+    s.map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
 
+/** کادر شماره: پرچم و «+کد» سمت چپ و شماره بعد از آن؛ ورودی از کیبورد داخل صفحه می‌آید. */
+@Composable
+private fun PhoneField(country: Country, number: String, enabled: Boolean, onPickCountry: () -> Unit) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(FieldBg),
+            modifier = Modifier.fillMaxWidth().height(46.dp)
+                .clip(RoundedCornerShape(12.dp)).background(FieldBg),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier
-                    .clickable(enabled = enabled, onClick = onPickCountry)
-                    .padding(start = 14.dp, end = 8.dp)
-                    .height(58.dp),
+                modifier = Modifier.clickable(enabled = enabled, onClick = onPickCountry)
+                    .padding(start = 10.dp, end = 8.dp).height(46.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = country.flag, fontSize = 24.sp)
-                Spacer(Modifier.width(4.dp))
+                Text(text = country.flag, fontSize = 22.sp)
+                Spacer(Modifier.width(10.dp))
                 Icon(
                     Icons.Outlined.KeyboardArrowDown,
                     contentDescription = stringResource(R.string.country_code),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp)
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(20.dp)
                 )
             }
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(26.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            )
+            Box(Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.outlineVariant))
             Text(
-                text = "+" + country.dial,
+                text = "+" + persianDigits(country.dial),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(start = 14.dp, end = 10.dp)
+                modifier = Modifier.padding(start = 12.dp, end = 10.dp)
             )
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (number.isEmpty()) {
-                    Text(
-                        text = "--- --- ---",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                    )
-                }
-                BasicTextField(
-                    value = number,
-                    onValueChange = { typed ->
-                        // صفر اول را همان‌جا می‌اندازیم، مثل «بدون صفر اول» در نسخه‌ی قبل.
-                        val digits = typed.filter { it in '0'..'9' }.take(14)
-                        onNumber(if (digits.startsWith("0")) digits.trimStart('0') else digits)
-                    },
-                    enabled = enabled,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.titleMedium.copy(
-                        color = MaterialTheme.colorScheme.onBackground
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Phone,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { onDone() }),
-                    visualTransformation = PhoneGroupTransformation,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
+            if (number.isNotEmpty()) {
+                Text(
+                    text = persianDigits(groupDigits(number)),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
+            }
+            Box(Modifier.width(2.dp).height(20.dp).background(MaterialTheme.colorScheme.primary))
+            if (number.isEmpty()) {
+                Text(
+                    text = "--- --- ---",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                )
+            }
+        }
+    }
+}
+
+private val PadLetters = listOf("+", "", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ")
+
+/** کیبورد اعداد داخل صفحه؛ چهار گوشه‌ی بیرونی گردتر است. با نگه‌داشتن پاک‌کن، همه پاک می‌شود. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NumberPad(enabled: Boolean, onDigit: (Int) -> Unit, onDelete: () -> Unit, onClear: () -> Unit) {
+    val rows = listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9), listOf(null, 0, -1))
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            rows.forEachIndexed { r, row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEachIndexed { c, key ->
+                        if (key == null) {
+                            Spacer(Modifier.weight(1f))
+                        } else {
+                            val big = 22.dp
+                            val small = 12.dp
+                            val shape = RoundedCornerShape(
+                                topStart = if (r == 0 && c == 0) big else small,
+                                topEnd = if (r == 0 && c == 2) big else small,
+                                bottomEnd = if (r == 3 && c == 2) big else small,
+                                bottomStart = small
+                            )
+                            Row(
+                                modifier = Modifier.weight(1f).height(44.dp).clip(shape).background(FieldBg)
+                                    .combinedClickable(
+                                        enabled = enabled,
+                                        onClick = { if (key < 0) onDelete() else onDigit(key) },
+                                        onLongClick = if (key < 0) onClear else null
+                                    ),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (key < 0) {
+                                    Icon(
+                                        Icons.AutoMirrored.Outlined.Backspace,
+                                        contentDescription = "پاک کردن",
+                                        tint = MaterialTheme.colorScheme.onBackground
+                                    )
+                                } else {
+                                    Text(
+                                        text = persianDigits(key.toString()),
+                                        fontSize = 22.sp,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                    Text(
+                                        text = PadLetters[key],
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                        modifier = Modifier.width(44.dp),
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
