@@ -22,7 +22,11 @@ private val LightColors = lightColorScheme(
     primaryContainer = Color(0xFFDCE6FF),
     onPrimaryContainer = Color(0xFF0A1F52),
     secondary = Color(0xFF5A87F0),
-    background = Color(0xFFF7F9FE),
+    background = Color(0xFFFFFFFF),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFFFFFFF),
     onBackground = Color(0xFF10141D),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF10141D),
@@ -60,8 +64,8 @@ data class ChatColors(
 )
 
 private val LightChat = ChatColors(
-    background = Color(0xFFE8EDF9),
-    bubbleOther = Color(0xFFFFFFFF),
+    background = Color(0xFFFFFFFF),
+    bubbleOther = Color(0xFFF1F2F5),
     onBubbleOther = Color(0xFF10141D),
     bubbleMineStart = Color(0xFF3069EC),
     bubbleMineEnd = Color(0xFF2A5FD9),
