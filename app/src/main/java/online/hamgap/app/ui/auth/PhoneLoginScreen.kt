@@ -151,7 +151,10 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
         viewModel.verify(entered)
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    // تم روشن: سفید خالص؛ تم تیره همان رنگ تیره می‌ماند.
+    val pageColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f)
+        MaterialTheme.colorScheme.background else Color.White
+    Surface(modifier = Modifier.fillMaxSize(), color = pageColor) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
