@@ -8,7 +8,7 @@
     <!-- ورود و ثبت‌نام با شماره موبایل -->
     <string name="country_code">کد کشور</string>
     <string name="phone_title">شماره تلفن خود را وارد کنید</string>
-    <string name="phone_subtitle">لطفا پس از بررسی کد کشور، شماره تلفن خود را وارد کنید.</string>
+    <string name="phone_subtitle">لطفا پس از بررسی کد کشور، شماره تلفن خود را وارد\nکنید.</string>
     <string name="next">بعدی</string>
     <string name="status_connecting">در حال اتصال...</string>
     <string name="status_updating">در حال به‌روزرسانی...</string>

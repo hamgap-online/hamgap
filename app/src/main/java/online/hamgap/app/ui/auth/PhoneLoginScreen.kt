@@ -171,7 +171,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                 text = stringResource(
                     if (codeStep) R.string.otp_title else R.string.phone_title
                 ),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 17.sp),
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center
             )
@@ -211,10 +211,10 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                 // مثل سروش+: وسط‌چین، با فاصله‌ی کنار و فاصله‌ی خط بیشتر تا متن دو‌خطی و آرام بنشیند.
                 Text(
                     text = stringResource(R.string.phone_subtitle),
-                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 28.sp),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 22.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
