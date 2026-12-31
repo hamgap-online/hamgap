@@ -73,6 +73,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -311,11 +314,11 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                     // فاصله‌ها در کد‌اند چون اندروید فاصله‌ی اول و آخر متن‌های strings.xml را حذف می‌کند.
                     append(termsBefore)
                     append(' ')
-                    withStyle(SpanStyle(color = linkBlue)) { append(termsPrivacy) }
+                    withLink(LinkAnnotation.Url("https://hamgap.online/privacy-policy", TextLinkStyles(SpanStyle(color = linkBlue)))) { append(termsPrivacy) }
                     append(' ')
                     append(termsAnd)
                     append(' ')
-                    withStyle(SpanStyle(color = linkBlue)) { append(termsRules) }
+                    withLink(LinkAnnotation.Url("https://hamgap.online/terms", TextLinkStyles(SpanStyle(color = linkBlue)))) { append(termsRules) }
                     append(' ')
                     append(termsAfter)
                 }
