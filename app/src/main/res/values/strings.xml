@@ -270,7 +270,6 @@
     <string name="call_not_ready">تماس صوتی هنوز فعال نشده</string>
     <string name="video_not_ready">تماس ویدیویی هنوز فعال نشده</string>
     <string name="username_copied">نام کاربری کپی شد</string>
-    <string name="qr_hint">این کد را با دوربین هر گوشی اسکن کن تا پروفایل به دفترچه تلفن اضافه شود.</string>
     <!-- به‌روزرسانی داخلی -->
     <string name="update_title">به‌روزرسانی</string>
     <string name="update_available">نسخه‌ی جدید موجود است</string>

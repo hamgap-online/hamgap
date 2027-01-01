@@ -229,14 +229,6 @@ fun ProfileQrDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = stringResource(R.string.qr_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-
                 Spacer(Modifier.height(6.dp))
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.close))
