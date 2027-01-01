@@ -1,5 +1,6 @@
 package online.hamgap.app.ui
 
+import online.hamgap.app.data.Errors
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -349,7 +350,7 @@ private fun MainNav(uid: String) {
                                     navController.navigate(Routes.chat(id, member.uid))
                                 }.onFailure {
                                     snackbarHostState.showSnackbar(
-                                        online.hamgap.app.data.Errors.friendly(it, "باز نشد")
+                                        Errors.friendly(it, "باز نشد")
                                     )
                                 }
                             }

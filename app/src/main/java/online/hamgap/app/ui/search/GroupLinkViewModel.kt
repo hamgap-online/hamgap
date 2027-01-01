@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.search
 
+import online.hamgap.app.data.Errors
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -106,7 +107,7 @@ class GroupLinkViewModel : ViewModel() {
                 },
                 onFailure = {
                     _busy.value = false
-                    _message.value = online.hamgap.app.data.Errors.friendly(it, "ساخت گروه شکست خورد")
+                    _message.value = Errors.friendly(it, "ساخت گروه شکست خورد")
                 }
             )
         }

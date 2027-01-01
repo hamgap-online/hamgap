@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.call
 
+import online.hamgap.app.data.Errors
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -100,7 +101,7 @@ object CallController {
         scope.launch {
             val result = repository.invite(chatId, peerUid, peerName, myName)
             val invite = result.getOrElse {
-                notice = online.hamgap.app.data.Errors.friendly(it, "تماس ممکن نشد")
+                notice = Errors.friendly(it, "تماس ممکن نشد")
                 return@launch
             }
             connectedAt = 0L

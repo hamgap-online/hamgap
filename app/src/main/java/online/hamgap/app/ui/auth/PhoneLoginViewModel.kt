@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.auth
 
+import online.hamgap.app.data.Errors
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -107,7 +108,7 @@ class PhoneLoginViewModel : ViewModel() {
                     _info.value = "کد را در واتساپ فرستادیم"
                     startWait(60)
                 },
-                onFailure = { _error.value = online.hamgap.app.data.Errors.friendly(it) }
+                onFailure = { _error.value = Errors.friendly(it) }
             )
         }
     }
@@ -132,14 +133,14 @@ class PhoneLoginViewModel : ViewModel() {
             if (checked.isFailure) {
                 _busy.value = false
                 val problem = checked.exceptionOrNull()
-                _error.value = online.hamgap.app.data.Errors.friendly(problem, "کد تأیید نشد")
+                _error.value = Errors.friendly(problem, "کد تأیید نشد")
                 if (problem is OtpApi.WrongCodeException) _codeRejected.value += 1
                 return@launch
             }
             val signedIn = authRepository.signInWithPhone(phone)
             if (signedIn.isFailure) {
                 _busy.value = false
-                _error.value = online.hamgap.app.data.Errors.friendly(signedIn.exceptionOrNull(), online.hamgap.app.data.Errors.LOGIN)
+                _error.value = Errors.friendly(signedIn.exceptionOrNull(), Errors.LOGIN)
                 return@launch
             }
             // Kept busy on purpose: the gate swaps this page for the next one.

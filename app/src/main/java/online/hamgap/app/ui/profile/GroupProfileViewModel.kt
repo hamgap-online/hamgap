@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.profile
 
+import online.hamgap.app.data.Errors
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -51,7 +52,7 @@ class GroupProfileViewModel(private val chatId: String) : ViewModel() {
                 onSuccess = { _left.value = true },
                 onFailure = {
                     _leaving.value = false
-                    _message.value = online.hamgap.app.data.Errors.friendly(it, "ترک گروه نشد، دوباره تلاش کن")
+                    _message.value = Errors.friendly(it, "ترک گروه نشد، دوباره تلاش کن")
                 }
             )
         }

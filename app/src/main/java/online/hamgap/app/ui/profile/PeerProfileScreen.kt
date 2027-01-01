@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.profile
 
+import online.hamgap.app.data.Errors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -109,7 +110,7 @@ fun PeerProfileScreen(
             scope.launch {
                 val chatId = ServiceLocator.chatRepository.openDirectChat(target)
                     .getOrElse {
-                        snackbar.showSnackbar(online.hamgap.app.data.Errors.friendly(it, callFailed))
+                        snackbar.showSnackbar(Errors.friendly(it, callFailed))
                         return@launch
                     }
                 CallController.call(

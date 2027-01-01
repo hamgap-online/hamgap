@@ -269,14 +269,14 @@ class ChatViewModel(
                         val fatal = block { fraction -> setProgress(localId, fraction) }
                         if (fatal != null) {
                             permanent = true
-                            _error.value = online.hamgap.app.data.Errors.clean(fatal)
+                            _error.value = Errors.clean(fatal)
                         } else {
                             sent = true
                         }
                         break
                     } catch (failure: NetworkFailure) {
                         if (attempt >= AUTO_RETRIES) {
-                            _error.value = online.hamgap.app.data.Errors.friendly(failure)
+                            _error.value = Errors.friendly(failure)
                             break
                         }
                         attempt++
@@ -371,7 +371,7 @@ class ChatViewModel(
         enqueue(localId) {
             val file = withContext(Dispatchers.IO) { FilePicker.read(context, uri) }
                 .getOrElse {
-                    _error.value = online.hamgap.app.data.Errors.friendly(it, FilePicker.READ_FAILED)
+                    _error.value = Errors.friendly(it, FilePicker.READ_FAILED)
                     return@enqueue null
                 }
             save(
@@ -401,7 +401,7 @@ class ChatViewModel(
         enqueue(localId) {
             val file = withContext(Dispatchers.IO) { FilePicker.read(context, uri) }
                 .getOrElse {
-                    _error.value = online.hamgap.app.data.Errors.friendly(it, FilePicker.READ_FAILED)
+                    _error.value = Errors.friendly(it, FilePicker.READ_FAILED)
                     return@enqueue null
                 }
             save(
@@ -642,7 +642,7 @@ class ChatViewModel(
 private fun Result<Unit>.fatalMessage(): String? {
     val failure = exceptionOrNull() ?: return null
     if (failure is NetworkFailure) throw failure
-    return online.hamgap.app.data.Errors.friendly(failure, Errors.firestore(failure))
+    return Errors.friendly(failure, Errors.firestore(failure))
 }
 
 /** پیشوند شناسه‌ی کارت‌های موقت؛ این‌ها هنوز روی سرور نیستند. */

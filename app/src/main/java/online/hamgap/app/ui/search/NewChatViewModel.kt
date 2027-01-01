@@ -107,7 +107,7 @@ class NewChatViewModel : ViewModel() {
             _opening.value = true
             chatRepository.openDirectChat(peer).fold(
                 onSuccess = { chatId -> _openedChat.value = chatId to peer.uid },
-                onFailure = { _error.value = online.hamgap.app.data.Errors.friendly(it, Errors.firestore(it)) }
+                onFailure = { _error.value = Errors.friendly(it, Errors.firestore(it)) }
             )
             _opening.value = false
         }
