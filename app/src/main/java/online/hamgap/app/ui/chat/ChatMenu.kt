@@ -1,5 +1,10 @@
 package online.hamgap.app.ui.chat
 
+import online.hamgap.app.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.Image
 import online.hamgap.app.ui.theme.AppIcons
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -150,7 +155,18 @@ fun ChatSearchBar(
 
 @Composable
 fun ChatWallpaper(value: String) {
-    if (value.isBlank()) return
+    if (value.isBlank()) {
+        // پیش‌فرض: طرح آبی «هم‌گپ»؛ در تم تیره همان زمینه‌ی ساده می‌ماند.
+        if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+            Image(
+                painter = painterResource(R.drawable.chat_wallpaper_default),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        return
+    }
     if (value.startsWith("color:")) {
         val color = wallpaperColors.getOrNull(value.removePrefix("color:").toIntOrNull() ?: -1) ?: return
         Box(Modifier.fillMaxSize().background(color))
