@@ -65,7 +65,7 @@ data class ChatColors(
 
 private val LightChat = ChatColors(
     background = Color(0xFFFFFFFF),
-    bubbleOther = Color(0xFFF1F2F5),
+    bubbleOther = Color(0xFFFFFFFF),
     onBubbleOther = Color(0xFF10141D),
     bubbleMineStart = Color(0xFF3069EC),
     bubbleMineEnd = Color(0xFF2A5FD9),
