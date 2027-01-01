@@ -324,8 +324,8 @@ fun MessageComposer(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 2.dp, vertical = 2.dp),
-                            // آیکن ایموجی و پیوست دقیقاً وسط ارتفاع فیلد می‌نشینند.
-                            verticalAlignment = Alignment.CenterVertically
+                            // متن که چندخطی شود، آیکن ایموجی و پیوست پایین کنار خط آخر می‌مانند.
+                            verticalAlignment = Alignment.Bottom
                         ) {
                             ComposerIcon(
                                 icon = AppIcons.Mood,
@@ -458,16 +458,7 @@ private fun ComposerField(
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester)
-                .onFocusChanged { if (it.isFocused) onFocus() }
-                .onPreviewKeyEvent { event ->
-                    val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
-                    if (enter && event.type == KeyEventType.KeyDown && !event.isShiftPressed) {
-                        onSubmit()
-                        true
-                    } else {
-                        false
-                    }
-                },
+                .onFocusChanged { if (it.isFocused) onFocus() },
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 color = colors.onSurface,
                 textDirection = TextDirection.Content
@@ -484,6 +475,7 @@ private fun ComposerField(
 private fun ComposerIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
+            .padding(bottom = 2.dp)
             .size(44.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick),
