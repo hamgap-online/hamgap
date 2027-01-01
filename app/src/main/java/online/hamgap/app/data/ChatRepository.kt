@@ -236,7 +236,7 @@ class ChatRepository(
         val chatId = createGroup(name, others).getOrThrow()
         val linkResult = if (isPublic) setGroupHandle(chatId, publicHandle)
         else createInviteLink(chatId, presetCode = inviteCode).map { }
-        CreatedGroup(chatId, online.hamgap.app.data.Errors.friendly(linkResult.exceptionOrNull(), linkResult.exceptionOrNull)()?.let { "لینک ساخته نشد" })
+        CreatedGroup(chatId, linkResult.exceptionOrNull()?.let { Errors.friendly(it, "لینک ساخته نشد") })
     }
 
     data class CreatedGroup(val chatId: String, val linkError: String?)
