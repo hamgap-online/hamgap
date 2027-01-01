@@ -864,7 +864,7 @@ private fun MessageBubble(
 
     // Corners next to the screen edge get small while messages are grouped; only the last
     // message of a group has the "tail".
-    val near = 18.dp
+    val near = 16.dp
     val tight = 5.dp
     val topNear = if (row.firstInGroup) near else tight
     val bottomNear = tight
@@ -892,7 +892,7 @@ private fun MessageBubble(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = if (row.firstInGroup) 8.dp else 2.dp),
+            .padding(top = if (row.firstInGroup) 6.dp else 2.dp),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
     ) {
         if (message.isImage) {
@@ -909,7 +909,7 @@ private fun MessageBubble(
                     modifier = bubbleModifier
                         .widthIn(max = 300.dp)
                         .combinedClickable(onClick = {}, onLongClick = { onLongPress(row) })
-                        .padding(start = 12.dp, end = 12.dp, top = 7.dp, bottom = 5.dp)
+                        .padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 4.dp)
                 ) {
                     if (!senderName.isNullOrBlank()) {
                         Text(
@@ -920,29 +920,74 @@ private fun MessageBubble(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
+                    TextWithMeta(
                         text = message.text,
                         style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
                             textDirection = TextDirection.Content
                         ),
                         color = textColor
-                    )
-                    Row(
-                        modifier = Modifier.align(Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = message.createdAt.formatMessageTime(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = metaColor
-                        )
-                        if (mine) {
-                            Spacer(Modifier.width(4.dp))
-                            StatusIcon(row.status, metaColor, colors.tickSeen)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = message.createdAt.formatMessageTime(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = metaColor
+                            )
+                            if (mine) {
+                                Spacer(Modifier.width(3.dp))
+                                StatusIcon(row.status, metaColor, colors.tickSeen)
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/** مثل تلگرام: ساعت کنار آخرین خط می‌نشیند و فقط وقتی جا نباشد به خط بعد می‌رود. */
+@Composable
+private fun TextWithMeta(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    color: Color,
+    meta: @Composable () -> Unit
+) {
+    // در همان مرحله‌ی اندازه‌گیریِ متن پر می‌شود و بلافاصله خوانده می‌شود.
+    val holder = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
+    androidx.compose.ui.layout.Layout(
+        content = {
+            Text(text = text, style = style, color = color, onTextLayout = { holder[0] = it })
+            meta()
+        }
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val info = measurables[1].measure(loose)
+        val body = measurables[0].measure(loose)
+        val need = info.width + 8.dp.roundToPx()
+        val result = holder[0]
+        val lines = result?.lineCount ?: 1
+        val last = lines - 1
+        val rtl = result != null && result.getParagraphDirection(result.getLineStart(last)) ==
+            androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
+        var width = maxOf(body.width, info.width, constraints.minWidth)
+        var height = body.height
+        var metaX: Int? = null
+        if (lines == 1 && body.width + need <= constraints.maxWidth) {
+            width = maxOf(body.width + need, constraints.minWidth)
+        } else if (result != null && !rtl && result.getLineRight(last) + need <= constraints.maxWidth) {
+            width = maxOf(width, (result.getLineRight(last) + need).toInt())
+        } else if (result != null && rtl && lines > 1 && result.getLineLeft(last) >= need) {
+            metaX = 0
+        } else {
+            height += info.height
+        }
+        layout(width, height) {
+            // مختصات فیزیکی: جای متن و ساعت به جهت زبان برنامه وابسته نیست.
+            body.place(if (rtl && lines > 1) width - body.width else 0, 0)
+            info.place(metaX ?: (width - info.width), height - info.height)
         }
     }
 }
@@ -987,7 +1032,7 @@ private fun CallLogRow(row: MsgRow, shape: RoundedCornerShape, onCallBack: () ->
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = if (row.firstInGroup) 8.dp else 2.dp),
+            .padding(top = if (row.firstInGroup) 6.dp else 2.dp),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
     ) {
         Column(
@@ -996,7 +1041,7 @@ private fun CallLogRow(row: MsgRow, shape: RoundedCornerShape, onCallBack: () ->
                 .clip(shape)
                 .then(background)
                 .clickable(enabled = !answered, onClick = onCallBack)
-                .padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 5.dp)
+                .padding(start = 8.dp, end = 10.dp, top = 5.dp, bottom = 4.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -1288,7 +1333,7 @@ private fun VoiceBubble(
             .then(background)
             // نگه‌داشتن انگشت روی کارت ویس، همان منوی پیام را باز می‌کند.
             .combinedClickable(onClick = {}, onLongClick = onLongPress)
-            .padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 5.dp)
+            .padding(start = 8.dp, end = 10.dp, top = 5.dp, bottom = 4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
