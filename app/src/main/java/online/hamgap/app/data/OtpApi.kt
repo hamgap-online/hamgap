@@ -71,14 +71,14 @@ object OtpApi {
         val retryAfter = answer.optInt("retryAfter", 0)
         if (status == 429 && retryAfter > 0) return "کمی صبر کن؛ $retryAfter ثانیه دیگر دوباره تلاش کن"
         if (status == 401 || status == 403) {
-            return "سرویس کد کلید را نپذیرفت. کمی بعد دوباره تلاش کن؛ اگر ادامه داشت به پشتیبانی بگو."
+            return Errors.SERVER
         }
         val text = answer.optString("error").trim()
         return when {
-            text.isNotEmpty() -> text
-            status == 0 -> NO_CONNECTION
-            status >= 500 -> "سرور کد در دسترس نیست، کمی بعد دوباره تلاش کن"
-            else -> "خطای سرور (کد $status)"
+            status >= 500 -> Errors.SERVER
+            text.isNotEmpty() -> Errors.clean(text)
+            status == 0 -> Errors.OFFLINE
+            else -> Errors.UNKNOWN
         }
     }
 
@@ -132,7 +132,7 @@ object OtpApi {
                 setRequestProperty("x-api-key", config.apiKey)
             }
         } catch (error: IOException) {
-            throw IllegalStateException(NO_CONNECTION)
+            throw IllegalStateException(Errors.OFFLINE)
         }
         try {
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
@@ -141,7 +141,7 @@ object OtpApi {
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             runCatching { JSONObject(text) }.getOrElse { JSONObject() }.put(STATUS, status)
         } catch (error: IOException) {
-            throw IllegalStateException(NO_CONNECTION)
+            throw IllegalStateException(Errors.OFFLINE)
         } finally {
             connection.disconnect()
         }

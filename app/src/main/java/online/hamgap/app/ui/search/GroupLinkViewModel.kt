@@ -106,7 +106,7 @@ class GroupLinkViewModel : ViewModel() {
                 },
                 onFailure = {
                     _busy.value = false
-                    _message.value = it.message?.takeIf { m -> m.isNotBlank() } ?: "ساخت گروه شکست خورد"
+                    _message.value = online.hamgap.app.data.Errors.friendly(it, "ساخت گروه شکست خورد")
                 }
             )
         }

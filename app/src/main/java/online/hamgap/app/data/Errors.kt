@@ -1,41 +1,53 @@
 package online.hamgap.app.data
 
+import android.util.Log
+import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.firestore.FirebaseFirestoreException
+import java.io.IOException
 
-/** Turns Firebase failures into something a Persian speaking user can act on. */
+/**
+ * تنها جای ساختن پیام خطا برای کاربر. هیچ متن فنی به صفحه نمی‌رسد؛ جزئیات فقط در Logcat می‌ماند.
+ */
 object Errors {
 
-    fun firestore(error: Throwable?): String {
-        val code = (error as? FirebaseFirestoreException)?.code
-        return when (code) {
-            FirebaseFirestoreException.Code.PERMISSION_DENIED ->
-                "دسترسی به پایگاه داده رد شد. قوانین Firestore را به‌روزرسانی کن."
-            FirebaseFirestoreException.Code.UNAVAILABLE ->
-                "اتصال به سرور برقرار نشد. اینترنت را بررسی کن."
-            FirebaseFirestoreException.Code.FAILED_PRECONDITION ->
-                "این درخواست به تنظیمات اضافه در Firestore نیاز دارد."
-            FirebaseFirestoreException.Code.NOT_FOUND ->
-                "این گفت‌وگو پیدا نشد."
-            else -> error?.localizedMessage ?: "خطای ناشناخته"
+    const val GENERIC = "متأسفانه مشکلی پیش آمد. لطفاً دوباره تلاش کنید."
+    const val OFFLINE = "اتصال اینترنت خود را بررسی کنید."
+    const val LOGIN = "ورود انجام نشد. لطفاً دوباره تلاش کنید."
+    const val SERVER = "سرویس موقتاً در دسترس نیست. کمی بعد تلاش کنید."
+    const val UNKNOWN = "درخواست شما انجام نشد. لطفاً دوباره تلاش کنید."
+
+    private const val MAX_LENGTH = 80
+    private val latin = Regex("[A-Za-z_{}<>]")
+    private val persian = Regex("[\\u0600-\\u06FF]")
+
+    /** فقط متن کوتاهِ فارسی و بدون جزئیات فنی را نگه می‌دارد؛ وگرنه [fallback]. */
+    fun clean(message: String?, fallback: String = UNKNOWN): String {
+        val text = message?.trim().orEmpty()
+        val safe = text.length in 1..MAX_LENGTH && '\n' !in text &&
+            persian.containsMatchIn(text) && !latin.containsMatchIn(text) && "فایربیس" !in text
+        return if (safe) text else fallback
+    }
+
+    fun friendly(error: Throwable?, fallback: String = UNKNOWN): String {
+        if (error == null) return fallback
+        Log.w("Hamgap", "error shown to user", error)
+        return when (error) {
+            is FirebaseNetworkException, is IOException -> OFFLINE
+            is FirebaseFirestoreException -> when (error.code) {
+                FirebaseFirestoreException.Code.UNAVAILABLE,
+                FirebaseFirestoreException.Code.DEADLINE_EXCEEDED -> OFFLINE
+                FirebaseFirestoreException.Code.INTERNAL,
+                FirebaseFirestoreException.Code.RESOURCE_EXHAUSTED -> SERVER
+                else -> fallback
+            }
+            is FirebaseAuthException ->
+                if (error.errorCode == "ERROR_NETWORK_REQUEST_FAILED") OFFLINE else LOGIN
+            else -> clean(error.message, fallback)
         }
     }
 
-    fun auth(error: Throwable?): String {
-        val code = (error as? FirebaseAuthException)?.errorCode
-            ?: return error?.localizedMessage ?: "خطای ناشناخته"
-        return when (code) {
-            // پیام‌ها عمداً از ایمیل و رمز حرف نمی‌زنند: کاربر فقط شماره می‌بیند و پشت
-            // صحنه شماره به یک نشانی خصوصی تبدیل می‌شود.
-            "ERROR_INVALID_EMAIL", "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL" ->
-                "ورود با این شماره ممکن نشد، دوباره تلاش کن"
-            "ERROR_EMAIL_ALREADY_IN_USE" -> "این شماره قبلاً با رمز دیگری ثبت شده است"
-            "ERROR_WEAK_PASSWORD" -> "ورود با این شماره ممکن نشد، دوباره تلاش کن"
-            "ERROR_USER_NOT_FOUND" -> "حسابی با این شماره پیدا نشد"
-            "ERROR_NETWORK_REQUEST_FAILED" -> "اتصال اینترنت برقرار نیست"
-            "ERROR_TOO_MANY_REQUESTS" -> "تلاش زیاد بود، کمی بعد دوباره امتحان کن"
-            "ERROR_OPERATION_NOT_ALLOWED" -> "ورود با شماره در فایربیس فعال نیست"
-            else -> error?.localizedMessage ?: "خطای ناشناخته"
-        }
-    }
+    fun firestore(error: Throwable?): String = friendly(error, UNKNOWN)
+
+    fun auth(error: Throwable?): String = friendly(error, LOGIN)
 }

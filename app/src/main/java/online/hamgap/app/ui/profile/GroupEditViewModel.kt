@@ -136,7 +136,7 @@ class GroupEditViewModel(private val chatId: String) : ViewModel() {
                 val uploaded = withContext(Dispatchers.IO) {
                     DriveUploader.upload(image.bytes, fileName, "image/jpeg")
                 }.getOrElse {
-                    _message.value = it.message ?: ERROR_GENERIC
+                    _message.value = online.hamgap.app.data.Errors.friendly(it, ERROR_GENERIC)
                     return@launch
                 }
                 _newPhoto.value = uploaded.imageUrl ?: uploaded.url
@@ -168,7 +168,7 @@ class GroupEditViewModel(private val chatId: String) : ViewModel() {
             if (wantedHandle != savedHandle) {
                 val failure = chatRepository.setGroupHandle(chatId, wantedHandle).exceptionOrNull()
                 if (failure != null) {
-                    _message.value = failure.message?.takeIf { m -> m.isNotBlank() } ?: ERROR_GENERIC
+                    _message.value = online.hamgap.app.data.Errors.friendly(failure, ERROR_GENERIC)
                     _saving.value = false
                     return@launch
                 }
@@ -182,7 +182,7 @@ class GroupEditViewModel(private val chatId: String) : ViewModel() {
                 photoUrl = _newPhoto.value
             ).fold(
                 onSuccess = { _done.value = true },
-                onFailure = { _message.value = it.message?.takeIf { m -> m.isNotBlank() } ?: ERROR_GENERIC }
+                onFailure = { _message.value = online.hamgap.app.data.Errors.friendly(it, ERROR_GENERIC) }
             )
             _saving.value = false
         }
@@ -192,7 +192,7 @@ class GroupEditViewModel(private val chatId: String) : ViewModel() {
         viewModelScope.launch {
             chatRepository.deleteGroup(chatId).fold(
                 onSuccess = { _closed.value = true },
-                onFailure = { _message.value = it.message?.takeIf { m -> m.isNotBlank() } ?: ERROR_GENERIC }
+                onFailure = { _message.value = online.hamgap.app.data.Errors.friendly(it, ERROR_GENERIC) }
             )
         }
     }

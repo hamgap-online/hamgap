@@ -109,7 +109,7 @@ fun PeerProfileScreen(
             scope.launch {
                 val chatId = ServiceLocator.chatRepository.openDirectChat(target)
                     .getOrElse {
-                        snackbar.showSnackbar(it.message ?: callFailed)
+                        snackbar.showSnackbar(online.hamgap.app.data.Errors.friendly(it, callFailed))
                         return@launch
                     }
                 CallController.call(

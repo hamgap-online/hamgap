@@ -51,7 +51,7 @@ class GroupProfileViewModel(private val chatId: String) : ViewModel() {
                 onSuccess = { _left.value = true },
                 onFailure = {
                     _leaving.value = false
-                    _message.value = it.message?.takeIf { m -> m.isNotBlank() } ?: "ترک گروه نشد، دوباره تلاش کن"
+                    _message.value = online.hamgap.app.data.Errors.friendly(it, "ترک گروه نشد، دوباره تلاش کن")
                 }
             )
         }

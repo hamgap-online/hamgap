@@ -100,7 +100,7 @@ object CallController {
         scope.launch {
             val result = repository.invite(chatId, peerUid, peerName, myName)
             val invite = result.getOrElse {
-                notice = it.message ?: "تماس ممکن نشد"
+                notice = online.hamgap.app.data.Errors.friendly(it, "تماس ممکن نشد")
                 return@launch
             }
             connectedAt = 0L

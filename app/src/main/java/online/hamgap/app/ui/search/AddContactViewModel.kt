@@ -84,7 +84,7 @@ class AddContactViewModel : ViewModel() {
             },
             onFailure = {
                 _state.value = State.Failed(
-                    it.message?.takeIf { m -> m.isNotBlank() } ?: Errors.firestore(it)
+                    online.hamgap.app.data.Errors.friendly(it, Errors.firestore(it))
                 )
             }
         )

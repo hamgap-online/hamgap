@@ -349,7 +349,7 @@ private fun MainNav(uid: String) {
                                     navController.navigate(Routes.chat(id, member.uid))
                                 }.onFailure {
                                     snackbarHostState.showSnackbar(
-                                        it.message?.takeIf { m -> m.isNotBlank() } ?: "باز نشد"
+                                        online.hamgap.app.data.Errors.friendly(it, "باز نشد")
                                     )
                                 }
                             }

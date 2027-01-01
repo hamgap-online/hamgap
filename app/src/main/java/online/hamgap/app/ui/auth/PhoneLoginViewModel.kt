@@ -107,7 +107,7 @@ class PhoneLoginViewModel : ViewModel() {
                     _info.value = "کد را در واتساپ فرستادیم"
                     startWait(60)
                 },
-                onFailure = { _error.value = it.message ?: "ارسال کد ناموفق بود" }
+                onFailure = { _error.value = online.hamgap.app.data.Errors.friendly(it, "ارسال کد ناموفق بود") }
             )
         }
     }
@@ -132,14 +132,14 @@ class PhoneLoginViewModel : ViewModel() {
             if (checked.isFailure) {
                 _busy.value = false
                 val problem = checked.exceptionOrNull()
-                _error.value = problem?.message ?: "کد تأیید نشد"
+                _error.value = online.hamgap.app.data.Errors.friendly(problem, "کد تأیید نشد")
                 if (problem is OtpApi.WrongCodeException) _codeRejected.value += 1
                 return@launch
             }
             val signedIn = authRepository.signInWithPhone(phone)
             if (signedIn.isFailure) {
                 _busy.value = false
-                _error.value = signedIn.exceptionOrNull()?.message ?: "ورود ناموفق بود"
+                _error.value = online.hamgap.app.data.Errors.friendly(signedIn.exceptionOrNull(), "ورود ناموفق بود")
                 return@launch
             }
             // Kept busy on purpose: the gate swaps this page for the next one.

@@ -73,7 +73,7 @@ class ProfileViewModel : ViewModel() {
                 authRepository.currentUid?.let { ServiceLocator.chatRepository.updateCachedName(it, name) }
                 onSaved()
             } else {
-                _error.value = result.exceptionOrNull()?.message ?: ERROR_GENERIC
+                _error.value = online.hamgap.app.data.Errors.friendly(result.exceptionOrNull(), ERROR_GENERIC)
             }
         }
     }
@@ -94,12 +94,12 @@ class ProfileViewModel : ViewModel() {
                 val uploaded = withContext(Dispatchers.IO) {
                     DriveUploader.upload(image.bytes, name, "image/jpeg")
                 }.getOrElse {
-                    _message.value = it.message ?: ERROR_GENERIC
+                    _message.value = online.hamgap.app.data.Errors.friendly(it, ERROR_GENERIC)
                     return@launch
                 }
                 val url = uploaded.imageUrl ?: uploaded.url
                 userRepository.setPhotoUrl(url)
-                    .onFailure { _message.value = it.message ?: ERROR_GENERIC }
+                    .onFailure { _message.value = online.hamgap.app.data.Errors.friendly(it, ERROR_GENERIC) }
             } finally {
                 _uploadingPhoto.value = false
             }
