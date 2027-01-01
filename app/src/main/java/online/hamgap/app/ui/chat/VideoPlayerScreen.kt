@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.chat
 
+import online.hamgap.app.ui.theme.AppIcons
 import android.net.Uri
 import android.view.ViewGroup
 import android.widget.MediaController
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -69,7 +69,7 @@ fun VideoPlayerScreen(url: String, onDismiss: () -> Unit) {
             modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                imageVector = AppIcons.ArrowForwardRtl,
                 contentDescription = null,
                 tint = Color.White
             )

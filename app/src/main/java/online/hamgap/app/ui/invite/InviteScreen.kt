@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.invite
 
+import online.hamgap.app.ui.theme.AppIcons
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,9 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.PersonSearch
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -77,7 +75,7 @@ fun InviteScreen(onBack: () -> Unit) {
             ) {
                 IconButton(onClick = onBack) {
                     Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        AppIcons.ArrowBackRtl,
                         contentDescription = stringResource(R.string.back)
                     )
                 }
@@ -97,7 +95,7 @@ fun InviteScreen(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    Icons.Outlined.Share,
+                    AppIcons.Share,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurface
                 )
@@ -122,7 +120,7 @@ fun InviteScreen(onBack: () -> Unit) {
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Outlined.PersonSearch,
+                        AppIcons.PersonSearch,
                         contentDescription = null,
                         modifier = Modifier.size(44.dp),
                         tint = MaterialTheme.colorScheme.primary

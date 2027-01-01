@@ -1,13 +1,12 @@
 package online.hamgap.app.ui.auth
 
+import online.hamgap.app.ui.theme.AppIcons
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,10 +33,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CallMade
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -178,7 +173,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                         enabled = !busy,
                         modifier = Modifier.align(Alignment.CenterStart)
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "بازگشت")
+                        Icon(AppIcons.KeyboardArrowLeftRtl, contentDescription = "بازگشت")
                     }
                 }
             }
@@ -216,7 +211,7 @@ fun PhoneLoginScreen(viewModel: PhoneLoginViewModel = viewModel()) {
                     Text(stringResource(R.string.otp_sent_line, channel), style = small, color = grey)
                     Spacer(Modifier.width(6.dp))
                     Icon(
-                        Icons.Outlined.Edit,
+                        AppIcons.Edit,
                         contentDescription = stringResource(R.string.edit_number),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
@@ -477,7 +472,7 @@ private fun PhoneField(
                 }
                 Spacer(Modifier.width(10.dp))
                 Icon(
-                    Icons.Outlined.KeyboardArrowDown,
+                    AppIcons.KeyboardArrowDown,
                     contentDescription = stringResource(R.string.country_code),
                     tint = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.size(20.dp)
@@ -561,7 +556,7 @@ private fun NumberPad(enabled: Boolean, onDigit: (Int) -> Unit, onDelete: () -> 
                             ) {
                                 if (key < 0) {
                                     Icon(
-                                        Icons.AutoMirrored.Outlined.Backspace,
+                                        AppIcons.BackspaceRtl,
                                         contentDescription = "پاک کردن",
                                         tint = MaterialTheme.colorScheme.onBackground
                                     )
@@ -758,7 +753,7 @@ private fun SendCodeCard(
                 onClick = {}
             ) { tint ->
                 Icon(
-                    Icons.Outlined.CallMade,
+                    AppIcons.CallMade,
                     contentDescription = null,
                     tint = tint,
                     modifier = Modifier.size(22.dp)
@@ -773,7 +768,7 @@ private fun SendCodeCard(
                 onClick = {}
             ) { tint ->
                 Icon(
-                    Icons.Outlined.ChatBubbleOutline,
+                    AppIcons.ChatBubbleOutline,
                     contentDescription = null,
                     tint = tint,
                     modifier = Modifier.size(22.dp)

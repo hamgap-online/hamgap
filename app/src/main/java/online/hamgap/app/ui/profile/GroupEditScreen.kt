@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.profile
 
+import online.hamgap.app.ui.theme.AppIcons
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -23,18 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.AddAPhoto
-import androidx.compose.material.icons.outlined.AdminPanelSettings
-import androidx.compose.material.icons.outlined.Chat
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.PanTool
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -157,7 +146,7 @@ fun GroupEditScreen(
                 ) {
                     RoundButton(onClick = back) {
                         Icon(
-                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            AppIcons.ArrowBackRtl,
                             contentDescription = stringResource(R.string.back)
                         )
                     }
@@ -256,7 +245,7 @@ fun GroupEditScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Outlined.AddAPhoto,
+                            AppIcons.AddAPhoto,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -319,42 +308,42 @@ fun GroupEditScreen(
 
                 // ---- نوع، تاریخچه، موضوع‌ها: فعلاً فقط چیدمان ----
                 Card {
-                    InfoRow(Icons.Outlined.Group, stringResource(R.string.group_type),
+                    InfoRow(AppIcons.Group, stringResource(R.string.group_type),
                         stringResource(R.string.group_private), onClick = null, soon = soon, snackbar = snackbar)
                     RowDivider()
-                    InfoRow(Icons.Outlined.Chat, stringResource(R.string.chat_history),
+                    InfoRow(AppIcons.Chat, stringResource(R.string.chat_history),
                         stringResource(R.string.history_hidden), onClick = null, soon = soon, snackbar = snackbar)
                     RowDivider()
-                    InfoRow(Icons.Outlined.Checklist, stringResource(R.string.topics), null,
+                    InfoRow(AppIcons.Checklist, stringResource(R.string.topics), null,
                         onClick = null, soon = soon, snackbar = snackbar, trailingSwitch = true)
                 }
 
                 // ---- واکنش‌ها … اعضا ----
                 Card {
-                    InfoRow(Icons.Outlined.FavoriteBorder, stringResource(R.string.reactions),
+                    InfoRow(AppIcons.FavoriteBorder, stringResource(R.string.reactions),
                         stringResource(R.string.reactions_all), onClick = null, soon = soon, snackbar = snackbar)
                     RowDivider()
-                    InfoRow(Icons.Outlined.PanTool, stringResource(R.string.welcome_message),
+                    InfoRow(AppIcons.PanTool, stringResource(R.string.welcome_message),
                         stringResource(R.string.off), onClick = null, soon = soon, snackbar = snackbar)
                     RowDivider()
                     val live = perms ?: GroupPerms()
                     val on = listOf(live.sendText, live.sendMedia, live.addUsers, live.pinMessages, live.changeInfo)
                         .count { it }
-                    InfoRow(Icons.Outlined.VpnKey, stringResource(R.string.group_permissions),
+                    InfoRow(AppIcons.VpnKey, stringResource(R.string.group_permissions),
                         "$on/5", onClick = { page = Page.PERMS }, soon = soon, snackbar = snackbar)
                     RowDivider()
-                    InfoRow(Icons.Outlined.Link, stringResource(R.string.invite_links), "۱",
+                    InfoRow(AppIcons.Link, stringResource(R.string.invite_links), "۱",
                         onClick = null, soon = soon, snackbar = snackbar)
                     RowDivider()
-                    InfoRow(Icons.Outlined.AdminPanelSettings, stringResource(R.string.admins), "۱",
+                    InfoRow(AppIcons.AdminPanelSettings, stringResource(R.string.admins), "۱",
                         onClick = null, soon = soon, snackbar = snackbar)
                     RowDivider()
-                    InfoRow(Icons.Outlined.Groups, stringResource(R.string.members),
+                    InfoRow(AppIcons.Groups, stringResource(R.string.members),
                         info.members.size.toString(), onClick = onBack, soon = soon, snackbar = snackbar)
                 }
 
                 Card {
-                    InfoRow(Icons.Outlined.Forum, stringResource(R.string.add_to_community), null,
+                    InfoRow(AppIcons.Forum, stringResource(R.string.add_to_community), null,
                         onClick = null, soon = soon, snackbar = snackbar, accent = true)
                 }
                 Text(

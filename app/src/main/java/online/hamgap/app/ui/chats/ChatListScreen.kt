@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.chats
 
+import online.hamgap.app.ui.theme.AppIcons
 import online.hamgap.app.ui.components.VerifiedName
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -23,12 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddComment
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Done
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.CircularProgressIndicator
@@ -122,7 +117,7 @@ fun ChatListScreen(
                     modifier = Modifier.padding(bottom = bottomBarSpace())
                 ) {
                     Icon(
-                        Icons.Outlined.AddComment,
+                        AppIcons.AddComment,
                         contentDescription = stringResource(R.string.start_chat),
                         // دُمِ حباب به سمت چپ
                         modifier = Modifier.graphicsLayer { scaleX = -1f }
@@ -168,7 +163,7 @@ fun ChatListScreen(
                         searching = !searching
                     }) {
                         Icon(
-                            imageVector = if (searching) Icons.Outlined.Close else Icons.Outlined.Search,
+                            imageVector = if (searching) AppIcons.Close else AppIcons.Search,
                             contentDescription = stringResource(R.string.search_chats)
                         )
                     }
@@ -195,7 +190,7 @@ fun ChatListScreen(
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when {
                 state.error != null -> EmptyState(
-                    icon = Icons.Outlined.ErrorOutline,
+                    icon = AppIcons.ErrorOutline,
                     title = stringResource(R.string.error_generic),
                     subtitle = state.error,
                     isError = true
@@ -204,11 +199,11 @@ fun ChatListScreen(
                     CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
                 }
                 state.items.isEmpty() && query.isNotBlank() -> EmptyState(
-                    icon = Icons.Outlined.Search,
+                    icon = AppIcons.Search,
                     title = stringResource(R.string.no_results)
                 )
                 state.items.isEmpty() -> EmptyState(
-                    icon = Icons.Outlined.ChatBubbleOutline,
+                    icon = AppIcons.ChatBubbleOutline,
                     title = stringResource(R.string.no_chats_title),
                     subtitle = stringResource(R.string.no_chats),
                     actionLabel = stringResource(R.string.start_chat),
@@ -313,7 +308,7 @@ private fun ChatRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (mine) {
                         Icon(
-                            imageVector = Icons.Outlined.Done,
+                            imageVector = AppIcons.Done,
                             contentDescription = null,
                             modifier = Modifier.size(14.dp),
                             tint = MaterialTheme.colorScheme.primary

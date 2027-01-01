@@ -1,10 +1,7 @@
 package online.hamgap.app.ui.profile
 
+import online.hamgap.app.ui.theme.AppIcons
 import android.content.Intent
-import androidx.compose.material.icons.automirrored.outlined.ExitToApp
-import androidx.compose.material.icons.outlined.AddBox
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -38,11 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -192,7 +184,7 @@ fun GroupProfileScreen(
                     ) {
                         IconButton(onClick = onBack, modifier = Modifier.fillMaxSize()) {
                             Icon(
-                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                AppIcons.ArrowBackRtl,
                                 contentDescription = stringResource(R.string.back)
                             )
                         }
@@ -212,7 +204,7 @@ fun GroupProfileScreen(
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 Icon(
-                                    Icons.Outlined.Edit,
+                                    AppIcons.Edit,
                                     contentDescription = stringResource(R.string.edit_group),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -231,7 +223,7 @@ fun GroupProfileScreen(
                         ) {
                             IconButton(onClick = { menuOpen = true }, modifier = Modifier.fillMaxSize()) {
                                 Icon(
-                                    Icons.Outlined.MoreVert,
+                                    AppIcons.MoreVert,
                                     contentDescription = stringResource(R.string.more_options),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -241,12 +233,12 @@ fun GroupProfileScreen(
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.search_members)) },
-                                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                                    leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
                                     onClick = { menuOpen = false; searching = true }
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.add_to_home)) },
-                                    leadingIcon = { Icon(Icons.Outlined.AddBox, contentDescription = null) },
+                                    leadingIcon = { Icon(AppIcons.AddBox, contentDescription = null) },
                                     onClick = {
                                         menuOpen = false
                                         val ok = pinGroupShortcut(context, chatId, name)
@@ -270,7 +262,7 @@ fun GroupProfileScreen(
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                Icons.AutoMirrored.Outlined.ExitToApp,
+                                                AppIcons.ExitToAppRtl,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.error
                                             )
@@ -321,15 +313,15 @@ fun GroupProfileScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ProfileActionTile(
-                    icon = Icons.Outlined.ChatBubbleOutline,
+                    icon = AppIcons.ChatBubbleOutline,
                     label = stringResource(R.string.message_action),
                     onClick = onMessage,
                     labelStyle = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.weight(1f)
                 )
                 ProfileActionTile(
-                    icon = if (muted) Icons.Outlined.NotificationsActive
-                    else Icons.Outlined.NotificationsOff,
+                    icon = if (muted) AppIcons.NotificationsActive
+                    else AppIcons.NotificationsOff,
                     label = muteLabel,
                     onClick = {
                         val next = !muted
@@ -348,7 +340,7 @@ fun GroupProfileScreen(
                 )
                 if (canLeave) {
                     ProfileActionTile(
-                        icon = Icons.AutoMirrored.Outlined.ExitToApp,
+                        icon = AppIcons.ExitToAppRtl,
                         label = stringResource(R.string.leave_action),
                         onClick = { askLeave = true },
                         labelStyle = MaterialTheme.typography.labelSmall,
@@ -392,7 +384,7 @@ fun GroupProfileScreen(
                     placeholder = { Text(stringResource(R.string.search_members_hint)) },
                     trailingIcon = {
                         IconButton(onClick = { searching = false; query = "" }) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.back))
+                            Icon(AppIcons.ArrowBackRtl, contentDescription = stringResource(R.string.back))
                         }
                     },
                     shape = RoundedCornerShape(26.dp),

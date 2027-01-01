@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.profile
 
+import online.hamgap.app.ui.theme.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -10,8 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,7 +60,7 @@ fun FloatingHeader(
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.fillMaxSize()) {
                     Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        AppIcons.ArrowBackRtl,
                         contentDescription = stringResource(R.string.back)
                     )
                 }
@@ -97,7 +96,7 @@ fun FloatingHeader(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         Icon(
-                            Icons.Outlined.Check,
+                            AppIcons.Check,
                             contentDescription = stringResource(R.string.save),
                             tint = if (actionEnabled) {
                                 MaterialTheme.colorScheme.primary

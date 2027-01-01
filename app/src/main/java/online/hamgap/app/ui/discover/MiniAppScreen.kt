@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.discover
 
+import online.hamgap.app.ui.theme.AppIcons
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -41,9 +42,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ExitToApp
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -351,7 +349,7 @@ private fun EdgeRefreshPanel(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     EdgeActionButton(
-                        icon = Icons.Outlined.Refresh,
+                        icon = AppIcons.Refresh,
                         label = stringResource(R.string.miniapp_reload),
                         // بعد از نو کردن، پنل خودش جمع می‌شود تا راه محتوا باز بماند.
                         onClick = {
@@ -361,7 +359,7 @@ private fun EdgeRefreshPanel(
                     )
                     Spacer(Modifier.height(8.dp))
                     EdgeActionButton(
-                        icon = Icons.AutoMirrored.Outlined.ExitToApp,
+                        icon = AppIcons.ExitToAppRtl,
                         label = stringResource(R.string.miniapp_close),
                         onClick = onClose
                     )
@@ -405,7 +403,7 @@ private fun FailedCard(url: String, onRetry: () -> Unit, onOpenBrowser: () -> Un
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                imageVector = Icons.Outlined.Language,
+                imageVector = AppIcons.Language,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(38.dp)

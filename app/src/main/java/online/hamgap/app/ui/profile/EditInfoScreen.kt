@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.profile
 
+import online.hamgap.app.ui.theme.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,9 +25,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ExitToApp
-import androidx.compose.material.icons.outlined.AlternateEmail
-import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -154,7 +152,7 @@ fun EditInfoScreen(
             SectionTitle(stringResource(R.string.your_info))
             InfoCard {
                 InfoRow(
-                    icon = Icons.Outlined.Phone,
+                    icon = AppIcons.Phone,
                     iconColor = Color(0xFF34C759),
                     label = stringResource(R.string.phone_number),
                     value = viewModel.phone.ifBlank { stringResource(R.string.no_phone) },
@@ -166,7 +164,7 @@ fun EditInfoScreen(
                 )
                 val shownUsername = live?.username.orEmpty()
                 InfoRow(
-                    icon = Icons.Outlined.AlternateEmail,
+                    icon = AppIcons.AlternateEmail,
                     iconColor = Color(0xFFF59E0B),
                     label = stringResource(R.string.username),
                     value = if (shownUsername.isBlank()) "" else "@" + shownUsername,
@@ -207,7 +205,7 @@ fun EditInfoScreen(
                     // Drawn left to right so the arrow points the other way, toward the label.
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Icon(
-                            Icons.AutoMirrored.Outlined.ExitToApp,
+                            AppIcons.ExitToAppRtl,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error
                         )

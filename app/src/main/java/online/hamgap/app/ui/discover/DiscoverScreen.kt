@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.discover
 
+import online.hamgap.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,15 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SearchOff
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -365,7 +357,7 @@ private fun DiscoverTopBar(
             } else {
                 IconButton(onClick = onOpenSearch) {
                     Icon(
-                        imageVector = Icons.Outlined.Search,
+                        imageVector = AppIcons.Search,
                         contentDescription = stringResource(R.string.discover_search_open),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
@@ -381,7 +373,7 @@ private fun DiscoverTopBar(
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = onOpenMenu) {
                     Icon(
-                        imageVector = Icons.Outlined.Menu,
+                        imageVector = AppIcons.Menu,
                         contentDescription = stringResource(R.string.discover_menu),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
@@ -413,12 +405,12 @@ private fun DiscoverSearchField(
         textStyle = MaterialTheme.typography.bodyMedium,
         placeholder = { Text(stringResource(R.string.discover_search_hint)) },
         leadingIcon = {
-            Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(20.dp))
+            Icon(AppIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp))
         },
         trailingIcon = {
             IconButton(onClick = onClose) {
                 Icon(
-                    Icons.Outlined.Close,
+                    AppIcons.Close,
                     contentDescription = stringResource(R.string.discover_search_close),
                     modifier = Modifier.size(20.dp)
                 )
@@ -725,7 +717,7 @@ private fun PopularCard(item: DiscoverItem, onClick: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Icon(
-                        imageVector = Icons.Outlined.ChevronLeft,
+                        imageVector = AppIcons.ChevronLeft,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(14.dp)
@@ -841,7 +833,7 @@ private fun SearchEmptyCard() {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                imageVector = Icons.Outlined.SearchOff,
+                imageVector = AppIcons.SearchOff,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(34.dp)
@@ -901,16 +893,16 @@ private fun DiscoverDrawer(name: String, photoUrl: String?, onNavigate: (String)
         Spacer(Modifier.height(18.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.height(6.dp))
-        DrawerRow(Icons.Outlined.Person, stringResource(R.string.profile)) {
+        DrawerRow(AppIcons.Person, stringResource(R.string.profile)) {
             onNavigate(Routes.PROFILE)
         }
-        DrawerRow(Icons.Outlined.People, stringResource(R.string.contacts)) {
+        DrawerRow(AppIcons.People, stringResource(R.string.contacts)) {
             onNavigate(Routes.CONTACTS)
         }
-        DrawerRow(Icons.Outlined.PersonAdd, stringResource(R.string.invite_friends)) {
+        DrawerRow(AppIcons.PersonAdd, stringResource(R.string.invite_friends)) {
             onNavigate(Routes.INVITE)
         }
-        DrawerRow(Icons.Outlined.Settings, stringResource(R.string.settings)) {
+        DrawerRow(AppIcons.Settings, stringResource(R.string.settings)) {
             onNavigate(Routes.SETTINGS)
         }
     }

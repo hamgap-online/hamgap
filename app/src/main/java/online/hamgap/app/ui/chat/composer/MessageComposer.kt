@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.chat.composer
 
+import online.hamgap.app.ui.theme.AppIcons
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -35,14 +36,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.InsertDriveFile
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Mood
-import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -335,7 +328,7 @@ fun MessageComposer(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             ComposerIcon(
-                                icon = Icons.Outlined.Mood,
+                                icon = AppIcons.Mood,
                                 description = stringResource(R.string.emoji),
                                 onClick = {
                                     if (emojiOpen) {
@@ -360,7 +353,7 @@ fun MessageComposer(
                             }
 
                             ComposerIcon(
-                                icon = Icons.Outlined.AttachFile,
+                                icon = AppIcons.AttachFile,
                                 description = stringResource(R.string.attach_file),
                                 onClick = { attachOpen = true }
                             )
@@ -377,13 +370,13 @@ fun MessageComposer(
                     ) { showSend ->
                         if (showSend) {
                             RoundButton(
-                                icon = Icons.AutoMirrored.Outlined.Send,
+                                icon = AppIcons.SendRtl,
                                 description = stringResource(R.string.send),
                                 onClick = { submit() }
                             )
                         } else {
                             RoundButton(
-                                icon = Icons.Outlined.Mic,
+                                icon = AppIcons.Mic,
                                 description = stringResource(R.string.record_voice),
                                 onClick = null,
                                 modifier = micModifier
@@ -413,14 +406,14 @@ fun MessageComposer(
                     .navigationBarsPadding()
                     .padding(bottom = 12.dp)
             ) {
-                SheetOption(Icons.Outlined.PhotoLibrary, stringResource(R.string.gallery)) {
+                SheetOption(AppIcons.PhotoLibrary, stringResource(R.string.gallery)) {
                     attachOpen = false
                     scope.launch {
                         delay(220)
                         openGallery()
                     }
                 }
-                SheetOption(Icons.Outlined.InsertDriveFile, stringResource(R.string.file)) {
+                SheetOption(AppIcons.InsertDriveFile, stringResource(R.string.file)) {
                     attachOpen = false
                     scope.launch {
                         delay(220)
@@ -565,7 +558,7 @@ private fun PendingCard(
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Outlined.InsertDriveFile,
+                        imageVector = AppIcons.InsertDriveFile,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -593,7 +586,7 @@ private fun PendingCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Close,
+                    imageVector = AppIcons.Close,
                     contentDescription = stringResource(R.string.cancel),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)

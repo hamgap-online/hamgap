@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.profile
 
+import online.hamgap.app.ui.theme.AppIcons
 import online.hamgap.app.data.Errors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,13 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.NotificationsOff
-import androidx.compose.material.icons.outlined.Phone
-import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -162,7 +156,7 @@ fun PeerProfileScreen(
                     ) {
                         IconButton(onClick = onBack, modifier = Modifier.fillMaxSize()) {
                             Icon(
-                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                AppIcons.ArrowBackRtl,
                                 contentDescription = stringResource(R.string.back)
                             )
                         }
@@ -181,7 +175,7 @@ fun PeerProfileScreen(
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 Icon(
-                                    Icons.Outlined.MoreVert,
+                                    AppIcons.MoreVert,
                                     contentDescription = stringResource(R.string.more),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -255,15 +249,15 @@ fun PeerProfileScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ProfileActionTile(
-                    icon = Icons.Outlined.ChatBubbleOutline,
+                    icon = AppIcons.ChatBubbleOutline,
                     label = stringResource(R.string.message_action),
                     onClick = onMessage,
                     labelStyle = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.weight(1f)
                 )
                 ProfileActionTile(
-                    icon = if (muted) Icons.Outlined.NotificationsActive
-                    else Icons.Outlined.NotificationsOff,
+                    icon = if (muted) AppIcons.NotificationsActive
+                    else AppIcons.NotificationsOff,
                     label = muteLabel,
                     onClick = {
                         val next = !muted
@@ -281,14 +275,14 @@ fun PeerProfileScreen(
                     modifier = Modifier.weight(1f)
                 )
                 ProfileActionTile(
-                    icon = Icons.Outlined.Phone,
+                    icon = AppIcons.Phone,
                     label = stringResource(R.string.call_action),
                     onClick = startVoiceCall,
                     labelStyle = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.weight(1f)
                 )
                 ProfileActionTile(
-                    icon = Icons.Outlined.Videocam,
+                    icon = AppIcons.Videocam,
                     label = stringResource(R.string.video_action),
                     onClick = { scope.launch { snackbar.showSnackbar(videoNotReady) } },
                     labelStyle = MaterialTheme.typography.labelSmall,

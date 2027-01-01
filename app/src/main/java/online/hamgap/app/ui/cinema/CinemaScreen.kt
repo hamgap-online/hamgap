@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.cinema
 
+import online.hamgap.app.ui.theme.AppIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,15 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.PlayCircleOutline
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -304,7 +296,7 @@ private fun CinemaTopBar(
             } else {
                 IconButton(onClick = onOpenSearch) {
                     Icon(
-                        imageVector = Icons.Outlined.Search,
+                        imageVector = AppIcons.Search,
                         contentDescription = stringResource(R.string.cinema_search_open),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
@@ -320,7 +312,7 @@ private fun CinemaTopBar(
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = onOpenMenu) {
                     Icon(
-                        imageVector = Icons.Outlined.Menu,
+                        imageVector = AppIcons.Menu,
                         contentDescription = stringResource(R.string.cinema_menu),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
@@ -352,12 +344,12 @@ private fun CinemaSearchField(
         textStyle = MaterialTheme.typography.bodyMedium,
         placeholder = { Text(stringResource(R.string.cinema_search_hint)) },
         leadingIcon = {
-            Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(20.dp))
+            Icon(AppIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp))
         },
         trailingIcon = {
             IconButton(onClick = onClose) {
                 Icon(
-                    Icons.Outlined.Close,
+                    AppIcons.Close,
                     contentDescription = stringResource(R.string.cinema_search_close),
                     modifier = Modifier.size(20.dp)
                 )
@@ -414,7 +406,7 @@ private fun CinemaHomeTab(
             item(key = "empty") {
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = ContentInset)) {
                     CinemaEmptyCard(
-                        icon = Icons.Outlined.PlayCircleOutline,
+                        icon = AppIcons.PlayCircleOutline,
                         title = stringResource(R.string.cinema_empty_title),
                         hint = stringResource(R.string.cinema_empty_hint)
                     )
@@ -465,7 +457,7 @@ private fun CinemaShortTab(
             item(key = "empty") {
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = ContentInset)) {
                     CinemaEmptyCard(
-                        icon = Icons.Outlined.PlayCircleOutline,
+                        icon = AppIcons.PlayCircleOutline,
                         title = stringResource(R.string.cinema_shorts_empty),
                         hint = stringResource(R.string.cinema_shorts_empty_hint)
                     )
@@ -498,7 +490,7 @@ private fun CinemaCategoriesTab(
                 item(key = "empty") {
                     Box(modifier = Modifier.fillMaxWidth().padding(horizontal = ContentInset)) {
                         CinemaEmptyCard(
-                            icon = Icons.Outlined.Category,
+                            icon = AppIcons.Category,
                             title = stringResource(R.string.cinema_categories_empty),
                             hint = stringResource(R.string.cinema_categories_empty_hint)
                         )
@@ -538,7 +530,7 @@ private fun CinemaCategoriesTab(
                 item(key = "empty-open") {
                     Box(modifier = Modifier.fillMaxWidth().padding(horizontal = ContentInset)) {
                         CinemaEmptyCard(
-                            icon = Icons.Outlined.Category,
+                            icon = AppIcons.Category,
                             title = stringResource(R.string.cinema_categories_empty),
                             hint = stringResource(R.string.cinema_categories_empty_hint)
                         )
@@ -568,7 +560,7 @@ private fun CinemaMineTab(
             item(key = "empty") {
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = ContentInset)) {
                     CinemaEmptyCard(
-                        icon = Icons.Outlined.PlayCircleOutline,
+                        icon = AppIcons.PlayCircleOutline,
                         title = stringResource(R.string.cinema_mine_empty),
                         hint = stringResource(R.string.cinema_mine_empty_hint)
                     )
@@ -598,7 +590,7 @@ private fun CinemaSearchResults(
             item(key = "empty") {
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = ContentInset)) {
                     CinemaEmptyCard(
-                        icon = Icons.Outlined.SearchOff,
+                        icon = AppIcons.SearchOff,
                         title = stringResource(R.string.cinema_no_result),
                         hint = stringResource(R.string.cinema_no_result_hint)
                     )
@@ -700,7 +692,7 @@ private fun HeroCard(film: CinemaFilm, onClick: () -> Unit, onPlay: () -> Unit) 
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.PlayArrow,
+                        imageVector = AppIcons.PlayArrow,
                         contentDescription = null,
                         tint = Color(0xFF10141D),
                         modifier = Modifier.size(18.dp)
@@ -752,7 +744,7 @@ private fun PosterCard(film: CinemaFilm, onClick: () -> Unit) {
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Outlined.PlayCircleOutline,
+                    imageVector = AppIcons.PlayCircleOutline,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(30.dp)
@@ -817,7 +809,7 @@ private fun FilmRowCard(film: CinemaFilm, onClick: () -> Unit, onPlay: () -> Uni
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Outlined.PlayCircleOutline,
+                        imageVector = AppIcons.PlayCircleOutline,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp)
@@ -857,7 +849,7 @@ private fun FilmRowCard(film: CinemaFilm, onClick: () -> Unit, onPlay: () -> Uni
             }
             IconButton(onClick = onPlay) {
                 Icon(
-                    imageVector = Icons.Outlined.PlayCircleOutline,
+                    imageVector = AppIcons.PlayCircleOutline,
                     contentDescription = stringResource(R.string.cinema_play),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(28.dp)
@@ -895,7 +887,7 @@ private fun CategoryCard(name: String, count: Int, onClick: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Category,
+                    imageVector = AppIcons.Category,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp)
@@ -916,7 +908,7 @@ private fun CategoryCard(name: String, count: Int, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Icon(
-                imageVector = Icons.Outlined.ChevronLeft,
+                imageVector = AppIcons.ChevronLeft,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
@@ -939,7 +931,7 @@ private fun AllCategoriesChip(onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(
-                imageVector = Icons.Outlined.ChevronLeft,
+                imageVector = AppIcons.ChevronLeft,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(16.dp)
@@ -1039,7 +1031,7 @@ private fun CinemaDetails(film: CinemaFilm, onPlay: () -> Unit) {
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Outlined.PlayCircleOutline,
+                        imageVector = AppIcons.PlayCircleOutline,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(28.dp)
@@ -1073,7 +1065,7 @@ private fun CinemaDetails(film: CinemaFilm, onPlay: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.PlayArrow,
+                        imageVector = AppIcons.PlayArrow,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(18.dp)
@@ -1161,7 +1153,7 @@ private fun CinemaDrawer(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.height(6.dp))
         DrawerRow(
-            icon = Icons.AutoMirrored.Filled.ArrowForward,
+            icon = AppIcons.ArrowForwardRtl,
             label = stringResource(R.string.cinema_back_to_app),
             selected = false,
             onClick = onBack

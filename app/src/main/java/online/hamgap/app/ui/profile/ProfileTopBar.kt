@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.profile
 
+import online.hamgap.app.ui.theme.AppIcons
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -16,12 +17,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,7 +78,7 @@ fun ProfileTopBar(
                 description = stringResource(R.string.my_qr_code)
             ) {
                 Icon(
-                    Icons.Outlined.QrCode2,
+                    AppIcons.QrCode2,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurface
                 )
@@ -100,7 +95,7 @@ fun ProfileTopBar(
                     description = stringResource(R.string.more)
                 ) {
                     Icon(
-                        Icons.Outlined.MoreVert,
+                        AppIcons.MoreVert,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface
                     )
@@ -130,20 +125,20 @@ fun ProfileMenu(
         action()
     }
     ExpandingMenu(expanded = expanded, anchor = anchor, onDismiss = onDismiss, width = 232.dp) {
-        ExpandingMenuItem(stringResource(R.string.edit_info), Icons.Outlined.Edit) {
+        ExpandingMenuItem(stringResource(R.string.edit_info), AppIcons.Edit) {
             pick(onEditInfo)
         }
-        ExpandingMenuItem(stringResource(R.string.share_profile), Icons.Outlined.Share) {
+        ExpandingMenuItem(stringResource(R.string.share_profile), AppIcons.Share) {
             pick(onShareProfile)
         }
         ExpandingMenuItem(
             label = stringResource(R.string.copy_username),
-            icon = Icons.Outlined.ContentCopy,
+            icon = AppIcons.ContentCopy,
             enabled = canCopyUsername
         ) {
             pick(onCopyUsername)
         }
-        ExpandingMenuItem(stringResource(R.string.settings), Icons.Outlined.Settings) {
+        ExpandingMenuItem(stringResource(R.string.settings), AppIcons.Settings) {
             pick(onOpenSettings)
         }
     }

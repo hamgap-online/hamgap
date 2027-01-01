@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.chat
 
+import online.hamgap.app.ui.theme.AppIcons
 import online.hamgap.app.ui.components.VerifiedName
 import android.content.Context
 import android.content.Intent
@@ -42,27 +43,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.OpenInFull
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Done
-import androidx.compose.material.icons.outlined.DoneAll
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.InsertDriveFile
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Phone
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.CallMade
-import androidx.compose.material.icons.filled.CallReceived
-import androidx.compose.material.icons.filled.PhoneMissed
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -81,8 +61,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.input.pointer.pointerInput
@@ -299,7 +277,7 @@ fun ChatScreen(
             ChatWallpaper(wallpaper)
             when {
                 ui.error != null -> EmptyState(
-                    icon = Icons.Outlined.ErrorOutline,
+                    icon = AppIcons.ErrorOutline,
                     title = stringResource(R.string.error_generic),
                     subtitle = ui.error,
                     isError = true
@@ -308,11 +286,11 @@ fun ChatScreen(
                     CircularProgressIndicator(modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
                 }
                 !ui.hasMessages && !searchQuery.isNullOrBlank() -> EmptyState(
-                    icon = Icons.Outlined.ChatBubbleOutline,
+                    icon = AppIcons.ChatBubbleOutline,
                     title = "چیزی پیدا نشد"
                 )
                 !ui.hasMessages -> EmptyState(
-                    icon = Icons.Outlined.ChatBubbleOutline,
+                    icon = AppIcons.ChatBubbleOutline,
                     title = stringResource(R.string.first_message)
                 )
                 else -> {
@@ -436,7 +414,7 @@ fun ChatScreen(
                             modifier = Modifier.fillMaxSize()
                         ) {
                             Icon(
-                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                AppIcons.ArrowBackRtl,
                                 contentDescription = stringResource(R.string.back)
                             )
                         }
@@ -518,14 +496,14 @@ fun ChatScreen(
                                     }
                                 ) {
                                     Icon(
-                                        Icons.Outlined.Phone,
+                                        AppIcons.Phone,
                                         contentDescription = stringResource(R.string.call_action),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 IconButton(onClick = { menuOpen = true }) {
                                     Icon(
-                                        Icons.Outlined.MoreVert,
+                                        AppIcons.MoreVert,
                                         contentDescription = stringResource(R.string.more),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -633,7 +611,7 @@ fun ChatScreen(
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.primary
                 ) {
-                    Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null)
+                    Icon(AppIcons.KeyboardArrowDown, contentDescription = null)
                 }
             }
 
@@ -719,24 +697,24 @@ fun ChatScreen(
 
         val actions = buildList {
             if (message.text.isNotBlank()) {
-                add(MessageAction(labelCopy, Icons.Outlined.ContentCopy) { copy(message.text) })
+                add(MessageAction(labelCopy, AppIcons.ContentCopy) { copy(message.text) })
             }
             if (link.isNotBlank()) {
                 when {
                     message.isVideo -> add(
-                        MessageAction(labelPlay, Icons.Filled.PlayArrow) {
+                        MessageAction(labelPlay, AppIcons.PlayArrow) {
                             close()
                             videoUrl = link
                         }
                     )
                     message.isVoice -> add(
-                        MessageAction(labelPlay, Icons.Filled.PlayArrow) {
+                        MessageAction(labelPlay, AppIcons.PlayArrow) {
                             close()
                             VoicePlayer.toggle(message.id, link, message.durationMs, name)
                         }
                     )
                     else -> add(
-                        MessageAction(labelOpen, Icons.Outlined.OpenInFull) {
+                        MessageAction(labelOpen, AppIcons.OpenInFull) {
                             close()
                             if (message.isImage) viewerUrl = link
                             else FileSaver.start(context, link, name)
@@ -744,23 +722,23 @@ fun ChatScreen(
                     )
                 }
                 add(
-                    MessageAction(labelSave, Icons.Outlined.FileDownload) {
+                    MessageAction(labelSave, AppIcons.FileDownload) {
                         close()
                         FileSaver.start(context, link, name)
                     }
                 )
                 add(
-                    MessageAction(labelShare, Icons.Outlined.Share) {
+                    MessageAction(labelShare, AppIcons.Share) {
                         close()
                         FileSaver.share(context, link, name)
                     }
                 )
-                add(MessageAction(labelCopyLink, Icons.Outlined.Link) { copy(link) })
+                add(MessageAction(labelCopyLink, AppIcons.Link) { copy(link) })
             }
             add(
                 MessageAction(
                     label = labelRemove,
-                    icon = Icons.Outlined.DeleteOutline,
+                    icon = AppIcons.DeleteOutline,
                     destructive = true
                 ) {
                     close()
@@ -995,9 +973,9 @@ private fun CallLogRow(row: MsgRow, shape: RoundedCornerShape, onCallBack: () ->
         else -> "بی‌پاسخ"
     }
     val icon = when {
-        missed -> Icons.Filled.PhoneMissed
-        mine -> Icons.Filled.CallMade
-        else -> Icons.Filled.CallReceived
+        missed -> AppIcons.PhoneMissed
+        mine -> AppIcons.CallMade
+        else -> AppIcons.CallReceived
     }
 
     val background = if (mine) {
@@ -1214,7 +1192,7 @@ private fun FileBubble(
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Outlined.InsertDriveFile,
+                    imageVector = AppIcons.InsertDriveFile,
                     contentDescription = null,
                     tint = textColor,
                     modifier = Modifier.size(24.dp)
@@ -1341,7 +1319,7 @@ private fun VoiceBubble(
                     )
                 } else {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        imageVector = if (isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
                         contentDescription = null,
                         tint = textColor,
                         modifier = Modifier.size(28.dp)
@@ -1487,7 +1465,7 @@ private fun VideoBubble(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Filled.PlayArrow,
+                imageVector = AppIcons.PlayArrow,
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(32.dp)
@@ -1621,7 +1599,7 @@ private fun UploadRing(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(
-                imageVector = Icons.Filled.Refresh,
+                imageVector = AppIcons.Refresh,
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(18.dp)
@@ -1659,9 +1637,9 @@ private fun UploadRing(
 @Composable
 private fun StatusIcon(status: DeliveryStatus, color: Color, seenColor: Color) {
     val (icon, tint) = when (status) {
-        DeliveryStatus.PENDING -> Icons.Outlined.Schedule to color
-        DeliveryStatus.SENT -> Icons.Outlined.Done to color
-        DeliveryStatus.SEEN -> Icons.Outlined.DoneAll to seenColor
+        DeliveryStatus.PENDING -> AppIcons.Schedule to color
+        DeliveryStatus.SENT -> AppIcons.Done to color
+        DeliveryStatus.SEEN -> AppIcons.DoneAll to seenColor
     }
     Icon(
         imageVector = icon,

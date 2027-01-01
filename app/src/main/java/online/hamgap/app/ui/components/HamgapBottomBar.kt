@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.components
 
+import online.hamgap.app.ui.theme.AppIcons
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -26,9 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.People
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -66,9 +64,9 @@ data class BottomTab(
  */
 val bottomTabs = listOf(
     BottomTab(Routes.PROFILE, R.string.profile, null),
-    BottomTab(Routes.DISCOVER, R.string.discover, Icons.Outlined.Explore),
-    BottomTab(Routes.CONTACTS, R.string.contacts, Icons.Outlined.People),
-    BottomTab(Routes.CHATS, R.string.chats, Icons.Outlined.ChatBubbleOutline)
+    BottomTab(Routes.DISCOVER, R.string.discover, AppIcons.Explore),
+    BottomTab(Routes.CONTACTS, R.string.contacts, AppIcons.People),
+    BottomTab(Routes.CHATS, R.string.chats, AppIcons.ChatBubbleOutline)
 )
 
 /**

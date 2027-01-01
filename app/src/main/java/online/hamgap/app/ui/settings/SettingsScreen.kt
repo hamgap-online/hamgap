@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.settings
 
+import online.hamgap.app.ui.theme.AppIcons
 import online.hamgap.app.ui.components.VerifiedName
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,16 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ExitToApp
-import androidx.compose.material.icons.outlined.AddAPhoto
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -196,7 +187,7 @@ fun SettingsScreen(
                     ) {
                         IconButton(onClick = onBack, modifier = Modifier.fillMaxSize()) {
                             Icon(
-                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                AppIcons.ArrowBackRtl,
                                 contentDescription = stringResource(R.string.back)
                             )
                         }
@@ -258,7 +249,7 @@ fun SettingsScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.AddAPhoto,
+                            imageVector = AppIcons.AddAPhoto,
                             contentDescription = stringResource(R.string.set_photo),
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(15.dp)
@@ -291,7 +282,7 @@ fun SettingsScreen(
 
             SettingsCard {
                 SettingsTile(
-                    icon = Icons.Outlined.Person,
+                    icon = AppIcons.Person,
                     tint = Blue,
                     title = stringResource(R.string.account),
                     subtitle = stringResource(R.string.settings_account_hint),
@@ -299,7 +290,7 @@ fun SettingsScreen(
                 )
                 Divider()
                 SettingsTile(
-                    icon = Icons.Outlined.ChatBubbleOutline,
+                    icon = AppIcons.ChatBubbleOutline,
                     tint = Orange,
                     title = stringResource(R.string.settings_chats),
                     subtitle = stringResource(R.string.settings_chats_hint),
@@ -307,7 +298,7 @@ fun SettingsScreen(
                 )
                 Divider()
                 SettingsTile(
-                    icon = Icons.Outlined.Lock,
+                    icon = AppIcons.Lock,
                     tint = Green,
                     title = stringResource(R.string.settings_privacy),
                     subtitle = stringResource(R.string.settings_privacy_hint),
@@ -315,7 +306,7 @@ fun SettingsScreen(
                 )
                 Divider()
                 SettingsTile(
-                    icon = Icons.Outlined.Language,
+                    icon = AppIcons.Language,
                     tint = Purple,
                     title = stringResource(R.string.settings_language),
                     subtitle = stringResource(R.string.persian),
@@ -324,7 +315,7 @@ fun SettingsScreen(
                 )
                 Divider()
                 SettingsTile(
-                    icon = Icons.Outlined.SystemUpdate,
+                    icon = AppIcons.SystemUpdate,
                     tint = Blue,
                     title = stringResource(R.string.update_title),
                     subtitle = updateSubtitle,
@@ -332,7 +323,7 @@ fun SettingsScreen(
                 )
                 Divider()
                 SettingsTile(
-                    icon = Icons.Outlined.Info,
+                    icon = AppIcons.Info,
                     tint = Grey,
                     title = stringResource(R.string.about),
                     subtitle = stringResource(R.string.version, version),
@@ -340,7 +331,7 @@ fun SettingsScreen(
                 )
                 Divider()
                 SettingsTile(
-                    icon = Icons.AutoMirrored.Outlined.ExitToApp,
+                    icon = AppIcons.ExitToAppRtl,
                     tint = MaterialTheme.colorScheme.error,
                     title = stringResource(R.string.sign_out),
                     subtitle = "",
@@ -629,7 +620,7 @@ private fun SettingsTile(
         }
         if (showChevron) {
             Icon(
-                imageVector = Icons.Outlined.ChevronLeft,
+                imageVector = AppIcons.ChevronLeft,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 modifier = Modifier.size(20.dp)

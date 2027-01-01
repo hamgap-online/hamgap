@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.cinema
 
+import online.hamgap.app.ui.theme.AppIcons
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,10 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.SmartDisplay
-import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,16 +33,16 @@ enum class CinemaTab(
     val icon: ImageVector
 ) {
     /** خانه‌ی سینما: فیلم شاخص و ردیف فیلم‌ها. */
-    HOME(R.string.cinema_home, Icons.Outlined.Home),
+    HOME(R.string.cinema_home, AppIcons.Home),
 
     /** فیلم‌های کوتاه. */
-    SHORTS(R.string.cinema_shorts, Icons.Outlined.SmartDisplay),
+    SHORTS(R.string.cinema_shorts, AppIcons.SmartDisplay),
 
     /** مرور فیلم‌ها بر اساس دسته. */
-    CATEGORIES(R.string.cinema_categories, Icons.Outlined.Category),
+    CATEGORIES(R.string.cinema_categories, AppIcons.Category),
 
     /** فیلم‌هایی که کاربر باز کرده تا بعد ادامه دهد. */
-    MINE(R.string.cinema_mine, Icons.Outlined.VideoLibrary)
+    MINE(R.string.cinema_mine, AppIcons.VideoLibrary)
 }
 
 /**

@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.components
 
+import online.hamgap.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -64,7 +63,7 @@ fun UpdateBanner(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.SystemUpdate,
+                    imageVector = AppIcons.SystemUpdate,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(19.dp)
@@ -106,7 +105,7 @@ fun UpdateBanner(
             if (!mandatory && !downloading) {
                 IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
                     Icon(
-                        imageVector = Icons.Outlined.Close,
+                        imageVector = AppIcons.Close,
                         contentDescription = stringResource(R.string.update_later),
                         modifier = Modifier.size(16.dp)
                     )

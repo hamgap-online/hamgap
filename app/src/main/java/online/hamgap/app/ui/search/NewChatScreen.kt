@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.search
 
+import online.hamgap.app.ui.theme.AppIcons
 import online.hamgap.app.ui.components.VerifiedName
 import online.hamgap.app.ui.components.bottomBarSpace
 import androidx.compose.foundation.background
@@ -23,11 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.PersonSearch
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -135,7 +131,7 @@ fun NewChatScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.offset(y = -lift)
             ) {
-                Icon(Icons.Outlined.PersonAdd, contentDescription = stringResource(R.string.add_contact))
+                Icon(AppIcons.PersonAdd, contentDescription = stringResource(R.string.add_contact))
             }
         }
     ) { padding ->
@@ -145,11 +141,11 @@ fun NewChatScreen(
                 onValueChange = viewModel::onQueryChange,
                 placeholder = { Text(stringResource(R.string.search_username_hint)) },
                 singleLine = true,
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { viewModel.onQueryChange("") }) {
-                            Icon(Icons.Outlined.Close, contentDescription = null)
+                            Icon(AppIcons.Close, contentDescription = null)
                         }
                     }
                 },
@@ -181,7 +177,7 @@ fun NewChatScreen(
                     ) {
                         item(key = "invite") {
                             ShortcutRow(
-                                icon = Icons.Outlined.PersonAdd,
+                                icon = AppIcons.PersonAdd,
                                 tint = Color(0xFF2196F3),
                                 title = stringResource(R.string.invite_friends),
                                 onClick = onInvite
@@ -278,7 +274,7 @@ private fun SearchBody(
 ) {
     when {
         state.error != null -> EmptyState(
-            icon = Icons.Outlined.ErrorOutline,
+            icon = AppIcons.ErrorOutline,
             title = stringResource(R.string.error_generic),
             subtitle = state.error,
             actionLabel = stringResource(R.string.retry),
@@ -286,7 +282,7 @@ private fun SearchBody(
             isError = true
         )
         query.trim().removePrefix("@").length < 2 -> EmptyState(
-            icon = Icons.Outlined.PersonSearch,
+            icon = AppIcons.PersonSearch,
             title = stringResource(R.string.search_username_title),
             subtitle = stringResource(R.string.search_username_help)
         )
@@ -295,7 +291,7 @@ private fun SearchBody(
                 CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
             }
         state.items.isEmpty() -> EmptyState(
-            icon = Icons.Outlined.PersonSearch,
+            icon = AppIcons.PersonSearch,
             title = stringResource(R.string.no_results),
             subtitle = stringResource(R.string.search_username_help)
         )

@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.call
 
+import online.hamgap.app.ui.theme.AppIcons
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -29,11 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -151,13 +147,13 @@ fun CallScreen(call: ActiveCall, onEnd: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RoundCallButton(
-                    icon = if (muted) Icons.Filled.MicOff else Icons.Filled.Mic,
+                    icon = if (muted) AppIcons.MicOff else AppIcons.Mic,
                     label = if (muted) "صدا وصل شد" else "قطع صدا",
                     active = muted,
                     onClick = { muted = !muted }
                 )
                 RoundCallButton(
-                    icon = Icons.Filled.VolumeUp,
+                    icon = AppIcons.VolumeUp,
                     label = "بلندگو",
                     active = speakerOn,
                     onClick = { speakerOn = !speakerOn }
@@ -175,7 +171,7 @@ fun CallScreen(call: ActiveCall, onEnd: () -> Unit) {
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Filled.CallEnd,
+                        imageVector = AppIcons.CallEnd,
                         contentDescription = "پایان تماس",
                         tint = Color.White,
                         modifier = Modifier.size(32.dp)
@@ -237,14 +233,14 @@ fun IncomingCallScreen(invite: CallInvite, onAccept: () -> Unit, onDecline: () -
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 RoundCallButton(
-                    icon = Icons.Filled.CallEnd,
+                    icon = AppIcons.CallEnd,
                     label = "رد کردن",
                     active = false,
                     tint = Color(0xFFE5484D),
                     onClick = onDecline
                 )
                 RoundCallButton(
-                    icon = Icons.Outlined.Phone,
+                    icon = AppIcons.Phone,
                     label = "پاسخ",
                     active = false,
                     tint = Color(0xFF2EBD6B),

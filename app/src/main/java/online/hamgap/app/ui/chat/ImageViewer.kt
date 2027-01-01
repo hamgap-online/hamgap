@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.chat
 
+import online.hamgap.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -78,7 +78,7 @@ fun ImageViewer(url: String, onDismiss: () -> Unit) {
                     .statusBarsPadding()
                     .padding(8.dp)
             ) {
-                Icon(Icons.Outlined.Close, contentDescription = null, tint = Color.White)
+                Icon(AppIcons.Close, contentDescription = null, tint = Color.White)
             }
         }
     }

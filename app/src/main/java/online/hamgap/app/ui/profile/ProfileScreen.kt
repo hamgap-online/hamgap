@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.profile
 
+import online.hamgap.app.ui.theme.AppIcons
 import android.content.Intent
 import online.hamgap.app.ui.components.VerifiedName
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,9 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddAPhoto
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -185,19 +183,19 @@ fun ProfileScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 ProfileActionTile(
-                    icon = Icons.Outlined.Settings,
+                    icon = AppIcons.Settings,
                     label = stringResource(R.string.settings),
                     onClick = onOpenSettings,
                     modifier = Modifier.weight(1f)
                 )
                 ProfileActionTile(
-                    icon = Icons.Outlined.Edit,
+                    icon = AppIcons.Edit,
                     label = stringResource(R.string.edit_info),
                     onClick = onEditInfo,
                     modifier = Modifier.weight(1f)
                 )
                 ProfileActionTile(
-                    icon = Icons.Outlined.AddAPhoto,
+                    icon = AppIcons.AddAPhoto,
                     label = stringResource(R.string.set_photo),
                     onClick = { if (!uploadingPhoto) pickPhoto.launch("image/*") },
                     modifier = Modifier.weight(1f)

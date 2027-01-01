@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.chat
 
+import online.hamgap.app.ui.theme.AppIcons
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -76,15 +77,15 @@ fun ChatMenu(
         }
 
         if (muteOpen) {
-            MenuItem("بازگشت", Icons.Outlined.ChevronRight) { muteOpen = false }
+            MenuItem("بازگشت", AppIcons.ChevronRight) { muteOpen = false }
             HorizontalDivider()
-            MenuItem("۱ ساعت", Icons.Outlined.Schedule) {
+            MenuItem("۱ ساعت", AppIcons.Schedule) {
                 pick { writePeerMutedFor(context, peerUid, HOUR) }
             }
-            MenuItem("۸ ساعت", Icons.Outlined.Schedule) {
+            MenuItem("۸ ساعت", AppIcons.Schedule) {
                 pick { writePeerMutedFor(context, peerUid, 8 * HOUR) }
             }
-            MenuItem("همیشه", Icons.Outlined.VolumeOff) {
+            MenuItem("همیشه", AppIcons.VolumeOff) {
                 pick { writePeerMuted(context, peerUid, true) }
             }
         } else {
@@ -92,12 +93,12 @@ fun ChatMenu(
                 text = { Text(if (muted) "صدادار" else "بی‌صدا") },
                 leadingIcon = {
                     Icon(
-                        if (muted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp,
+                        if (muted) AppIcons.VolumeOff else AppIcons.VolumeUp,
                         contentDescription = null
                     )
                 },
                 trailingIcon = {
-                    if (!muted) Icon(Icons.Outlined.ChevronLeft, contentDescription = null)
+                    if (!muted) Icon(AppIcons.ChevronLeft, contentDescription = null)
                 },
                 onClick = {
                     if (muted) pick { writePeerMuted(context, peerUid, false) }
@@ -105,11 +106,11 @@ fun ChatMenu(
                 }
             )
             HorizontalDivider(thickness = 6.dp)
-            MenuItem("تماس ویدیویی", Icons.Outlined.Videocam) { pick(onVideoCall) }
-            MenuItem("جستجو", Icons.Outlined.Search) { pick(onSearch) }
-            MenuItem("تغییر پس‌زمینه", Icons.Outlined.Wallpaper) { pick(onWallpaper) }
-            MenuItem("پاک کردن تاریخچه", Icons.Outlined.CleaningServices) { pick(onClear) }
-            MenuItem("حذف گفتگو", Icons.Outlined.DeleteOutline) { pick(onDelete) }
+            MenuItem("تماس ویدیویی", AppIcons.Videocam) { pick(onVideoCall) }
+            MenuItem("جستجو", AppIcons.Search) { pick(onSearch) }
+            MenuItem("تغییر پس‌زمینه", AppIcons.Wallpaper) { pick(onWallpaper) }
+            MenuItem("پاک کردن تاریخچه", AppIcons.CleaningServices) { pick(onClear) }
+            MenuItem("حذف گفتگو", AppIcons.DeleteOutline) { pick(onDelete) }
         }
     }
 }
@@ -132,7 +133,7 @@ fun ChatSearchBar(
                 placeholder = { Text("جستجو در گفت‌وگو") },
                 trailingIcon = {
                     IconButton(onClick = onClose) {
-                        Icon(Icons.Outlined.Close, contentDescription = "بستن جستجو")
+                        Icon(AppIcons.Close, contentDescription = "بستن جستجو")
                     }
                 },
                 colors = TextFieldDefaults.colors(

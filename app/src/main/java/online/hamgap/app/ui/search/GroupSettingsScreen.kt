@@ -1,15 +1,12 @@
 package online.hamgap.app.ui.search
 
+import online.hamgap.app.ui.theme.AppIcons
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -72,7 +69,7 @@ fun GroupSettingsScreen(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack, enabled = !busy) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
+                        Icon(AppIcons.ArrowBackRtl, contentDescription = null)
                     }
                 },
                 title = { Text("تنظیمات گروه", style = MaterialTheme.typography.titleMedium) },
@@ -81,7 +78,7 @@ fun GroupSettingsScreen(
                         CircularProgressIndicator(Modifier.padding(end = 16.dp).size(24.dp), strokeWidth = 2.dp)
                     } else {
                         IconButton(onClick = { viewModel.create(name, members, onCreated) }) {
-                            Icon(Icons.Outlined.Check, contentDescription = "ساخت گروه")
+                            Icon(AppIcons.Check, contentDescription = "ساخت گروه")
                         }
                     }
                 },
@@ -193,7 +190,7 @@ fun GroupSettingsScreen(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("کپی کردن")
                     }
@@ -207,7 +204,7 @@ fun GroupSettingsScreen(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(AppIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("به اشتراک گذاری")
                     }

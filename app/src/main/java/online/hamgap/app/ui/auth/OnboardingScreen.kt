@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.auth
 
+import online.hamgap.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -91,7 +91,7 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = viewModel()) {
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Outlined.PersonAddAlt,
+                    AppIcons.PersonAddAlt,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(38.dp)

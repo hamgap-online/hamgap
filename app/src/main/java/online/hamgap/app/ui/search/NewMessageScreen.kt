@@ -1,5 +1,6 @@
 package online.hamgap.app.ui.search
 
+import online.hamgap.app.ui.theme.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -8,12 +9,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -87,7 +82,7 @@ fun NewMessageScreen(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = { if (query != null) query = null else onBack() }) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
+                        Icon(AppIcons.ArrowBackRtl, contentDescription = null)
                     }
                 },
                 title = {
@@ -112,7 +107,7 @@ fun NewMessageScreen(
                 actions = {
                     IconButton(onClick = { query = if (query == null) "" else null }) {
                         Icon(
-                            if (query == null) Icons.Outlined.Search else Icons.Outlined.Close,
+                            if (query == null) AppIcons.Search else AppIcons.Close,
                             contentDescription = null
                         )
                     }
@@ -130,7 +125,7 @@ fun NewMessageScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.navigationBarsPadding()
             ) {
-                Icon(Icons.Outlined.PersonAdd, contentDescription = stringResource(R.string.add_contact))
+                Icon(AppIcons.PersonAdd, contentDescription = stringResource(R.string.add_contact))
             }
         }
     ) { padding ->
@@ -144,8 +139,8 @@ fun NewMessageScreen(
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    ActionRow(Icons.Outlined.Groups, Color(0xFF2196F3), "گروه جدید", onNewGroup)
-                    ActionRow(Icons.Outlined.Campaign, Color(0xFF4CAF50), "کانال جدید", soon)
+                    ActionRow(AppIcons.Groups, Color(0xFF2196F3), "گروه جدید", onNewGroup)
+                    ActionRow(AppIcons.Campaign, Color(0xFF4CAF50), "کانال جدید", soon)
                 }
             }
             item(key = "contacts") {
